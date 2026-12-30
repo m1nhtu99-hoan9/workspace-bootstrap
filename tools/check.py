@@ -2,7 +2,7 @@
 """Run the regression suite locally and in CI with the same isolated environment.
 
 Usage:
-  tools/check [--fast] [--only static|sync|dotfiles|nvim|cheatsheet|luals|leak]
+  tools/check.py [--fast] [--only static|sync|hooks|dotfiles|nvim|cheatsheet|luals|leak]
 """
 from __future__ import annotations
 
@@ -12,7 +12,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 NVIM = ROOT / "dotfiles/nvim"
 CP = "-cR" if platform.system() == "Darwin" else "-a"
-SUITES = ("static", "sync", "dotfiles", "nvim", "cheatsheet", "luals", "leak")
+SUITES = ("static", "sync", "hooks", "dotfiles", "nvim", "cheatsheet", "luals", "leak")
 
 # mise installs the language servers and formatters that Neovim starts.
 MISE_TOOLS = ("stylua", "lua-language-server", "terraform-ls", "github:clojure-lsp/clojure-lsp", "github:weavejester/cljfmt")
@@ -170,8 +170,34 @@ def main() -> int:
         }))
         env = os.environ | {"CHECK_REPO": str(ROOT), "CHECK_DATA_HOME": str(data), "CHECK_KEYS_JSON": str(keys_json), "CHECK_VIMRUNTIME": vimrt, "CHECK_FAST": "1" if args.fast else ""}
 
+        def check_markdown_links() -> list[str]:
+            link_re = re.compile(r'(?<!\!)\[[^\]]+\]\(([^)\s]+)(?:\s+"[^"]*")?\)')
+            dead = []
+            for mf in sorted(ROOT.rglob("*.md")):
+                if any(part in (".git", "node_modules") for part in mf.parts):
+                    continue
+                in_fence = False
+                for lineno, line in enumerate(mf.read_text(encoding="utf-8", errors="replace").splitlines(), 1):
+                    if line.lstrip().startswith("```"):
+                        in_fence = not in_fence
+                        continue
+                    if in_fence:
+                        continue
+                    for m in link_re.finditer(line):
+                        raw = m.group(1)
+                        if raw.startswith(("http://", "https://", "mailto:", "#", "<")):
+                            continue
+                        target = raw.split("#", 1)[0].split("?", 1)[0]
+                        if not target:
+                            continue
+                        if not (mf.parent / target).resolve().exists():
+                            dead.append(f"dead markdown link: {mf.relative_to(ROOT)}:{lineno} -> {raw}")
+            return dead
+
         def suite_static() -> tuple[int, str]:
             skips = []
+            if dead := check_markdown_links():
+                return 1, "[markdown-links]\n" + "\n".join(dead)
             if shutil.which("stylua"):
                 rc, out = run(["stylua", "--check", "."], NVIM, env)
                 if rc: return rc, f"[stylua]\n{out}"
@@ -184,6 +210,7 @@ def main() -> int:
         suites = {
             "static": suite_static,
             "sync": lambda: run([*py, str(ROOT / "tools/test_dotfiles_sync.py")], ROOT, env),
+            "hooks": lambda: run([*py, str(ROOT / "tools/test_hooks.py")], ROOT, env),
             "dotfiles": check_dotfiles,
             "nvim": lambda: run(["nvim", "-l", str(ROOT / "tests/nvim_spec.lua")], ROOT, env | OFFLINE),
             "cheatsheet": lambda: run([node, "--test", str(ROOT / "tests/cheatsheet.test.mjs")], ROOT, env),

@@ -24,9 +24,9 @@ For general config rules, read `../AGENTS.md`. For the interaction contract, tok
 - Inline `<symbol id="fa-link">` from Font Awesome Free 6.7.2 carries the Creative Commons Attribution 4.0 licence comment.
 
 ## Where the data comes from and what must not break
-- Neovim data stays in `// KEYS:BEGIN` to `// KEYS:END` and `const STORIES` (checked by `tools/check`).
+- Neovim data stays in `// KEYS:BEGIN` to `// KEYS:END` and `const STORIES` (checked by `tools/check.py`).
 - Search, filters, tabs and links change the page only through `dispatch(action)`. Add a case to `reduce()`, and never set `state` or the address elsewhere.
-- herdr and Ghostty data lives in `// EXTRA_SHEETS:BEGIN` to `// EXTRA_SHEETS:END`, written for herdr 0.9.0 and Ghostty 1.4.0. Its sources are my two configs, `herdr --default-config`, `ghostty +list-keybinds --default`, and the documentation and code of both. The same `tools/check` reads the block again after an upgrade.
+- herdr and Ghostty data lives in `// EXTRA_SHEETS:BEGIN` to `// EXTRA_SHEETS:END`, written for herdr 0.9.0 and Ghostty 1.4.0. Its sources are my two configs, `herdr --default-config`, `ghostty +list-keybinds --default`, and the documentation and code of both. The same `tools/check.py` reads the block again after an upgrade.
 - Start from the live page, never from an older copy: a redesign once lost three fixes that way. Compare your version with the last commit before you hand it over.
 - One rule keeps targets clear of the sticky search: `scroll-padding-top` on `html`. A `scroll-margin-top` on a target adds to it, and links land too low.
 - Neovim bookmarks (`#q=...&group=...&week=1&noserver=1&story=1&open=<id>`, `#h-git`, `#grammar`) stay backward-compatible; `#sheet=herdr|ghostty` and `#h-herdr-*` / `#h-ghostty-*` bookmark the other sheets.
@@ -35,7 +35,7 @@ For general config rules, read `../AGENTS.md`. For the interaction contract, tok
 
 ## Checks to run after edits
 ```sh
-tools/check --only cheatsheet    # from my dotfiles repository: keys, quotes, where links land, and search, filters and Back
+tools/check.py --only cheatsheet    # from my dotfiles repository: keys, quotes, where links land, and search, filters and Back
 python3 -I skills/w-engineering-design/evals/lint_view.py dotfiles/nvim/docs/cheatsheet.html
 ```
 Also test all three sheets in a real browser at `1440x900`, `720x900`, `720x500`, and `390x844`: sheet tabs, cross-sheet search, filters, section links, stories, "Goes with", Back, and bookmarks.

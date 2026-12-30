@@ -44,7 +44,7 @@ The default overlay had two problems in my theme Celestial. The old version of a
 - **Red background, no syntax colours:** the text is no longer in the file.
 - **Underline:** the words that changed.
 
-The theme case of `tools/check` in my dotfiles repository measures this for each theme. Measured on 2026-12-26:
+The theme case of `tools/check.py` in my dotfiles repository measures this for each theme. Measured on 2026-12-26:
 
 | Check | Celestial | Mayukai | Velvet | Minimum |
 |---|---|---|---|---|

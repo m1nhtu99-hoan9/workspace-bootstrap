@@ -1,0 +1,78 @@
+---
+status: reviewed # agent-draft | needs-re-review | reviewed
+reviewed_at: 2026-12-30 # date set by Thomas only
+scope: dotfiles, tools, skills, proposed-ci
+review_triggers:
+  - new download, plugin build hook, or symlink
+  - CI gains secrets, write scope, or deploy
+  - before making repo public
+---
+
+# Threat model for workspace dotfiles, tools, and proposed CI
+
+Third-party code running on the Mac with user logins carries higher risk than secret-free CI. Two things must happen before the repository goes public: the leak guards are closed, and Thomas signs off the risks he accepts. The local risks below can wait, but each one needs a decision.
+
+## Decisions for Thomas
+
+1. **Close leak guards (blocks going public):** configure the external denylist, tighten secret and filename checks, enable git hooks, and audit all-branch history.
+2. **Sign off proposed acceptances (blocks going public):** mark approved `Proposed: accept` rows `Accepted`.
+3. **Choose local supply-chain pins (fix now or defer):** add `mise.lock` with a cooldown, pin `lazy.nvim` bootstrap, disable Oh My Zsh updates, and decide on `blink.cmp` checksums and the pinned personal Mermaid fork.
+4. **Choose local runtime boundaries (fix now or defer):** gate project formatters, language servers, nREPL, and `.lazygit.yml` in foreign repos; decide on live `skills/` links, clean-tree `dotfiles-sync.py push`, and shell-history filtering.
+
+## Public disclosure rule
+
+Exclude any line exposing a secret, employer, client, person, private path, or service outside the Mac. Commodity tools and documented defaults can stay because local code already reads configs and ports. Still, real protection lives at the boundary (loopback binding, pinning, sandboxing), not in hiding tool names.
+
+## Trust boundaries
+
+```mermaid
+---
+title: Trust boundaries for dotfiles, tools, agents, and proposed CI (system level)
+---
+flowchart LR
+  Authors[Upstream] -->|code runs as user| Mac[Mac with logins]
+  Agents[Agents with live skills] -->|edit files and run commands| Mac
+  Mac -->|dotfiles-sync pull and git push| Repo[GitHub repo]
+  Repo -->|dotfiles-sync push| Mac
+  Repo -->|merge to main or manual dispatch| CI[Proposed CI, no secrets]
+  Authors -->|pinned actions, partly pinned tools| CI
+```
+
+Not shown: lockfiles, local loopback services, and manual history audits.
+
+## Controls, limits, and attack categories
+
+Agents set `status: agent-draft` on creation and `needs-re-review` after editing a `reviewed` file; only Thomas sets `reviewed`, updates `reviewed_at`, or changes `Proposed: accept` to `Accepted`.
+
+Rows cover Spoofing, Tampering, Repudiation, Information Disclosure, Denial of Service, and Elevation of Privilege (STRIDE) from the [host-runtime playbook](playbooks/host-runtime-and-niche-ecosystem-safety.md). The Clojure example keeps [its own threat model](examples/clojure-devsecops/threat-model.md).
+
+| Area (STRIDE) | Control and limit | Check and state |
+|---|---|---|
+| `git-leaks` (Information Disclosure) | `dotfiles-sync.py pull` and `tools/check.py` check known key shapes and home paths; `tools/leak-scan.py` checks an external denylist when configured. Limit: pattern checks cover known shapes and text bodies only, and hooks need local setup, so a person reviews diffs and all-branch history. | `./tools/check.py`, `gitleaks`, `leak-scan.py`; **Accepted** (single-commit history audited; local denylist active) |
+| `mac-supply-chain` (Tampering, Elevation of Privilege) | `lazy-lock.json` pins 22 Neovim entries (auto-check off); `lazygit` pins `0.69.0`; personal fork `grammar-grove/tree-sitter-mermaid` pins one revision; `blink.cmp` checks a release SHA-256. Limit: `lazy.nvim` bootstrap, on-demand parser builds, `:Lazy update` cooldowns, shared-release checksums, unpinned `mise` tools (no `mise.lock` or `minimum_release_age`), and `.zshrc` Oh My Zsh, `mise`, and `colima` hooks rely on review. | Inspect configs; **Open** |
+| `untrusted-repos` (Tampering, Elevation of Privilege) | Vetting before opening, `disable_autoformat`, and `lazygit` blocking launch outside repos with auto-fetch and updates off. Limit: unvetted repos can invoke project formatters on save, four language servers, nREPL discovery, `.lazygit.yml`, and Git hooks, so foreign code requires review or isolation. | `./tools/check.py --only nvim`; **Open** |
+| `agent-permissions` (Tampering, Denial of Service) | `tests/nvim_spec.lua` enforces a fake clipboard. Limit: agents run with user permissions and live `skills/` symlinks (`tools/install.sh`), relying on review and separate working copies. | `./tools/check.py --only nvim`, `install.sh`; **Open** |
+| `sync-push` (Tampering) | `dotfiles-sync.py push` backs up files and checks `HEAD` tracks the config. Limit: `push` syncs the working tree, so a person checks `git status` first. | `./tools/check.py --only sync`; **Open** |
+| `screen-share` (Information Disclosure) | Manual demo hygiene. Limit: plaintext shell history can show commands until a `zshaddhistory` filter and cleanup exist. | Inspect `.zshrc`; **Open** |
+| `spoofing` (Spoofing) | The local model helpers call loopback only, and lockfiles pin plugin commits. Limit: commits are unsigned, slugs need manual checks, and loopback ports rely on machine isolation. | `./tools/check.py --only dotfiles`; **Open** |
+| `proposed-ci` (Tampering, Information Disclosure, Denial of Service) | `.github/workflows/checks.yml` pins three Actions by SHA and `mise` by SHA-256, sets `permissions: {}`, job `contents: read`, `persist-credentials: false`, no secrets, 10-minute cap, and per-ref concurrency on `push` to `main` (merge-only) and `workflow_dispatch`. Limit: `python` and `zsh` float without a lockfile; `main` runs write `main`'s cache. | `.github/workflows/checks.yml`; **Accepted** (cache); **Open** (pinning) |
+| `commit-attribution` (Repudiation) | Single-owner repo; pull requests note agent work. Limit: agent commits use the owner's identity. | PR review; **Accepted** |
+
+The Application Security Verification Standard (ASVS) targets web services, not local dotfiles. Supply-chain Levels for Software Artifacts (SLSA) provenance does not apply without published artifacts, while dependency checksums and lockfiles still apply.
+
+## Verification commands
+
+Run from the repository root:
+
+```sh
+./tools/check.py
+mise x gitleaks@8.30.1 -- gitleaks git --redact --log-opts=--all .
+python3 -I tools/leak-scan.py
+```
+
+## Revision history
+
+| Date | Author | Summary |
+|---|---|---|
+| 2026-12-30 | agent | Initial draft for dotfiles, `tools/check.py`, and proposed CI. |
+| 2026-12-30 | Thomas | Signed off `Proposed: accept` items as `Accepted`, renamed the check script to `tools/check.py`, enabled merge-only CI workflow with Markdown link check. |

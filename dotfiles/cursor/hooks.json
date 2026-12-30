@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "hooks": {
+    "sessionStart": [
+      {"command": "aws agent-toolkit update-skill --hook --agent cursor --no-cli-auto-prompt || true", "timeout": 60}
+    ],
+    "beforeReadFile": [
+      { "command": "python3 ./hooks/outbound-secrets.py beforeReadFile", "failClosed": true }
+    ],
+    "beforeTabFileRead": [
+      { "command": "python3 ./hooks/outbound-secrets.py beforeTabFileRead", "failClosed": true }
+    ],
+    "beforeShellExecution": [
+      { "command": "python3 ./hooks/outbound-secrets.py beforeShellExecution", "failClosed": true }
+    ],
+    "beforeSubmitPrompt": [
+      { "command": "python3 ./hooks/outbound-secrets.py beforeSubmitPrompt", "failClosed": true }
+    ]
+  }
+}

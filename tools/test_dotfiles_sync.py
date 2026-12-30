@@ -143,6 +143,77 @@ class TestDotfilesSync(unittest.TestCase):
         self.zsh.unlink()
         self.refuses("pull", "zsh", names="zsh")
 
+    def add_hooks(self):
+        """The repository's own omp and cursor files, committed."""
+        for name in ("omp", "cursor", "copilot"):
+            shutil.copytree(SCRIPT.parent.parent / "dotfiles" / name, self.root / "dotfiles" / name, symlinks=True, ignore=shutil.ignore_patterns("__pycache__"))
+        self.commit()
+        return self.home / ".omp/agent", self.home / ".cursor"
+
+    def test_push_of_hooks_keeps_what_else_is_in_the_folder(self):
+        agent, cursor = self.add_hooks()
+        for path, text in ((agent / "config.yml", "a: 1\n"), (agent / "hooks/pre/mine.ts", "mine\n"), (cursor / "hooks/mine.sh", "mine\n"),
+                           (cursor / "hooks/outbound-secrets.py", "old\n"), (cursor / "hooks.json", '{"version": 1, "hooks": {}}')):
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(text)
+        result = self.sync("push", "omp", "cursor")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual([(agent / "config.yml").read_text(), (agent / "hooks/pre/mine.ts").read_text(), (cursor / "hooks/mine.sh").read_text()], ["a: 1\n", "mine\n", "mine\n"])
+        self.assertTrue((agent / "hooks/pre/secret-guard.ts").is_file() and (agent / "secrets.yml").is_file())
+        self.assertIn("failClosed", (cursor / "hooks.json").read_text())
+        saved = list((self.home / ".local/state/dotfiles-backup").rglob("outbound-secrets.py"))
+        self.assertEqual([p.read_text() for p in saved], ["old\n"])
+
+    def test_push_refuses_to_drop_a_hook_or_a_rule_of_mine(self):
+        agent, cursor = self.add_hooks()
+        for path, text, name in ((cursor / "hooks.json", '{"version": 1, "hooks": {"stop": [{"command": "mine"}]}}', "cursor"),
+                                 (cursor / "hooks.json", "not json", "cursor"),
+                                 (agent / "secrets.yml", "- type: plain\n  content: my-own-value\n", "omp")):
+            with self.subTest(text):
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text(text)
+                self.refuses("push", "zsh", name, names=path.name)
+                path.unlink()
+
+    def test_push_updates_a_rule_that_an_earlier_commit_had(self):
+        agent, _ = self.add_hooks()
+        self.assertEqual(self.sync("push", "omp").returncode, 0)
+        rules = self.root / "dotfiles/omp/secrets.yml"
+        rules.write_text("- type: regex\n  content: 'new'\n")
+        self.commit()
+        self.assertEqual(self.sync("push", "omp").returncode, 0)
+        self.assertEqual((agent / "secrets.yml").read_text(), rules.read_text())
+
+    def test_a_named_omp_profile_gets_its_own_copy(self):
+        self.add_hooks()
+        self.env["OMP_PROFILE"] = "work"
+        self.assertEqual(self.sync("push", "omp").returncode, 0)
+        self.assertTrue((self.home / ".omp/profiles/work/agent/hooks/pre/secret-guard.ts").is_file())
+        self.assertFalse((self.home / ".omp/agent").exists())
+
+    def test_pull_of_hooks_takes_the_shipped_files_and_no_secret_value(self):
+        agent, _ = self.add_hooks()
+        self.assertEqual(self.sync("push", "omp", "cursor").returncode, 0)
+        result = self.sync("pull", "omp", "cursor")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        with (agent / "secrets.yml").open("a") as rules:
+            rules.write("- type: plain\n  content: my-own-value\n")
+        self.refuses("pull", "omp", names="secrets.yml")
+
+    def test_copilot_gets_cursors_script_as_a_file_beside_other_hooks(self):
+        self.add_hooks()
+        other = self.home / ".copilot/hooks/mine.json"
+        other.parent.mkdir(parents=True)
+        other.write_text("{}")
+        for command in ("push", "pull"):
+            result = self.sync(command, "copilot")
+            self.assertEqual(result.returncode, 0, result.stderr)
+        script = self.home / ".copilot/hooks/outbound-secrets.py"
+        self.assertFalse(script.is_symlink())
+        self.assertEqual(script.read_bytes(), (self.root / "dotfiles/cursor/hooks/outbound-secrets.py").read_bytes())
+        self.assertTrue((self.root / "dotfiles/copilot/hooks/outbound-secrets.py").is_symlink())
+        self.assertEqual(other.read_text(), "{}")
+
     def test_wrong_words_do_nothing(self):
         for words in (["push"], ["pull", "vim"], ["sync", "nvim"]):
             with self.subTest(words):

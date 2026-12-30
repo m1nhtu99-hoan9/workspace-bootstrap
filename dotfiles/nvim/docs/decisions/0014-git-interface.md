@@ -65,7 +65,7 @@ mise installs the pinned version:
 mise use -g github:jesseduffield/lazygit@0.69.0
 ```
 
-The key and the lazygit options are in `lua/plugins/snacks.lua`. Automatic fetch, automatic branch updates and the update question are off. `repo` in `lua/config/buffer.lua` finds the repository, also for `<Space>e` and `<Space>Y`, which had the same fault in Oil. `tools/check` in my dotfiles repository starts Neovim outside a repository and presses the keys there, from a file and from Oil.
+The key and the lazygit options are in `lua/plugins/snacks.lua`. Automatic fetch, automatic branch updates and the update question are off. `repo` in `lua/config/buffer.lua` finds the repository, also for `<Space>e` and `<Space>Y`, which had the same fault in Oil. `tools/check.py` in my dotfiles repository starts Neovim outside a repository and presses the keys there, from a file and from Oil.
 
 ## How to undo
 

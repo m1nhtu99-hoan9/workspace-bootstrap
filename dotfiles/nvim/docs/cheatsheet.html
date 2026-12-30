@@ -38,7 +38,7 @@ design system: type scale (--text-title, --text-combo, --text-section, --text-ta
 notation:      table of exact records (Remember stands in the VS Code slot on herdr & Ghostty); Mac symbols (⌃B w, ⌃B z, ⇧⌘P) consistently on herdr & Ghostty; grammar picker on Neovim; sticky TOC.
 tokens:        Celestial theme roles in :root; gradients: none.
 icons:         inline SVG symbol from Font Awesome Free 6.7.2 (CC BY 4.0) for section link anchors; zero network requests.
-verification:  tools/check in the dotfiles repository checks the keys and quotes of all three sheets, where links land, and search, filters and Back. The layout and the other behaviour need a real browser: see docs/AGENTS.md.
+verification:  tools/check.py in the dotfiles repository checks the keys and quotes of all three sheets, where links land, and search, filters and Back. The layout and the other behaviour need a real browser: see docs/AGENTS.md.
 hand-off:      interaction & design system -> w-engineering-design + Celestial tokens; drawing -> inline SVG; prose -> w-thomas.
 -->
 <style>
@@ -1386,7 +1386,7 @@ noscript p { padding: var(--space-md); background: var(--color-error-bg); border
 //   server  true if it needs a language server (Lua, Clojure, Terraform, TypeScript)
 //   lang    'clojure' if it works in Clojure files only
 //   week    true for the first set to learn
-//   check   optional: the parts tools/check looks up, when the key has no help tag or mapping of its own
+//   check   optional: the parts tools/check.py looks up, when the key has no help tag or mapping of its own
 //   words   optional: more search words that are not shown
 // A row's story, if it has one, lives in STORIES below under the same id.
 const KEYS = [
@@ -1539,7 +1539,7 @@ const KEYS = [
   { id: 'file-session', group: 'files', task: 'Reopen the files from last time', keys: '<Space>qs', vscode: '', note: 'Start nvim in the same folder first.', words: 'session restore' },
 ];
 
-// The verbs and objects of the picker in "How keys combine". tools/check checks these too.
+// The verbs and objects of the picker in "How keys combine". tools/check.py checks these too.
 const GRAMMAR = {
   verbs: [
     { key: 'd', say: 'Delete' },
@@ -1863,7 +1863,7 @@ const STORIES = {
 
 // EXTRA_SHEETS:BEGIN
 // Words and data for the herdr and Ghostty keys. No layout, no CSS.
-// tools/check in my dotfiles repository checks the keys against herdr, Ghostty and my two configs.
+// tools/check.py in my dotfiles repository checks the keys against herdr, Ghostty and my two configs.
 //
 // Three kinds of statement, never mixed:
 //   fact        note, story text. Backed by `sources`, each with the exact words of the source.

@@ -1,0 +1,8 @@
+title = "gitleaks defaults, minus one table of invented secrets"
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Made-up values that the secret hooks are tested with"
+paths = ['''^tests/secret_cases\.json$''']

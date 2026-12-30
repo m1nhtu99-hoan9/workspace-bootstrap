@@ -47,6 +47,6 @@ I keep the row. Without it I lose the search wrap cue, the write message after f
 
 Open the same file from its own folder and from the folder above all repositories. The top row and the status bar must look the same. Then open two files with the same name from two repositories in two splits, and read the line above each.
 
-Start Neovim inside a repository, press `-` to open Oil, then close Oil and open a file. There must be no assertion or `E565`, and the mode box and colours must remain. Repeat outside a repository. Run `tools/check --only nvim` in my dotfiles repository to cover URL names before Oil sets its buffer type. The [lost-colours investigation](../investigations/2026-12-29-status-bar-lost-its-colours.md) explains why checking only a loaded Oil window missed the failure.
+Start Neovim inside a repository, press `-` to open Oil, then close Oil and open a file. There must be no assertion or `E565`, and the mode box and colours must remain. Repeat outside a repository. Run `tools/check.py --only nvim` in my dotfiles repository to cover URL names before Oil sets its buffer type. The [lost-colours investigation](../investigations/2026-12-29-status-bar-lost-its-colours.md) explains why checking only a loaded Oil window missed the failure.
 
 To undo it, put `dropbar.lua` and `statusline.lua` back to the version before this record, and restart.

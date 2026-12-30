@@ -1,0 +1,1 @@
+../../cursor/hooks/outbound-secrets.py

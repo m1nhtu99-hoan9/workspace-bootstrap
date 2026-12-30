@@ -121,7 +121,7 @@ If completion breaks, or an agent has to search for a cause, start with this tab
 | Clojure gets no `()` after a function name | read: Clojure is on blink's list of languages without auto brackets; observed: accepting `greet` gave `(greet` | accept a function in a `.clj` file | add `clojure` to `completion.accept.auto_brackets.blocked_filetypes` |
 | The Snacks picker and Oil get no menu | observed: no menu in either; read: blink turns itself off in `prompt` buffers, which the picker input is | type in `<Space><Space>`, and rename a file after `-` | set `enabled` in the options to skip those file types |
 | A failed checkout of the tag leaves working 1.x code | read: tag v1.10.2 is on the `v1` branch, and that branch has the same options; observed: a clone of `v1` whose checkout timed out was on `v1` | `git -C ~/.local/share/nvim/lazy/blink.cmp rev-parse --abbrev-ref HEAD` gives `v1` | remove `branch`, and fix a broken folder with `I` in `:Lazy` |
-| My themes need only two new colours | measured in Celestial, Mayukai and Velvet | `tools/check --only nvim`, which has rows for the `BlinkCmp` groups | add the failing group to `palette.lua` |
+| My themes need only two new colours | measured in Celestial, Mayukai and Velvet | `tools/check.py --only nvim`, which has rows for the `BlinkCmp` groups | add the failing group to `palette.lua` |
 
 ## Consequences
 

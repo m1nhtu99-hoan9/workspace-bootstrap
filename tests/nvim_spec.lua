@@ -1,4 +1,4 @@
--- Contract-driven child-Neovim suite (run via `tools/check`).
+-- Contract-driven child-Neovim suite (run via `tools/check.py`).
 -- Presses Thomas's custom keys over RPC, verifies visible results, and fails if any custom
 -- cheatsheet key or live <Space> keymap lacks a contract.
 local uv, fn = vim.uv, vim.fn

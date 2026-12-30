@@ -40,7 +40,7 @@ To load a change:
 | Ghostty | Press `⇧⌘,` |
 | Neovim | Quit and open it again |
 
-If you change a key in herdr or Ghostty, or upgrade one of them, update its sheet in `nvim/docs/cheatsheet.html` and run `tools/check`. It names each key and quote that is no longer true.
+If you change a key in herdr or Ghostty, or upgrade one of them, update its sheet in `nvim/docs/cheatsheet.html` and run `tools/check.py`. It names each key and quote that is no longer true.
 
 **Before you change Node or Bun for everyone:** `codex` and `cdktf` are installed inside the global Node. A new global version takes them away from every agent on the machine. Pin the version in the project instead, with `mise use node@24` in its folder.
 
@@ -48,7 +48,7 @@ A new machine also needs these, which are not kept here:
 
 - **mise:** a `~/.tool-versions` with the global versions of Node, Java and Go.
 - **zsh:** Oh My Zsh, Powerlevel10k with its `~/.p10k.zsh`, zoxide, mise, and a `~/.zprofile` that loads Homebrew.
-- **Ghostty:** the GoogleSansCode Nerd Font.
+- **Ghostty:** any Nerd Font (for example, GoogleSansCode Nerd Font) with xterm colour and icon support. Font and colour scheme are intentionally not mandated — varying a small visual cue like font or theme per machine makes it easy to tell which machine you are on during deep work.
 - **Neovim:** the tools listed in [`nvim/README.md`](nvim/README.md).
 
 ## Neovim
@@ -67,7 +67,7 @@ After a pull, make one commit for each change, and keep that change whole. A new
 
 1. Copy `nvim/lua/themes/celestial.lua` to `<name>.lua` and change the colours. The fields are documented in `palette.lua`.
 2. Add `nvim/colors/<name>.lua` with the one line `require('themes').load '<name>'`, and add the name to `M.names` in `themes/init.lua`.
-3. Run `tools/check --only nvim`. All three custom themes (`celestial`, `mayukai`, `velvet`) must pass contrast and OKLab checks. Plain Kanagawa is left as its author made it.
+3. Run `tools/check.py --only nvim`. All three custom themes (`celestial`, `mayukai`, `velvet`) must pass contrast and OKLab checks. Plain Kanagawa is left as its author made it.
 4. Look at it: open code in a real Neovim, choose the theme with `<Space>tn`, and open `nvim/lua/themes/<name>.lua` in a split. Every save of that file repaints the screen. Try a search and a selection.
 
 ### What I like

@@ -80,6 +80,36 @@ for f in glob.glob(R + 'AGENTS.md') + glob.glob(R + 'playbooks/thinking-partner-
     t = open(f).read()
     if re.search(r"red-green-refactor when tests exist|write characterization tests before", t, re.I): bad(f"{f}: old TDD-mandating rule still present")
 
+# 7. relative Markdown links across tracked .md files must resolve
+md_files = []
+for dp, dn, fn in os.walk(R):
+    dn[:] = [d for d in dn if d not in ('.git', 'node_modules')]
+    for f in fn:
+        if f.endswith('.md'):
+            md_files.append(os.path.join(dp, f))
+link_re = re.compile(r'(?<!\!)\[[^\]]+\]\(([^)\s]+)(?:\s+"[^"]*")?\)')
+for mf in sorted(md_files):
+    txt = open(mf, encoding='utf-8').read()
+    in_fence = False
+    for lineno, line in enumerate(txt.splitlines(), 1):
+        if line.lstrip().startswith('```'):
+            in_fence = not in_fence
+            continue
+        if in_fence:
+            continue
+        for m in link_re.finditer(line):
+            raw = m.group(1)
+            if raw.startswith(('http://', 'https://', 'mailto:', '#', '<')):
+                continue
+            target = raw.split('#', 1)[0].split('?', 1)[0]
+            if not target:
+                continue
+            resolved = os.path.normpath(os.path.join(os.path.dirname(mf), target))
+            if not os.path.exists(resolved):
+                rel = os.path.relpath(mf, R)
+                bad(f"dead markdown link: {rel}:{lineno} -> {raw}")
+notes.append(f"markdown files link-checked: {len(md_files)}")
+
 # 8. doc size report
 for f in sorted(glob.glob(R + 'playbooks/*.md')): notes.append(f"{os.path.basename(f)}: {len(open(f).read().splitlines())} lines")
 print('\n'.join(notes))

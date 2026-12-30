@@ -27,7 +27,7 @@ An agent built four combinations on a copy of this config and tested them with t
 ## Settings that are not obvious
 
 - **`field_blocks` contains `value`.** The Clojure parser gives every nested form the name `value`. Without this setting, the violet line always marks the whole top-level form.
-- **No gold and no violet brackets.** A Clojure bracket sits right before a gold function name, and violet means "the current block". `tools/check` in my dotfiles repository fails when a bracket colour comes too close to either one.
+- **No gold and no violet brackets.** A Clojure bracket sits right before a gold function name, and violet means "the current block". `tools/check.py` in my dotfiles repository fails when a bracket colour comes too close to either one.
 - **Two corrected queries.** The plugin's queries for Vimscript and C# do not fit the parsers I have with Neovim 0.13. `:help linebreak` and Lua files with `vim.cmd [[ ]]` showed an error, and C# had no bracket colours. `rainbow-delimiters.lua` corrects both when the plugin loads. The plugin's main branch had the same mistakes on 2026-12-28.
 - **No keys.** The guides work without the `scope` module of `snacks.nvim`, which would add `ii`, `ai`, `[i` and `]i`.
 
