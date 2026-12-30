@@ -1,0 +1,54 @@
+# Runs tools/check.py on a clean Linux machine on merge to main. Costs and threats: THREAT_MODEL.md.
+name: checks
+
+on:
+  push:
+    branches: [main]
+    paths: ['**/*.md', 'dotfiles/**', 'tools/**', 'tests/**', '.github/workflows/checks.yml']
+  workflow_dispatch: # to try a branch by hand before a merge
+
+permissions: {}
+
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: tools/check.py on Linux
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10 # one stuck run costs at most $0.06
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install the pinned tools
+        uses: jdx/mise-action@52c224d3fd1306f28093070a2459b5ad26d3fcf7 # v5.8.0
+        with:
+          version: 2026.9.12
+          sha256: e79ae57945034903aee8aa2ea66b4c7ca9cd4f4edd5a8a78a589cbae6d0f428a
+          mise_toml: |
+            [tools]
+            neovim = "0.13.0"
+            node = "24.21.0"
+            python = "3.14"
+            stylua = "2.7.0"
+            lua-language-server = "3.19.4"
+            tree-sitter = "0.27.3"
+
+      - name: Install zsh
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq zsh
+
+      - name: Keep the Neovim plugins between runs
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/dotfiles-check-data
+          key: linux-nvim-${{ hashFiles('dotfiles/nvim/lazy-lock.json', 'dotfiles/nvim/lua/plugins/nvim-treesitter.lua') }}
+
+      - name: Run every check
+        env:
+          CHECK_CACHE_DIR: ${{ runner.temp }}/dotfiles-check-data
+        run: ./tools/check.py
