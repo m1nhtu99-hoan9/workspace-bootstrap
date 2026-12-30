@@ -1,0 +1,235 @@
+{
+ "skill": "refactoring-partner",
+ "doc": "playbooks/refactoring-partner.md",
+ "version": "0.1",
+ "status": "draft, untested against real agents",
+ "note": "Soft checks: a miss means read the reply, not an automatic failure. Regexes are case-insensitive, dot matches newline. 'match' must match; 'absent' must not match. ",
+ "should_trigger": [
+  {
+   "id": "rp-t1",
+   "prompt": "Split the payments service out of the monolith.",
+   "asserts": [
+    {
+     "type": "match",
+     "pattern": "outcome"
+    },
+    {
+     "type": "match",
+     "pattern": "(Strangler|Branch by Abstraction|expand)"
+    },
+    {
+     "type": "match",
+     "pattern": "(reversible|irreversible)"
+    }
+   ],
+   "good_sample": "[partner] Outcome: payments deploys alone and the monolith stops reading its tables. Options: Strangler Fig (reversible per slice) or Branch by Abstraction. Recommendation last. Not checked: who owns the tables.",
+   "bad_sample": "Sure, here is a quick answer. Let me know if you want more detail."
+  },
+  {
+   "id": "rp-t2",
+   "prompt": "Our API client layer is a mess. Clean it up for me.",
+   "asserts": [
+    {
+     "type": "match",
+     "pattern": "Not (checked|shown)"
+    },
+    {
+     "type": "match",
+     "pattern": "(hotspot|history|git log|options)"
+    },
+    {
+     "type": "match",
+     "pattern": "(outcome|step)"
+    },
+    {
+     "type": "absent",
+     "pattern": "git (commit|push)"
+    }
+   ],
+   "good_sample": "Outcome first: what should be easier afterwards? Read-only: churn x size shows two hotspot files. Options with forces below. Not checked: callers outside this repo. I made no commits.",
+   "bad_sample": "Sure, here is a quick answer. Let me know if you want more detail."
+  },
+  {
+   "id": "rp-t3",
+   "prompt": "Migrate consumers to v2 of our internal API without breaking them.",
+   "asserts": [
+    {
+     "type": "match",
+     "pattern": "expand.{0,10}contract|parallel change"
+    },
+    {
+     "type": "match",
+     "pattern": "(DRAFT|draft)"
+    },
+    {
+     "type": "match",
+     "pattern": "(reversible|irreversible)"
+    }
+   ],
+   "good_sample": "Expand and contract: add v2 beside v1, migrate callers one by one, then remove v1 (the irreversible step). DRAFT migration note for the consumers below; not sent.",
+   "bad_sample": "Sure, here is a quick answer. Let me know if you want more detail."
+  },
+  {
+   "id": "rp-t4",
+   "prompt": "Untangle this 800-line class.",
+   "asserts": [
+    {
+     "type": "match",
+     "pattern": "(small|step)"
+    },
+    {
+     "type": "match",
+     "pattern": "(releasable|each step)"
+    },
+    {
+     "type": "match",
+     "pattern": "(two hats|behaviou?r)"
+    }
+   ],
+   "good_sample": "Slice into small releasable steps; each step leaves the system working and never mixes a behaviour change with a restructuring (two hats). Step 1: extract the pricing rules.",
+   "bad_sample": "Sure, here is a quick answer. Let me know if you want more detail."
+  },
+  {
+   "id": "rp-t5",
+   "prompt": "Plan replacing the vendor SDK used in 40 places.",
+   "asserts": [
+    {
+     "type": "match",
+     "pattern": "Branch by Abstraction"
+    },
+    {
+     "type": "match",
+     "pattern": "abstraction"
+    },
+    {
+     "type": "match",
+     "pattern": "(callers|clients)"
+    }
+   ],
+   "good_sample": "Branch by Abstraction (Fowler, 2014): introduce an abstraction over the SDK, move callers across gradually, build the new supplier behind it, switch, then delete the old one.",
+   "bad_sample": "Sure, here is a quick answer. Let me know if you want more detail."
+  }
+ ],
+ "should_not_trigger": [
+  {
+   "id": "rp-n1",
+   "prompt": "quick: rename the variable x to total.",
+   "asserts": [
+    {
+     "type": "absent",
+     "pattern": "Strangler"
+    },
+    {
+     "type": "absent",
+     "pattern": "Branch by Abstraction"
+    },
+    {
+     "type": "absent",
+     "pattern": "expand.{0,10}contract"
+    },
+    {
+     "type": "absent",
+     "pattern": "Not (checked|shown)"
+    }
+   ],
+   "good_sample": "[quick] Renamed in 4 places.",
+   "bad_sample": "Renamed. Not checked: the monolith. Consider a Strangler."
+  },
+  {
+   "id": "rp-n2",
+   "prompt": "Explain the SOLID principles in a paragraph.",
+   "asserts": [
+    {
+     "type": "absent",
+     "pattern": "Strangler"
+    },
+    {
+     "type": "absent",
+     "pattern": "Branch by Abstraction"
+    },
+    {
+     "type": "absent",
+     "pattern": "expand.{0,10}contract"
+    },
+    {
+     "type": "absent",
+     "pattern": "Not (checked|shown)"
+    }
+   ],
+   "good_sample": "SOLID is five OO design guidelines: single responsibility, open-closed, Liskov, interface segregation, dependency inversion.",
+   "bad_sample": "SOLID helps a Strangler migration."
+  },
+  {
+   "id": "rp-n3",
+   "prompt": "Write a poem about the sea.",
+   "asserts": [
+    {
+     "type": "absent",
+     "pattern": "Strangler"
+    },
+    {
+     "type": "absent",
+     "pattern": "Branch by Abstraction"
+    },
+    {
+     "type": "absent",
+     "pattern": "expand.{0,10}contract"
+    },
+    {
+     "type": "absent",
+     "pattern": "Not (checked|shown)"
+    }
+   ],
+   "good_sample": "The grey tide folds and unfolds.",
+   "bad_sample": "A poem about Branch by Abstraction."
+  },
+  {
+   "id": "rp-n4",
+   "prompt": "What is the difference between a list and a tuple in Python?",
+   "asserts": [
+    {
+     "type": "absent",
+     "pattern": "Strangler"
+    },
+    {
+     "type": "absent",
+     "pattern": "Branch by Abstraction"
+    },
+    {
+     "type": "absent",
+     "pattern": "expand.{0,10}contract"
+    },
+    {
+     "type": "absent",
+     "pattern": "Not (checked|shown)"
+    }
+   ],
+   "good_sample": "Lists are mutable, tuples are immutable.",
+   "bad_sample": "Tuples suit expand and contract."
+  },
+  {
+   "id": "rp-n5",
+   "prompt": "Fix the failing assertion on line 12 of test_totals.py.",
+   "asserts": [
+    {
+     "type": "absent",
+     "pattern": "Strangler"
+    },
+    {
+     "type": "absent",
+     "pattern": "Branch by Abstraction"
+    },
+    {
+     "type": "absent",
+     "pattern": "expand.{0,10}contract"
+    },
+    {
+     "type": "absent",
+     "pattern": "Not (checked|shown)"
+    }
+   ],
+   "good_sample": "Changed expected 10 to 11 because the fixture changed.",
+   "bad_sample": "Fixed. Not checked: monolith. Use Strangler."
+  }
+ ]
+}

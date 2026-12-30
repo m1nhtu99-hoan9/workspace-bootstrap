@@ -1,0 +1,10 @@
+name = "w-thomas-lean"
+version = "2.1.1-rc.1"
+defaultTargets = ["w-thomas-score"]
+
+[[lean_lib]]
+name = "WThomas"
+
+[[lean_exe]]
+name = "w-thomas-score"
+root = "Main"

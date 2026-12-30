@@ -1,0 +1,235 @@
+{
+ "skill": "python-functional-guide",
+ "doc": "playbooks/python-functional-guide.md",
+ "version": "0.1",
+ "status": "draft, untested against real agents",
+ "note": "Soft checks: a miss means read the reply, not an automatic failure. Regexes are case-insensitive, dot matches newline. 'match' must match; 'absent' must not match. Also covers playbooks/declarative-design-principles.md (language-neutral core).",
+ "should_trigger": [
+  {
+   "id": "py-t1",
+   "prompt": "Model a payment lifecycle with states pending, settled and failed in Python.",
+   "asserts": [
+    {
+     "type": "match",
+     "pattern": "Literal\\["
+    },
+    {
+     "type": "match",
+     "pattern": "discriminator|TypeAdapter"
+    },
+    {
+     "type": "match",
+     "pattern": "assert_never|match"
+    }
+   ],
+   "good_sample": "[partner] Use a tagged union: class Pending(status: Literal['pending']), Settled(status: Literal['settled'], settled_at), Failed(...). Field(discriminator='status') plus TypeAdapter parses once at the boundary; match with assert_never in the default case. Frozen models, extra='forbid'.",
+   "bad_sample": "Sure, here is a quick answer. Let me know if you want more detail."
+  },
+  {
+   "id": "py-t2",
+   "prompt": "Parse this webhook JSON body in our handler into something safe to use.",
+   "asserts": [
+    {
+     "type": "match",
+     "pattern": "TypeAdapter|model_validate"
+    },
+    {
+     "type": "match",
+     "pattern": "ValidationError"
+    },
+    {
+     "type": "match",
+     "pattern": "boundary"
+    },
+    {
+     "type": "absent",
+     "pattern": "\\.get\\([^)]*\\)\\s+or\\s"
+    }
+   ],
+   "good_sample": "Parse once at the boundary with a TypeAdapter: transfer_adapter.validate_json(body). Let ValidationError propagate to the edge and return a clear 4xx; no silent defaults.",
+   "bad_sample": "Sure, here is a quick answer. Let me know if you want more detail."
+  },
+  {
+   "id": "py-t3",
+   "prompt": "Replace this isinstance chain over event types with something type-safe.",
+   "asserts": [
+    {
+     "type": "match",
+     "pattern": "match"
+    },
+    {
+     "type": "match",
+     "pattern": "assert_never"
+    },
+    {
+     "type": "match",
+     "pattern": "union"
+    }
+   ],
+   "good_sample": "Make the events a union of frozen classes, then `match e:` with a case per class and `case _ as unreachable: assert_never(unreachable)`; mypy --strict then flags a missing case.",
+   "bad_sample": "Sure, here is a quick answer. Let me know if you want more detail."
+  },
+  {
+   "id": "py-t4",
+   "prompt": "Add a 'refunded' state to the existing Transfer union.",
+   "asserts": [
+    {
+     "type": "match",
+     "pattern": "Literal\\[.refunded.\\]"
+    },
+    {
+     "type": "match",
+     "pattern": "assert_never|mypy|exhaust"
+    },
+    {
+     "type": "match",
+     "pattern": "discriminator|Union|union"
+    }
+   ],
+   "good_sample": "Add class Refunded(status: Literal['refunded'], refunded_at), add it to the union with Field(discriminator='status'); every match with assert_never now fails type-checking until you add the case.",
+   "bad_sample": "Sure, here is a quick answer. Let me know if you want more detail."
+  },
+  {
+   "id": "py-t5",
+   "prompt": "Review `def handle(d: dict[str, Any])` which branches on d.get('status') with an else returning 'unknown'.",
+   "asserts": [
+    {
+     "type": "match",
+     "pattern": "parse|boundary"
+    },
+    {
+     "type": "match",
+     "pattern": "tagged union|discriminat"
+    },
+    {
+     "type": "match",
+     "pattern": "silent|fallback|default"
+    }
+   ],
+   "good_sample": "Problem: silent fallback / stringly-typed state. Parse d at the boundary into a tagged union and drop the else 'unknown' branch; a silent default hides bad input.",
+   "bad_sample": "Sure, here is a quick answer. Let me know if you want more detail."
+  }
+ ],
+ "should_not_trigger": [
+  {
+   "id": "py-n1",
+   "prompt": "Write a quick one-off script to rename columns in a CSV.",
+   "asserts": [
+    {
+     "type": "absent",
+     "pattern": "TypeAdapter"
+    },
+    {
+     "type": "absent",
+     "pattern": "discriminator"
+    },
+    {
+     "type": "absent",
+     "pattern": "assert_never"
+    },
+    {
+     "type": "absent",
+     "pattern": "tagged union"
+    }
+   ],
+   "good_sample": "[quick] Here is a 6-line script using csv.DictReader and a rename map.",
+   "bad_sample": "Use a TypeAdapter and a tagged union with assert_never for the columns."
+  },
+  {
+   "id": "py-n2",
+   "prompt": "Explain what a Python decorator is.",
+   "asserts": [
+    {
+     "type": "absent",
+     "pattern": "TypeAdapter"
+    },
+    {
+     "type": "absent",
+     "pattern": "discriminator"
+    },
+    {
+     "type": "absent",
+     "pattern": "assert_never"
+    },
+    {
+     "type": "absent",
+     "pattern": "tagged union"
+    }
+   ],
+   "good_sample": "A decorator is a function that wraps another function to add behaviour; @name is shorthand for f = name(f).",
+   "bad_sample": "A decorator is like a discriminator on a tagged union with assert_never."
+  },
+  {
+   "id": "py-n3",
+   "prompt": "Add a --verbose flag to my existing argparse script.",
+   "asserts": [
+    {
+     "type": "absent",
+     "pattern": "TypeAdapter"
+    },
+    {
+     "type": "absent",
+     "pattern": "discriminator"
+    },
+    {
+     "type": "absent",
+     "pattern": "assert_never"
+    },
+    {
+     "type": "absent",
+     "pattern": "tagged union"
+    }
+   ],
+   "good_sample": "Add parser.add_argument('--verbose', action='store_true') and branch on args.verbose.",
+   "bad_sample": "First define a TypeAdapter for the args."
+  },
+  {
+   "id": "py-n4",
+   "prompt": "Port this 3-line bash snippet to Python.",
+   "asserts": [
+    {
+     "type": "absent",
+     "pattern": "TypeAdapter"
+    },
+    {
+     "type": "absent",
+     "pattern": "discriminator"
+    },
+    {
+     "type": "absent",
+     "pattern": "assert_never"
+    },
+    {
+     "type": "absent",
+     "pattern": "tagged union"
+    }
+   ],
+   "good_sample": "import subprocess; subprocess.run(['ls','-l'], check=True)",
+   "bad_sample": "Model it as a tagged union with discriminator and assert_never."
+  },
+  {
+   "id": "py-n5",
+   "prompt": "How do I do a groupby sum in pandas?",
+   "asserts": [
+    {
+     "type": "absent",
+     "pattern": "TypeAdapter"
+    },
+    {
+     "type": "absent",
+     "pattern": "discriminator"
+    },
+    {
+     "type": "absent",
+     "pattern": "assert_never"
+    },
+    {
+     "type": "absent",
+     "pattern": "tagged union"
+    }
+   ],
+   "good_sample": "df.groupby('k')['v'].sum()",
+   "bad_sample": "Use a TypeAdapter first, then assert_never."
+  }
+ ]
+}

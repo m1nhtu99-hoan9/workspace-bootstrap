@@ -1,0 +1,219 @@
+name: ci
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+    tags: ["v*"]
+  schedule:
+    # Weekly full-history secret scan, SCA re-scan, and .trivyignore.yaml expiry check.
+    - cron: "0 6 * * 1"
+
+# Deny-by-default: every job explicitly declares minimal permissions.
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  workflow-audit:
+    name: Audit workflows (actionlint + zizmor)
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+
+      - name: Install locked toolchain via mise
+        uses: jdx/mise-action@508aa787091f925b8c3b2f6e6224e904d2875a7e # v2.1.11
+        with:
+          install_args: --locked
+
+      - name: Lint workflow syntax
+        run: actionlint
+
+      - name: Audit workflow security (SARIF + fail-closed gate)
+        run: |
+          # --format=sarif always exits 0 by design; emit SARIF first, then run fail-closed check.
+          zizmor --offline --format=sarif .github/workflows > zizmor.sarif
+          zizmor --offline .github/workflows
+
+      - name: Upload zizmor SARIF
+        if: always()
+        uses: github/codeql-action/upload-sarif@2b372053f9d4258b775b4d325786c08666a9c8bc # v3.28.11
+        with:
+          sarif_file: zizmor.sarif
+          category: zizmor
+
+  verify:
+    name: Fast AST SAST, Secrets, Tests, and Trivy SCA
+    # Untrusted PR verification may opt into faster runners (e.g. Blacksmith via vars.CI_RUNNER).
+    # Privileged signing and deploy jobs stay strictly pinned to ubuntu-24.04.
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Install locked toolchain via mise
+        uses: jdx/mise-action@508aa787091f925b8c3b2f6e6224e904d2875a7e # v2.1.11
+        with:
+          install_args: --locked
+
+      - name: Scan PR commit range for leaked secrets
+        if: github.event_name == 'pull_request'
+        run: bb check:secrets:pr
+
+      - name: Scan full git history for leaked secrets (weekly schedule)
+        if: github.event_name == 'schedule'
+        run: bb check:secrets
+
+      - name: Run CI gate (clj-kondo, Babashka AST SAST, trivyignore hygiene, fixture proof, tests, Trivy SCA)
+        run: bb check:ci
+
+      - name: Upload Trivy SARIF (vuln + license)
+        if: always()
+        uses: github/codeql-action/upload-sarif@2b372053f9d4258b775b4d325786c08666a9c8bc # v3.28.11
+        with:
+          sarif_file: out-sca/trivy.sarif
+          category: trivy-sca
+
+  container-release:
+    name: Build, scan, push, and attest container image
+    needs: [workflow-audit, verify]
+    # Never mint OIDC tokens or attestations on untrusted pull requests.
+    if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
+    # Strictly pinned to GitHub-hosted runner (outside vars.CI_RUNNER) to protect OIDC signing boundary.
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+      attestations: write
+      security-events: write
+    outputs:
+      image_ref: ${{ steps.meta.outputs.image_ref }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+
+      - name: Install locked toolchain via mise
+        uses: jdx/mise-action@508aa787091f925b8c3b2f6e6224e904d2875a7e # v2.1.11
+        with:
+          install_args: --locked
+
+      - name: Lint Dockerfile
+        run: hadolint Dockerfile
+
+      - name: Enforce .trivyignore.yaml expiry policy
+        run: bb check:trivyignore
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@b5ca514318bd6ebac0fb2aedd5d36ec1b5c232a2 # v3.10.0
+
+      - name: Build local image for scan-before-push
+        uses: docker/build-push-action@14487ce63c7a62a4a324b0bfb37086795e31c6c1 # v6.15.0
+        with:
+          context: .
+          load: true
+          push: false
+          tags: local/app:${{ github.sha }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Scan full container image (OS + JRE + uberjar) before push
+        run: |
+          mkdir -p out-image
+          trivy image --format cyclonedx --output out-image/image.cdx.json --quiet "local/app:${GITHUB_SHA}"
+          trivy image --scanners vuln,license --format sarif --severity HIGH,CRITICAL --exit-code 0 \
+            --output out-image/trivy-image.sarif --quiet "local/app:${GITHUB_SHA}"
+          trivy image --scanners vuln --severity CRITICAL --ignore-unfixed --exit-code 1 \
+            "local/app:${GITHUB_SHA}"
+
+      - name: Upload container Trivy SARIF
+        if: always()
+        uses: github/codeql-action/upload-sarif@2b372053f9d4258b775b4d325786c08666a9c8bc # v3.28.11
+        with:
+          sarif_file: out-image/trivy-image.sarif
+          category: trivy-container
+
+      - name: Log in to GHCR
+        uses: docker/login-action@74a5d142397b4f3f7a8136162de857473a9a7086 # v3.4.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Push immutable image to GHCR
+        id: push
+        uses: docker/build-push-action@14487ce63c7a62a4a324b0bfb37086795e31c6c1 # v6.15.0
+        with:
+          context: .
+          push: true
+          tags: |
+            ghcr.io/${{ github.repository }}:${{ github.sha }}
+            ghcr.io/${{ github.repository }}:${{ github.ref_name }}
+          cache-from: type=gha
+
+      - name: Record immutable digest reference
+        id: meta
+        run: echo "image_ref=ghcr.io/${{ github.repository }}@${{ steps.push.outputs.digest }}" >> "$GITHUB_OUTPUT"
+
+      # Public repos & GitHub Enterprise Cloud: actions/attest@v4.
+      # Private repos on Free/Pro/Team: do NOT use public keyless cosign (leaks repo/workflow to public Rekor);
+      # use KMS signing with `cosign sign --key "$COSIGN_KMS_URI" --tlog-upload=false` instead.
+      - name: Attest SLSA build provenance
+        uses: actions/attest@621c5e5d8d3b2b6c2e48a4f9d739f7e1c9d3f9b1 # v4
+        with:
+          subject-name: ghcr.io/${{ github.repository }}
+          subject-digest: ${{ steps.push.outputs.digest }}
+
+      - name: Attest full-image CycloneDX SBOM
+        uses: actions/attest@621c5e5d8d3b2b6c2e48a4f9d739f7e1c9d3f9b1 # v4
+        with:
+          subject-name: ghcr.io/${{ github.repository }}
+          subject-digest: ${{ steps.push.outputs.digest }}
+          sbom-path: out-image/image.cdx.json
+
+  deploy:
+    name: Verify attestation and deploy immutable digest
+    needs: [container-release]
+    environment: production
+    # Strictly pinned to GitHub-hosted runner (outside vars.CI_RUNNER).
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: read
+      attestations: read
+    steps:
+      - name: Verify SLSA provenance and CycloneDX SBOM before deploy
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          IMAGE_REF: ${{ needs.container-release.outputs.image_ref }}
+        run: |
+          gh attestation verify "oci://${IMAGE_REF}" \
+            --repo "${GITHUB_REPOSITORY}" \
+            --signer-workflow "${GITHUB_REPOSITORY}/.github/workflows/ci.yml"
+
+          gh attestation verify "oci://${IMAGE_REF}" \
+            --repo "${GITHUB_REPOSITORY}" \
+            --predicate-type https://cyclonedx.org/bom
+
+      - name: Deploy verified immutable digest
+        env:
+          IMAGE_REF: ${{ needs.container-release.outputs.image_ref }}
+        run: |
+          echo "Deploying verified immutable digest: ${IMAGE_REF}"

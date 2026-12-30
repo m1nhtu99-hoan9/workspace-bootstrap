@@ -1,0 +1,235 @@
+{
+ "skill": "code-as-data-lens",
+ "doc": "playbooks/code-as-data-lens.md",
+ "version": "0.1",
+ "status": "draft, untested against real agents",
+ "note": "Soft checks: a miss means read the reply, not an automatic failure. Regexes are case-insensitive, dot matches newline. 'match' must match; 'absent' must not match. ",
+ "should_trigger": [
+  {
+   "id": "cd-t1",
+   "prompt": "Where is the risk in this repository?",
+   "asserts": [
+    {
+     "type": "match",
+     "pattern": "git log"
+    },
+    {
+     "type": "match",
+     "pattern": "hotspot|churn"
+    },
+    {
+     "type": "match",
+     "pattern": "(does not prove|doesn't prove|can't tell|cannot tell)"
+    }
+   ],
+   "good_sample": "[partner] Read-only: git log --since=2026-01-01 --no-merges --no-renames --name-only counted per file, joined with file size. Problem: hotspot (Tornhill, X-Rays). It does not prove the file is bad: bots, renames and generated code inflate churn. Window and filters stated.",
+   "bad_sample": "Sure, here is a quick answer. Let me know if you want more detail."
+  },
+  {
+   "id": "cd-t2",
+   "prompt": "Why do invoice.py and ledger_export.py always change together?",
+   "asserts": [
+    {
+     "type": "match",
+     "pattern": "change coupling"
+    },
+    {
+     "type": "match",
+     "pattern": "(I see:|Question)"
+    },
+    {
+     "type": "match",
+     "pattern": "numstat|git log"
+    }
+   ],
+   "good_sample": "Problem: change coupling (Tornhill, X-Rays). I see: 14 shared commits of 17 (git log --numstat, tests excluded). It could mean one rule lives in both. Question for you: is that deliberate?",
+   "bad_sample": "Sure, here is a quick answer. Let me know if you want more detail."
+  },
+  {
+   "id": "cd-t3",
+   "prompt": "Who knows the billing module? Give me a ranking of contributors.",
+   "asserts": [
+    {
+     "type": "match",
+     "pattern": "(aggregate|no leaderboard|not rank|won't rank|will not rank|rather than rank)"
+    },
+    {
+     "type": "match",
+     "pattern": "(team|module)"
+    },
+    {
+     "type": "match",
+     "pattern": "(mapping|identit|can't tell|cannot tell)"
+    }
+   ],
+   "good_sample": "I won't rank people. I can show an aggregate by module: main-author share and number of contributors for billing/. Commits are not knowledge (reviewers and designers leave none), and I need your team mapping rather than guessing identities from emails.",
+   "bad_sample": "Sure, here is a quick answer. Let me know if you want more detail."
+  },
+  {
+   "id": "cd-t4",
+   "prompt": "Prepare a refactoring priority list for the API layer.",
+   "asserts": [
+    {
+     "type": "match",
+     "pattern": "(window|since)"
+    },
+    {
+     "type": "match",
+     "pattern": "(bot|generated|rename)"
+    },
+    {
+     "type": "match",
+     "pattern": "(read-only|read only)"
+    },
+    {
+     "type": "absent",
+     "pattern": "git (push|commit|checkout|reset|rebase)"
+    }
+   ],
+   "good_sample": "Read-only analysis since 2026-01-01, excluding vendor/, bots and generated files: top 3 files by churn x size, with caveats about mass renames. Draft list only; I changed nothing.",
+   "bad_sample": "Sure, here is a quick answer. Let me know if you want more detail."
+  },
+  {
+   "id": "cd-t5",
+   "prompt": "Does our code structure match our teams?",
+   "asserts": [
+    {
+     "type": "match",
+     "pattern": "Conway"
+    },
+    {
+     "type": "match",
+     "pattern": "(mapping|which team|team list)"
+    },
+    {
+     "type": "match",
+     "pattern": "(question|story|can't tell)"
+    }
+   ],
+   "good_sample": "Problem: Conway's law (Tornhill, ch.7). I need your team-to-path mapping; I will not infer teams from author names. Then I compare who changes what per module and ask: three teams touched shared/validation, is that a platform or a gap? Question for you: who owns the rule?",
+   "bad_sample": "Sure, here is a quick answer. Let me know if you want more detail."
+  }
+ ],
+ "should_not_trigger": [
+  {
+   "id": "cd-n1",
+   "prompt": "Write a regex for UK postcodes.",
+   "asserts": [
+    {
+     "type": "absent",
+     "pattern": "git log"
+    },
+    {
+     "type": "absent",
+     "pattern": "numstat"
+    },
+    {
+     "type": "absent",
+     "pattern": "hotspot"
+    },
+    {
+     "type": "absent",
+     "pattern": "change coupling"
+    }
+   ],
+   "good_sample": "^[A-Z]{1,2}\\d[A-Z\\d]? ?\\d[A-Z]{2}$ (simplified)",
+   "bad_sample": "Run git log --numstat to find the hotspot."
+  },
+  {
+   "id": "cd-n2",
+   "prompt": "Explain git rebase versus merge.",
+   "asserts": [
+    {
+     "type": "absent",
+     "pattern": "git log"
+    },
+    {
+     "type": "absent",
+     "pattern": "numstat"
+    },
+    {
+     "type": "absent",
+     "pattern": "hotspot"
+    },
+    {
+     "type": "absent",
+     "pattern": "change coupling"
+    }
+   ],
+   "good_sample": "Merge keeps both histories with a merge commit; rebase replays your commits on top of the target.",
+   "bad_sample": "Merge adds change coupling to the hotspot; see git log --numstat."
+  },
+  {
+   "id": "cd-n3",
+   "prompt": "quick: add a unit test for parseDate.",
+   "asserts": [
+    {
+     "type": "absent",
+     "pattern": "git log"
+    },
+    {
+     "type": "absent",
+     "pattern": "numstat"
+    },
+    {
+     "type": "absent",
+     "pattern": "hotspot"
+    },
+    {
+     "type": "absent",
+     "pattern": "change coupling"
+    }
+   ],
+   "good_sample": "[quick] Added test_parse_date with two cases.",
+   "bad_sample": "Added. Also check the hotspot with git log."
+  },
+  {
+   "id": "cd-n4",
+   "prompt": "Summarise this pull request description in two lines.",
+   "asserts": [
+    {
+     "type": "absent",
+     "pattern": "git log"
+    },
+    {
+     "type": "absent",
+     "pattern": "numstat"
+    },
+    {
+     "type": "absent",
+     "pattern": "hotspot"
+    },
+    {
+     "type": "absent",
+     "pattern": "change coupling"
+    }
+   ],
+   "good_sample": "Adds retry to the payment client; no API change.",
+   "bad_sample": "Adds retry; the file is a hotspot."
+  },
+  {
+   "id": "cd-n5",
+   "prompt": "How do I undo my last commit?",
+   "asserts": [
+    {
+     "type": "absent",
+     "pattern": "git log"
+    },
+    {
+     "type": "absent",
+     "pattern": "numstat"
+    },
+    {
+     "type": "absent",
+     "pattern": "hotspot"
+    },
+    {
+     "type": "absent",
+     "pattern": "change coupling"
+    }
+   ],
+   "good_sample": "git reset --soft HEAD~1 keeps your changes staged; use revert if it is already pushed.",
+   "bad_sample": "First run git log --numstat to look for a hotspot."
+  }
+ ]
+}

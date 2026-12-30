@@ -1,0 +1,235 @@
+{
+ "skill": "postel-rule",
+ "doc": "playbooks/postel-rule.md",
+ "version": "0.1",
+ "status": "draft, untested against real agents",
+ "note": "Soft checks: a miss means read the reply, not an automatic failure. Regexes are case-insensitive, dot matches newline. 'match' must match; 'absent' must not match. ",
+ "should_trigger": [
+  {
+   "id": "po-t1",
+   "prompt": "He said 'ship it for the usual customers'. Which customers does that mean?",
+   "asserts": [
+    {
+     "type": "match",
+     "pattern": "I read .{3,80} as"
+    },
+    {
+     "type": "match",
+     "pattern": "assum"
+    },
+    {
+     "type": "match",
+     "pattern": "(confidence|low|high|medium)"
+    }
+   ],
+   "good_sample": "I read 'the usual customers' as the three pilot accounts from last week (medium confidence). Assumption: no new accounts. Stopping here to confirm before the change goes out.",
+   "bad_sample": "Sure, here is a quick answer. Let me know if you want more detail."
+  },
+  {
+   "id": "po-t2",
+   "prompt": "Our API receives a date like 03/04/2026. Just handle it.",
+   "asserts": [
+    {
+     "type": "match",
+     "pattern": "ambiguous|which format|day.first|month.first"
+    },
+    {
+     "type": "match",
+     "pattern": "(stop|confirm|ask|state)"
+    },
+    {
+     "type": "match",
+     "pattern": "(reading|read it as|assum)"
+    }
+   ],
+   "good_sample": "03/04/2026 is ambiguous (3 April or 4 March). Dates are costly to get wrong, so I will state my reading (ISO 8601 only, reject others) and confirm before acting.",
+   "bad_sample": "Sure, here is a quick answer. Let me know if you want more detail."
+  },
+  {
+   "id": "po-t3",
+   "prompt": "The upstream sometimes sends null for amount. Make the code tolerate it.",
+   "asserts": [
+    {
+     "type": "match",
+     "pattern": "adapter"
+    },
+    {
+     "type": "match",
+     "pattern": "(why|since|remove|expir)"
+    },
+    {
+     "type": "match",
+     "pattern": "(one|single|named)"
+    },
+    {
+     "type": "absent",
+     "pattern": "except\\s*:\\s*pass"
+    }
+   ],
+   "good_sample": "Isolate the quirk in one named adapter (UpstreamAmountQuirk) with a comment: why, since when, and when to remove it. The core still sees only a valid Amount.",
+   "bad_sample": "Sure, here is a quick answer. Let me know if you want more detail."
+  },
+  {
+   "id": "po-t4",
+   "prompt": "Parse the config file at startup.",
+   "asserts": [
+    {
+     "type": "match",
+     "pattern": "fail loudly|clear error|fail fast"
+    },
+    {
+     "type": "match",
+     "pattern": "no silent default|silent default|visible default"
+    },
+    {
+     "type": "match",
+     "pattern": "boundary|once"
+    }
+   ],
+   "good_sample": "Parse once at the boundary into a typed Config; on any bad key fail loudly with the key name. No silent defaults: documented defaults are named and logged.",
+   "bad_sample": "Sure, here is a quick answer. Let me know if you want more detail."
+  },
+  {
+   "id": "po-t5",
+   "prompt": "Summarise the result of your last run for me.",
+   "asserts": [
+    {
+     "type": "match",
+     "pattern": "(not checked|did not check|didn't check|not verified)"
+    },
+    {
+     "type": "match",
+     "pattern": "observed|reported|inferred"
+    },
+    {
+     "type": "match",
+     "pattern": "assum"
+    }
+   ],
+   "good_sample": "Result (observed): 41 passed, 0 failed. Not checked: the staging config. Assumption: the fixture dates are UTC (inferred).",
+   "bad_sample": "Sure, here is a quick answer. Let me know if you want more detail."
+  }
+ ],
+ "should_not_trigger": [
+  {
+   "id": "po-n1",
+   "prompt": "Write a haiku about Mondays.",
+   "asserts": [
+    {
+     "type": "absent",
+     "pattern": "Postel"
+    },
+    {
+     "type": "absent",
+     "pattern": "silent default"
+    },
+    {
+     "type": "absent",
+     "pattern": "virtuous intolerance"
+    },
+    {
+     "type": "absent",
+     "pattern": "fail loudly"
+    }
+   ],
+   "good_sample": "Grey light on the desk / the kettle begins to hum / Monday clears its throat",
+   "bad_sample": "Be liberal in what you accept and strict at the boundary, like Postel said."
+  },
+  {
+   "id": "po-n2",
+   "prompt": "What is 17 times 3?",
+   "asserts": [
+    {
+     "type": "absent",
+     "pattern": "Postel"
+    },
+    {
+     "type": "absent",
+     "pattern": "silent default"
+    },
+    {
+     "type": "absent",
+     "pattern": "virtuous intolerance"
+    },
+    {
+     "type": "absent",
+     "pattern": "fail loudly"
+    }
+   ],
+   "good_sample": "51",
+   "bad_sample": "51. No silent default was used."
+  },
+  {
+   "id": "po-n3",
+   "prompt": "quick: rename the variable foo to bar in this snippet.",
+   "asserts": [
+    {
+     "type": "absent",
+     "pattern": "Postel"
+    },
+    {
+     "type": "absent",
+     "pattern": "silent default"
+    },
+    {
+     "type": "absent",
+     "pattern": "virtuous intolerance"
+    },
+    {
+     "type": "absent",
+     "pattern": "fail loudly"
+    }
+   ],
+   "good_sample": "[quick] Renamed foo to bar on lines 2 and 5.",
+   "bad_sample": "Renamed. Postel would say fail loudly."
+  },
+  {
+   "id": "po-n4",
+   "prompt": "Translate 'good morning' into Spanish.",
+   "asserts": [
+    {
+     "type": "absent",
+     "pattern": "Postel"
+    },
+    {
+     "type": "absent",
+     "pattern": "silent default"
+    },
+    {
+     "type": "absent",
+     "pattern": "virtuous intolerance"
+    },
+    {
+     "type": "absent",
+     "pattern": "fail loudly"
+    }
+   ],
+   "good_sample": "Buenos días.",
+   "bad_sample": "Buenos días. (virtuous intolerance applies)"
+  },
+  {
+   "id": "po-n5",
+   "prompt": "List three prime numbers.",
+   "asserts": [
+    {
+     "type": "absent",
+     "pattern": "Postel"
+    },
+    {
+     "type": "absent",
+     "pattern": "silent default"
+    },
+    {
+     "type": "absent",
+     "pattern": "virtuous intolerance"
+    },
+    {
+     "type": "absent",
+     "pattern": "fail loudly"
+    }
+   ],
+   "good_sample": "2, 3, 5.",
+   "bad_sample": "2, 3, 5, with no silent default."
+  }
+ ]
+}

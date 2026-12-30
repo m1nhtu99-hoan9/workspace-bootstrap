@@ -1,0 +1,12 @@
+# Pinned pure-JVM/Babashka + single-binary security toolchain (no Python, no osv-scanner).
+# Commit `mise.lock` via `mise lock` and run `mise install --locked` in CI.
+[tools]
+java = "temurin-21.0.6+7.0.LTS"
+clojure = "1.12.0.1530"
+babashka = "1.13.230"
+clj-kondo = "2025.02.20"
+gitleaks = "8.30.1"
+trivy = "0.77.0"
+actionlint = "1.7.12"
+zizmor = "1.5.2"
+hadolint = "2.12.0"

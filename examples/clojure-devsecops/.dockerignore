@@ -1,0 +1,8 @@
+.git
+.github
+.env*
+out-*
+target
+test
+test-fixtures
+scripts

@@ -1,0 +1,15 @@
+# What the checks cover
+
+One command from the repository root (`tools/check`) runs every suite, away from my real Neovim, clipboard and session files:
+
+| Suite | File | What it tests |
+|---|---|---|
+| `static` | `dotfiles/nvim/scripts/check-types.lua` + `stylua` | Formatting and full LuaLS type annotations on every named function |
+| `luals` | `lua-language-server` | Type correctness across the config with dynamically resolved runtime and plugin paths |
+| `nvim` | `tests/nvim_spec.lua` | Embedded child Neovim over RPC: clean boot, `-` Oil flow and coloured statusline, TopBar, help/C#/Mermaid queries, theme switching and WCAG/OKLab contrast, cheatsheet keys, the keys inside lists, what survives a restart, what happens on save and in the sign column, the names on splits, and offline install/lock/log invariants |
+| `cheatsheet` | `tests/cheatsheet.test.mjs` | Story quotes in exact help topics, repo herdr/Ghostty key bindings, and single-Chrome landings/TOC/search/filters/Back/Forward and the phone layout |
+| `sync` | `tools/test_dotfiles_sync.py` | `dotfiles-sync.py`: pull, push, backups and refusals |
+| `dotfiles` | `tools/check` | A new zsh shell and its three `-lms` functions, mise tools, private paths |
+| `leak` | `tools/leak-scan.py` | The private denylist |
+
+Run `tools/check --fast` for a run of about 12 seconds (skips `lua-language-server` and Chrome).

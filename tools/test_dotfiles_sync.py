@@ -1,0 +1,152 @@
+#!/usr/bin/env python3
+"""Run dotfiles-sync.py in a temporary home folder and repository.
+
+Run: python3 -I tools/test_dotfiles_sync.py   (standard library only)
+"""
+import os, shutil, subprocess, sys, tempfile, unittest
+from pathlib import Path
+
+SCRIPT = Path(__file__).resolve().parent / "dotfiles-sync.py"
+TOKEN = "gh" + "p_" + "notarealtoken" * 2  # in parts, so that a secret scanner does not stop on this file
+
+class TestDotfilesSync(unittest.TestCase):
+    def setUp(self):
+        scratch = tempfile.TemporaryDirectory()
+        self.addCleanup(scratch.cleanup)
+        self.home, self.root = Path(scratch.name, "home"), Path(scratch.name, "repo")
+        self.env = {"PATH": os.environ["PATH"], "HOME": str(self.home), "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1",
+                    "PYTHONDONTWRITEBYTECODE": "1"}  # Apple's Python keeps its cache in the home folder
+        for role in ("AUTHOR", "COMMITTER"):
+            self.env.update({f"GIT_{role}_NAME": "Test", f"GIT_{role}_EMAIL": "test@example.invalid"})
+        self.nvim, self.zsh = self.home / ".config/nvim", self.home / ".zshrc"
+        self.repo_nvim, self.repo_zsh = self.root / "dotfiles/nvim", self.root / "dotfiles/zsh/.zshrc"
+        for path, text in [(self.nvim / "init.lua", "one\n"), (self.nvim / "lua/old.lua", "old\n"), (self.zsh, "alias a=b\n")]:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(text)
+        (self.root / "tools").mkdir(parents=True)
+        shutil.copy(SCRIPT, self.root / "tools")
+        shutil.copytree(self.nvim, self.repo_nvim)
+        self.repo_zsh.parent.mkdir()
+        shutil.copy(self.zsh, self.repo_zsh)
+        self.git("init", "--quiet", "--template=")
+        self.commit()
+
+    def git(self, *args):
+        subprocess.run(["git", "-C", str(self.root), *args], check=True, capture_output=True, env=self.env)
+
+    def commit(self):
+        self.git("add", ".")
+        self.git("commit", "--quiet", "-m", "x")
+
+    def sync(self, *args):
+        return subprocess.run([sys.executable, str(self.root / "tools/dotfiles-sync.py"), *args], capture_output=True, text=True, env=self.env)
+
+    def refuses(self, *args, names):
+        before = [p.read_bytes() for p in sorted(self.root.parent.rglob("*")) if p.is_file() and ".git" not in p.parts]
+        result = self.sync(*args)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn(names, result.stderr)
+        self.assertEqual([p.read_bytes() for p in sorted(self.root.parent.rglob("*")) if p.is_file() and ".git" not in p.parts], before)
+
+    def test_status_names_what_differs(self):
+        self.zsh.write_text("alias a=c\n")
+        result = self.sync()
+        self.assertIn(".zshrc", result.stdout)
+        self.assertNotIn("init.lua", result.stdout)
+        self.assertEqual(result.returncode, 1)
+
+    def test_status_names_a_config_that_one_side_does_not_have(self):
+        self.zsh.unlink()
+        result = self.sync()
+        self.assertEqual((result.returncode, result.stdout, result.stderr), (1, "zsh: only in the repository\n", ""))
+
+    def test_status_tells_a_failed_comparison_from_a_difference(self):
+        broken = self.home / "bin/diff"  # an unreadable file would not stop root
+        broken.parent.mkdir()
+        broken.write_text("#!/bin/sh\nexit 2\n")
+        broken.chmod(0o755)
+        self.env["PATH"] = f"{broken.parent}:{self.env['PATH']}"
+        self.assertEqual(self.sync().returncode, 2)
+
+    def test_a_folder_in_place_of_a_file_stops_every_copy(self):
+        (self.nvim / "init.lua").write_text("two\n")
+        for path, command in ((self.zsh, "push"), (self.zsh, "pull"), (self.repo_zsh, "push")):
+            with self.subTest(f"{command} {path.parent.name}"):
+                path.unlink()
+                path.mkdir()
+                self.refuses(command, "nvim", "zsh", names="must be a file")
+                path.rmdir()
+                path.write_text("alias a=b\n")
+
+    def test_one_refusal_stops_every_copy(self):
+        (self.nvim / "init.lua").write_text("two\n")
+        self.zsh.write_text(f"x {TOKEN}\n")
+        self.refuses("pull", "nvim", "zsh", names=".zshrc:1")
+        self.refuses("push", "nvim", "herdr", names="herdr")
+
+    def test_two_pushes_in_a_row_keep_two_backups(self):
+        for _ in range(2):
+            self.assertEqual(self.sync("push", "zsh", "zsh").returncode, 0)
+        self.assertEqual(len(list((self.home / ".local/state/dotfiles-backup").iterdir())), 2)
+
+    def test_pull_copies_edits_new_files_and_deletes(self):
+        (self.nvim / "init.lua").write_text("two\n")
+        (self.nvim / "new.lua").write_text("new\n")
+        (self.nvim / "lua/old.lua").unlink()
+        self.assertEqual(self.sync("pull", "nvim").returncode, 0)
+        self.assertEqual((self.repo_nvim / "init.lua").read_text(), "two\n")
+        self.assertTrue((self.repo_nvim / "new.lua").exists())
+        self.assertFalse((self.repo_nvim / "lua/old.lua").exists())
+
+    def test_push_copies_deletes_and_keeps_a_backup(self):
+        (self.repo_nvim / "init.lua").write_text("two\n")
+        (self.repo_nvim / "lua/old.lua").unlink()
+        self.commit()
+        (self.nvim / "mine.lua").write_text("mine\n")
+        self.assertEqual(self.sync("push", "nvim").returncode, 0)
+        self.assertEqual(sorted(p.name for p in self.nvim.rglob("*.lua")), ["init.lua"])
+        self.assertEqual((self.nvim / "init.lua").read_text(), "two\n")
+        saved = {p.name: p.read_text() for p in (self.home / ".local/state/dotfiles-backup").rglob("*.lua")}
+        self.assertEqual(saved, {"init.lua": "one\n", "old.lua": "old\n", "mine.lua": "mine\n"})
+        self.assertEqual(self.zsh.read_text(), "alias a=b\n")
+
+    def test_push_sets_up_a_new_machine(self):
+        shutil.rmtree(self.home)
+        self.home.mkdir()
+        self.assertEqual(self.sync("push", "nvim", "zsh").returncode, 0)
+        self.assertEqual(self.zsh.read_text(), "alias a=b\n")
+        self.assertTrue((self.nvim / "lua/old.lua").exists())
+
+    def test_push_refuses_on_a_branch_without_the_config(self):
+        self.git("rm", "-r", "--quiet", "--cached", "dotfiles/nvim")
+        self.git("commit", "--quiet", "-m", "x")  # the files stay, and the branch no longer has them
+        self.refuses("push", "nvim", names="nvim")
+        self.git("add", ".")  # staged is not committed
+        self.refuses("push", "nvim", names="nvim")
+
+    def test_pull_refuses_uncommitted_changes_in_the_repository(self):
+        self.repo_zsh.write_text("alias a=mine\n")
+        self.refuses("pull", "zsh", names="zsh")
+
+    def test_pull_refuses_secrets_and_the_home_path(self):
+        login = "ey" + "JhbGciOiJIUzI1NiJ9.notareallogin"
+        for line in (f"x {TOKEN}", "export MY_API_KEY=abc123", 'api_key = "' + "abcd1234" * 3 + '"', f"x {login}", f"cd {self.home}/x"):
+            with self.subTest(line):
+                self.zsh.write_text(f"alias a=b\n{line}\n")
+                self.refuses("pull", "zsh", names=".zshrc:2")
+
+    def test_pull_accepts_code_that_only_mentions_tokens(self):
+        self.zsh.write_text('tokens = keys.trim()\nexport MY_TOKEN="$(security find-generic-password -w)"\n')
+        self.assertEqual(self.sync("pull", "zsh").returncode, 0)
+
+    def test_pull_refuses_a_missing_live_config(self):
+        self.zsh.unlink()
+        self.refuses("pull", "zsh", names="zsh")
+
+    def test_wrong_words_do_nothing(self):
+        for words in (["push"], ["pull", "vim"], ["sync", "nvim"]):
+            with self.subTest(words):
+                self.refuses(*words, names="Names:")
+
+if __name__ == "__main__":
+    unittest.main(verbosity=1)

@@ -1,0 +1,7 @@
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+.DS_Store
+*.pyc
+scorer/w-thomas-lean/.lake/
+skills/w-thomas/evals/w-thomas-score

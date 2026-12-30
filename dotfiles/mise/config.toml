@@ -1,0 +1,15 @@
+[tools]
+aws-cli = { version = "latest", symlink_bins = "true" }
+bun = "latest"
+cmake = "latest"
+"github:can1357/oh-my-pi" = "latest"
+"github:clojure-lsp/clojure-lsp" = "2026.10.15-11.42.38"
+"github:jesseduffield/lazygit" = "0.69.0"
+"github:microsoft/TypeScript" = { version = "7.1.2", asset_pattern = "typescript-darwin-arm64.tgz", strip_components = "1", bin_path = "lib", rename_exe = "tsc-lsp" }
+"github:weavejester/cljfmt" = "0.16.6"
+lua-language-server = "3.19.4"
+python = "3.14"
+stylua = "2.7.0"
+terraform = "latest"
+terraform-ls = "0.39.1"
+uv = "latest"

@@ -1,0 +1,12 @@
+{
+  "$schema": "https://raw.githubusercontent.com/LuaLS/vscode-lua/master/setting/schema.json",
+  "runtime.version": "LuaJIT",
+  "runtime.path": ["lua/?.lua", "lua/?/init.lua"],
+  "workspace.checkThirdParty": false,
+  "workspace.library": ["/opt/homebrew/opt/neovim/share/nvim/runtime/lua", "~/.local/share/nvim/lazy"],
+  "diagnostics.neededFileStatus": {
+    "incomplete-signature-doc": "Any",
+    "missing-global-doc": "Any",
+    "missing-local-export-doc": "Any"
+  }
+}

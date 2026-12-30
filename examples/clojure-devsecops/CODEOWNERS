@@ -1,0 +1,14 @@
+# Protect CI workflows, supply-chain locks, packaging, and suppression bypasses
+# from unreviewed edits by humans or autonomous coding agents.
+/.github/workflows/ @owner
+/.github/renovate.json @owner
+/mise.toml @owner
+/mise.lock @owner
+/deps.edn @owner
+/bb.edn @owner
+/build.clj @owner
+/Dockerfile @owner
+/.dockerignore @owner
+/.trivyignore.yaml @owner
+/.clj-kondo/ @owner
+/scripts/ @owner

@@ -1,0 +1,231 @@
+{
+ "skill": "object-design-principles",
+ "doc": "playbooks/object-design-principles.md",
+ "version": "0.1",
+ "status": "draft, untested against real agents",
+ "note": "Soft checks: a miss means read the reply, not an automatic failure. Regexes are case-insensitive, dot matches newline. 'match' must match; 'absent' must not match. ",
+ "should_trigger": [
+  {
+   "id": "od-t1",
+   "prompt": "Review this OrderService that reads order.status and then sets order.total directly.",
+   "asserts": [
+    {
+     "type": "match",
+     "pattern": "Problem:[^\\n]*(tell, don't ask|consistent|aggregate)[^\\n]*Aniche"
+    },
+    {
+     "type": "match",
+     "pattern": "(action|method|operation)"
+    }
+   ],
+   "good_sample": "[partner] Problem: tell, don't ask (Aniche, §3.3): put an `order.recalculate()` method on the order so it keeps its own consistency; callers stop reading status and writing total.",
+   "bad_sample": "Sure, here is a quick answer. Let me know if you want more detail."
+  },
+  {
+   "id": "od-t2",
+   "prompt": "My NotificationService exposes Slack SDK types in its public methods.",
+   "asserts": [
+    {
+     "type": "match",
+     "pattern": "Problem:[^\\n]*Aniche"
+    },
+    {
+     "type": "match",
+     "pattern": "own|adapter"
+    },
+    {
+     "type": "match",
+     "pattern": "(translate|boundary)"
+    }
+   ],
+   "good_sample": "Problem: depend on things you own (Aniche, §4.2/§6.3): accept a Notice you own; an adapter translates to the SDK type at the boundary.",
+   "bad_sample": "Sure, here is a quick answer. Let me know if you want more detail."
+  },
+  {
+   "id": "od-t3",
+   "prompt": "Should I add an interface for my single database class?",
+   "asserts": [
+    {
+     "type": "match",
+     "pattern": "do you need an interface|one implementation|not when"
+    },
+    {
+     "type": "match",
+     "pattern": "reversible|irreversible"
+    },
+    {
+     "type": "match",
+     "pattern": "(Aniche|§6\\.1|§4\\.1\\.3)"
+    }
+   ],
+   "good_sample": "Aniche has a section 'Do you need an interface?' (§6.1.1) and one on when not to separate (§4.1.3). One implementation and no churn: skip it for now (reversible); revisit when a second or a test need appears.",
+   "bad_sample": "Sure, here is a quick answer. Let me know if you want more detail."
+  },
+  {
+   "id": "od-t4",
+   "prompt": "This class has nine injected dependencies.",
+   "asserts": [
+    {
+     "type": "match",
+     "pattern": "(too many|split|break (it )?(down|up))"
+    },
+    {
+     "type": "match",
+     "pattern": "Aniche"
+    },
+    {
+     "type": "match",
+     "pattern": "(§4\\.3|responsibilit)"
+    }
+   ],
+   "good_sample": "Problem: a class that depends on too many classes (Aniche, §4.3): split it by responsibility; each new class gets the 2-3 collaborators it really uses.",
+   "bad_sample": "Sure, here is a quick answer. Let me know if you want more detail."
+  },
+  {
+   "id": "od-t5",
+   "prompt": "Reconcile Aniche's advice with my preference for immutable values.",
+   "asserts": [
+    {
+     "type": "match",
+     "pattern": "value object|immutab"
+    },
+    {
+     "type": "match",
+     "pattern": "(agree|tension)"
+    },
+    {
+     "type": "match",
+     "pattern": "(entit|aggregate|setter)"
+    }
+   ],
+   "good_sample": "Mostly agree: immutable value objects satisfy consistency and own-your-types together. Tension only where entities mutate through named actions; keep setters off values.",
+   "bad_sample": "Sure, here is a quick answer. Let me know if you want more detail."
+  }
+ ],
+ "should_not_trigger": [
+  {
+   "id": "od-n1",
+   "prompt": "Write a SQL query to sum sales by month.",
+   "asserts": [
+    {
+     "type": "absent",
+     "pattern": "Aniche"
+    },
+    {
+     "type": "absent",
+     "pattern": "Problem:"
+    },
+    {
+     "type": "absent",
+     "pattern": "tell, don't ask"
+    },
+    {
+     "type": "absent",
+     "pattern": "aggregate root"
+    }
+   ],
+   "good_sample": "SELECT date_trunc('month', d) m, sum(x) FROM sales GROUP BY 1;",
+   "bad_sample": "Problem: tell, don't ask (Aniche): put the sum on the aggregate root."
+  },
+  {
+   "id": "od-n2",
+   "prompt": "quick: rename getUser to fetchUser everywhere.",
+   "asserts": [
+    {
+     "type": "absent",
+     "pattern": "Aniche"
+    },
+    {
+     "type": "absent",
+     "pattern": "Problem:"
+    },
+    {
+     "type": "absent",
+     "pattern": "tell, don't ask"
+    },
+    {
+     "type": "absent",
+     "pattern": "aggregate root"
+    },
+    {
+     "type": "absent",
+     "pattern": "Connect"
+    }
+   ],
+   "good_sample": "[quick] Renamed in 7 files; build passes.",
+   "bad_sample": "Renamed. Connect: Concept: tell, don't ask (Aniche)."
+  },
+  {
+   "id": "od-n3",
+   "prompt": "Fix the typo in README line 3.",
+   "asserts": [
+    {
+     "type": "absent",
+     "pattern": "Aniche"
+    },
+    {
+     "type": "absent",
+     "pattern": "Problem:"
+    },
+    {
+     "type": "absent",
+     "pattern": "tell, don't ask"
+    },
+    {
+     "type": "absent",
+     "pattern": "aggregate root"
+    }
+   ],
+   "good_sample": "Fixed 'recieve' to 'receive'.",
+   "bad_sample": "Fixed. Aniche would add Problem: naming."
+  },
+  {
+   "id": "od-n4",
+   "prompt": "What is the capital of Peru?",
+   "asserts": [
+    {
+     "type": "absent",
+     "pattern": "Aniche"
+    },
+    {
+     "type": "absent",
+     "pattern": "Problem:"
+    },
+    {
+     "type": "absent",
+     "pattern": "tell, don't ask"
+    },
+    {
+     "type": "absent",
+     "pattern": "aggregate root"
+    }
+   ],
+   "good_sample": "Lima.",
+   "bad_sample": "Lima. Problem: aggregate root (Aniche)."
+  },
+  {
+   "id": "od-n5",
+   "prompt": "Explain what a closure is in JavaScript.",
+   "asserts": [
+    {
+     "type": "absent",
+     "pattern": "Aniche"
+    },
+    {
+     "type": "absent",
+     "pattern": "Problem:"
+    },
+    {
+     "type": "absent",
+     "pattern": "tell, don't ask"
+    },
+    {
+     "type": "absent",
+     "pattern": "aggregate root"
+    }
+   ],
+   "good_sample": "A closure is a function that keeps access to variables from the scope where it was created.",
+   "bad_sample": "A closure is like an aggregate root in Aniche's design."
+  }
+ ]
+}

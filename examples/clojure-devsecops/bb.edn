@@ -1,0 +1,60 @@
+{:tasks
+ {:requires ([babashka.process :as p])
+
+  check:kondo
+  {:doc "Run scoped clj-kondo AST lint + security hooks on production sources."
+   :task (p/shell "clj-kondo --config .clj-kondo/config.edn --lint src test")}
+
+  check:boundary
+  {:doc "Run pure-Babashka AST boundary scanner (:java-class-usages + rewrite-clj + banned :clj-kondo/ignore)."
+   :task (p/shell "bb scripts/sast_boundary_check.bb src")}
+
+  check:trivyignore
+  {:doc "Ban legacy .trivyignore and enforce .trivyignore.yaml id, statement, and expired_at <= 90 days."
+   :task (p/shell "bb scripts/check_trivyignore.bb")}
+
+  check:fixture
+  {:doc "Prove negative fixture fails closed on both clj-kondo (exit 3) and boundary AST scanner (exit 1)."
+   :task (let [r1 (p/shell {:continue true :out :string :err :string}
+                           "clj-kondo --config .clj-kondo/config.edn --lint test-fixtures/bad_boundary.clj")
+               r2 (p/shell {:continue true :out :string :err :string}
+                           "bb scripts/sast_boundary_check.bb test-fixtures/bad_boundary.clj")]
+           (assert (= 3 (:exit r1))
+                   (str "Expected clj-kondo exit 3 on bad_boundary.clj, got " (:exit r1) "\n" (:out r1)))
+           (assert (= 1 (:exit r2))
+                   (str "Expected boundary scanner exit 1 on bad_boundary.clj, got " (:exit r2) "\n" (:out r2)))
+           (assert (clojure.string/includes? (:out r2) "banned-kondo-ignore")
+                   (str "Expected banned-kondo-ignore finding in boundary output:\n" (:out r2)))
+           (println "OK: negative fixture failed closed on both gates (clj-kondo=3, boundary=1, banned-kondo-ignore caught)."))}
+
+  check:secrets:pr
+  {:doc "Scan PR commit range for leaked secrets (pair with GitHub Push Protection)."
+   :task (p/shell "gitleaks git --no-banner --log-opts=origin/main..HEAD")}
+
+  check:secrets
+  {:doc "Scan full git history for leaked secrets (run on weekly schedule)."
+   :task (p/shell "gitleaks git --no-banner")}
+
+  check:fast
+  {:doc "Developer inner-loop gate (<5s): scoped AST lint, boundary SAST, trivyignore hygiene, and fixture proof."
+   :depends [check:kondo check:boundary check:trivyignore check:fixture]}
+
+  test:unit
+  {:doc "Run Clojure unit test suite via cognitect test-runner."
+   :task (p/shell "clojure -M:test")}
+
+  check:sca
+  {:doc "Trivy-only fail-closed SCA: resolve deps.edn JARs -> CycloneDX SBOM + vuln,license SARIF + CRITICAL --ignore-unfixed gate."
+   :task (p/shell "bb scripts/sca_sbom_gate.bb --out-dir out-sca")}
+
+  check:hostile
+  {:doc "Run hostile-boundary probes against built uberjar with control-happy-path precondition."
+   :task (p/shell "bb scripts/hostile_boundary_gate.bb --jar target/app.jar --cwd .")}
+
+  check:security
+  {:doc "Run full security gate (AST lint, boundary SAST, trivyignore hygiene, negative fixture, Trivy SCA)."
+   :depends [check:kondo check:boundary check:trivyignore check:fixture check:sca]}
+
+  check:ci
+  {:doc "Full PR gate: fast AST checks, unit tests, and Trivy SCA."
+   :depends [check:fast test:unit check:sca]}}}

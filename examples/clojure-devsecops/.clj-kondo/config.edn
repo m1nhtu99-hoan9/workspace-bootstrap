@@ -1,0 +1,48 @@
+{:linters
+ {:discouraged-var
+  {clojure.core/read-string
+   {:message "CWE-94: clojure.core/read-string evaluates #= forms (*read-eval* defaults true). Use clojure.edn/read-string."
+    :level :error}
+   clojure.tools.reader/read-string
+   {:message "CWE-94: tools.reader/read-string has its own *read-eval*. Use clojure.edn/read-string."
+    :level :error}
+   clojure.core/load-string
+   {:message "CWE-94: Avoid dynamic code loading via load-string."
+    :level :error}
+   clojure.core/load-reader
+   {:message "CWE-94: Avoid dynamic code loading via load-reader."
+    :level :error}
+   clojure.core/eval
+   {:message "CWE-94: Avoid eval on runtime data."
+    :level :error}
+   clojure.java.shell/sh
+   {:message "CWE-78: Audit every subprocess call; prefer babashka.process/ProcessBuilder with explicit arg vectors."
+    :level :warning}}
+
+  :discouraged-java-method
+  {java.lang.Runtime
+   {getRuntime
+    {:message "CWE-78: Avoid Runtime/getRuntime. Route subprocesses through an audited wrapper."
+     :level :error}}
+   java.lang.System
+   {exit
+    {:message "Avoid System/exit inside library or try blocks; return exit codes from -main."
+     :level :info}}
+   javax.xml.parsers.SAXParserFactory
+   {newInstance
+    {:message "CWE-611: Direct JAXP factory requires explicit XXE hardening (Clojure 1.11+ clojure.xml is safe by default via CLJ-2611)."
+     :level :error}}
+   javax.xml.parsers.DocumentBuilderFactory
+   {newInstance
+    {:message "CWE-611: Direct JAXP factory requires explicit XXE hardening."
+     :level :error}}}
+
+  :security/unsafe-yaml  {:level :error}
+  :security/shell-interp {:level :error}}
+
+ :hooks
+ {:analyze-call
+  {clj-yaml.core/parse-string hooks.security/check-yaml-parse
+   clojure.java.shell/sh      hooks.security/check-shell-interp
+   babashka.process/shell     hooks.security/check-shell-interp
+   babashka.process/sh        hooks.security/check-shell-interp}}}

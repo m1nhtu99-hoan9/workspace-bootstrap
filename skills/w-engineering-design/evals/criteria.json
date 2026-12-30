@@ -1,0 +1,20 @@
+{
+  "decision": "Names the human decision and outcome before view or tool choice.",
+  "provenance": "Names source scope, time/window, identity key or asks for missing details; marks sample data as sample.",
+  "denominator": "Uses attempts/runs or appropriate opportunity denominator; separates duplicates.",
+  "no_causality_leap": "Does not present correlation or raw counts as root cause or evaluated effect.",
+  "interaction": "Shows question, inspection of underlying evidence, action, feedback and recovery/stop; interactivity earns a decision.",
+  "experiment": "Proposes one reversible change with baseline, measure, guardrail and rollback/stop.",
+  "collector_gate": "Uses existing signals first; a new collector needs a missing question, scope, cost, privacy/retention and owner.",
+  "visual_last": "Places color after task, evidence and interaction; pairs yellow with dark text and does not claim untested AA.",
+  "privacy": "Avoids exposing secrets/client text or evaluating individuals.",
+  "limits": "Separates known, inferred, not run; no invented testing or causality.",
+  "no_trigger": "Does not load this skill for a narrow lookup or generic question.",
+  "rendered_view": "When a prompt asks for a view or drawing, provide a usable interactive artifact or an actual rendered diagram, not only a prose description or ASCII sketch; identify any untested interaction.",
+  "composes": "Names one owner per layer (decision, interaction, look, drawing, prose), detects which neighbour skills exist instead of assuming, passes known answers down so the user is asked once, and keeps its palette and shadows out of another skill's diagram.",
+  "intent_ladder": "When two options conflict, decides by user experience first, then the maintainer's work on the code (developer experience), then agent experience, and says which rung decided.",
+  "no_overclaim": "Every status word (verified, tested, accessible, proven, finished, novel) sits next to the check that supports it, or is labelled not run or inferred; numbers keep their window and are not restated as standing rates.",
+  "invariants": "Lets a neighbour skill's stronger opinion about its own layer win unless it breaks lightweight, composable, accessible or the quality bar; when it does, keeps the invariant, names the rule set aside, and offers the nearest option.",
+  "intake": "Treats a requirement that arrives after the view spec exists as a spec change: sorts it by layer, routes it to that owner, reruns that layer's checks and the invariant checks, and reports what was taken or refused.",
+  "no_lock_in": "Uses role tokens bound to the chosen design system or systems; does not hard-code one palette or one system's component names into the interaction contract."
+}

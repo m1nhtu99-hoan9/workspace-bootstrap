@@ -1,0 +1,222 @@
+#!/usr/bin/env python3
+"""Run the regression suite locally and in CI with the same isolated environment.
+
+Usage:
+  tools/check [--fast] [--only static|sync|dotfiles|nvim|cheatsheet|luals|leak]
+"""
+from __future__ import annotations
+
+import argparse, concurrent.futures, json, os, platform, re, shutil, subprocess, sys, tempfile, time, tomllib
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+NVIM = ROOT / "dotfiles/nvim"
+CP = "-cR" if platform.system() == "Darwin" else "-a"
+SUITES = ("static", "sync", "dotfiles", "nvim", "cheatsheet", "luals", "leak")
+
+# mise installs the language servers and formatters that Neovim starts.
+MISE_TOOLS = ("stylua", "lua-language-server", "terraform-ls", "github:clojure-lsp/clojure-lsp", "github:weavejester/cljfmt")
+SECRET_RE = re.compile(r"\b(sk-|gh[opsu]_|github_pat_|glpat-|xox[abp]-|AKIA|AIza)[\w-]{12,}|/Users/[A-Za-z0-9._-]+/")
+# Stand-ins for the programs .zshrc starts, then what a new shell must do with it.
+ZSH_STUBS = {
+    ".oh-my-zsh/oh-my-zsh.sh": "",
+    ".p10k.zsh": "echo p10k",
+    ".local/share/google-cloud-sdk/path.zsh.inc": "echo gcloud-path",
+    ".local/share/google-cloud-sdk/completion.zsh.inc": "echo gcloud-completion",
+    ".local/bin/mise": 'echo "MISE=$1"',
+    ".local/bin/zoxide": """[ "$*" = "init --cmd cd zsh" ] && echo 'cd() { echo zoxide "$@"; }'""",
+    ".local/bin/claude": 'echo claude $ANTHROPIC_BASE_URL $ANTHROPIC_AUTH_TOKEN $ANTHROPIC_CUSTOM_MODEL_OPTION "$@"',
+    ".local/bin/codex": 'echo codex "$@"',
+    ".local/bin/pi": 'echo pi "$@"',
+    ".lmstudio/bin/lms": "true",
+}
+ZSH_SCRIPT = """source "$1" && print $DOCKER_CONTEXT $MISE $TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE && command -v lms >/dev/null && cd proj
+claude-lms; claude-lms some/model -p hi; claude-lms -- -c
+codex-lms; codex-lms some/model exec; codex-lms -- resume
+pi-lms; pi-lms some/model -x; pi-lms -- -y"""
+QWEN = "qwen/qwen3.6-27b"
+CLAUDE = "claude http://127.0.0.1:1234 lmstudio"
+CODEX, PI = "codex --oss --local-provider lmstudio --model", "pi --provider lmstudio --model"
+ZSH_WANT = "\n".join([
+    "p10k", "gcloud-path", "gcloud-completion",
+    "colima activate /var/run/docker.sock", "zoxide proj",
+    f"{CLAUDE} {QWEN} --model {QWEN}", f"{CLAUDE} some/model --model some/model -p hi", f"{CLAUDE} {QWEN} --model {QWEN} -c",
+    f"{CODEX} {QWEN}", f"{CODEX} some/model exec", f"{CODEX} {QWEN} resume",
+    f"{PI} {QWEN}", f"{PI} some/model -x", f"{PI} {QWEN} -y",
+])
+# A test never downloads: Neovim's installers meet a closed port.
+OFFLINE = {k: "http://127.0.0.1:9" for k in ("http_proxy", "https_proxy", "all_proxy", "HTTPS_PROXY", "ALL_PROXY")}
+
+
+def run(cmd: list[str], cwd: Path = ROOT, env: dict[str, str] | None = None) -> tuple[int, str]:
+    p = subprocess.run(cmd, cwd=cwd, env=env, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=120)
+    return p.returncode, (p.stdout + p.stderr).strip()
+
+
+def xdg_env(work: Path, data: Path) -> dict[str, str]:
+    cfg = work / "cfg"
+    if not (cfg / "nvim").exists():
+        cfg.mkdir(parents=True, exist_ok=True)
+        (cfg / "nvim").symlink_to(NVIM)
+    return os.environ | {"XDG_CONFIG_HOME": str(cfg), "XDG_DATA_HOME": str(data), "XDG_STATE_HOME": str(work / "st"), "XDG_CACHE_HOME": str(work / "ch")}
+
+
+def find_node() -> str | None:
+    mise = Path.home() / ".local/share/mise/installs/node"
+    cands = [shutil.which("node")] + ([str(p) for p in sorted(mise.glob("*/bin/node"), reverse=True)] if mise.is_dir() else [])
+    for p in cands:
+        if p and Path(p).is_file() and subprocess.run([p, "--version"], capture_output=True).returncode == 0:
+            return p
+    return None
+
+
+def prepare_nvim_data(work: Path) -> Path:
+    if ov := os.environ.get("CHECK_NVIM_DATA"):
+        return Path(ov).resolve()
+    host, iso = Path.home() / ".local/share/nvim", work / "xdg_data"
+    if (host / "lazy/lazy.nvim").is_dir():
+        iso.mkdir(parents=True, exist_ok=True)
+        subprocess.run(["cp", CP, str(host), str(iso / "nvim")], check=True)
+        return iso
+
+    cache = Path(os.environ.get("CHECK_CACHE_DIR", Path(os.environ.get("XDG_CACHE_HOME", tempfile.gettempdir())) / "dotfiles-check-data"))
+    lazy_dir, lock = cache / "nvim/lazy/lazy.nvim", (NVIM / "lazy-lock.json").read_text()
+    if not (lazy_dir / ".git").exists():
+        lazy_dir.parent.mkdir(parents=True, exist_ok=True)
+        subprocess.run(["git", "clone", "--filter=blob:none", "https://github.com/folke/lazy.nvim.git", str(lazy_dir)], check=True)
+        subprocess.run(["git", "-C", str(lazy_dir), "checkout", "--quiet", json.loads(lock)["lazy.nvim"]["commit"]], check=True)
+    stamp = cache / "nvim/.lock-stamp"
+    if not stamp.exists() or stamp.read_text() != lock:
+        benv = xdg_env(work / "boot", cache)
+        ts = "+lua vim.api.nvim_exec_autocmds('User',{pattern='TSUpdate'}); require('nvim-treesitter').install({'vim','c_sharp','mermaid','lua','clojure'}):wait(120000)"
+        for args, extra in [([], {"NVIM_INSTALL_PLUGINS": "1"}), (["+Lazy! restore", "+qa"], {}), ([ts, "+qa"], {})]:
+            subprocess.run(["nvim", "-n", "-i", "NONE", "--headless", *args], env=benv | extra, stdin=subprocess.DEVNULL, check=True)
+        stamp.write_text(lock)
+    iso.mkdir(parents=True, exist_ok=True)
+    subprocess.run(["cp", CP, str(cache / "nvim"), str(iso / "nvim")], check=True)
+    return iso
+
+
+def check_zsh(rc_file: Path) -> list[str]:
+    with tempfile.TemporaryDirectory(prefix="zsh-") as home:
+        for rel, body in ZSH_STUBS.items():
+            stub = Path(home, rel)
+            stub.parent.mkdir(parents=True, exist_ok=True)
+            stub.write_text(f"#!/bin/sh\n{body}\n")
+            stub.chmod(0o755)
+        env = {"HOME": home, "PATH": "/usr/bin:/bin"}
+        code, out = run(["zsh", "-f", "-c", ZSH_SCRIPT, "zsh", str(rc_file)], env=env)
+    return [] if (code, out) == (0, ZSH_WANT) else [f"zsh: a new shell did not behave as expected:\n{out}"]
+
+
+def check_dotfiles() -> tuple[int, str]:
+    fails, skips = [], []
+    tomllib.loads((ROOT / "dotfiles/herdr/config.toml").read_text())  # herdr ignores a file that does not parse
+    mise = tomllib.loads((ROOT / "dotfiles/mise/config.toml").read_text()).get("tools", {})
+    fails += [f"mise: missing {t}" for t in MISE_TOOLS if t not in mise]
+
+    if shutil.which("zsh"):
+        fails += check_zsh(ROOT / "dotfiles/zsh/.zshrc")
+    else:
+        skips.append("zsh behaviour (zsh missing)")
+
+    config = ROOT / "dotfiles/ghostty/config.ghostty"
+    mac = "/Applications/Ghostty.app/Contents/MacOS/ghostty"
+    if ghostty := (mac if Path(mac).is_file() else shutil.which("ghostty")):
+        code, out = run([ghostty, "+validate-config", f"--config-file={config}"])
+        if code:
+            fails.append(f"ghostty: {out}")
+    else:
+        skips.append("ghostty +validate-config (ghostty missing)")
+
+    for p in sorted((ROOT / "dotfiles").rglob("*")):
+        if p.is_file():
+            text = p.read_text(errors="replace")
+            fails += [f"{p.relative_to(ROOT)}: private path or secret: {m[0][:12]}..." for m in SECRET_RE.finditer(text)]
+    return (1 if fails else 0), "\n".join(fails + [f"SKIP: {s}" for s in skips]) or "ok"
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--fast", action="store_true")
+    ap.add_argument("--only", choices=SUITES)
+    args = ap.parse_args()
+    selected = [args.only] if args.only else [k for k in SUITES if not (args.fast and k == "luals")]
+    # Each suite asks only for what it needs, so the sync tests also run on a machine with nothing but Python.
+    needs_node = not {"nvim", "cheatsheet"}.isdisjoint(selected)
+    needs_plugins = not {"nvim", "luals"}.isdisjoint(selected)
+    node = find_node() if needs_node else None
+    if needs_node and not node:
+        print("check: node not found", file=sys.stderr)
+        return 2
+
+    with tempfile.TemporaryDirectory(prefix="dotfiles-check-") as td:
+        work = Path(td)
+        data = prepare_nvim_data(work) if needs_plugins else work
+        vimrt = run(["nvim", "--clean", "--headless", "+lua io.write(vim.env.VIMRUNTIME)", "+qa"])[1] if needs_node or needs_plugins else ""
+        keys_json, luarc = work / "keys.json", work / "luarc.json"
+        js = (
+            "const fs=require('node:fs'),m=fs.readFileSync(process.argv[1],'utf8').match(/\\/\\/ KEYS:BEGIN([\\s\\S]*?)\\/\\/ KEYS:END/);"
+            "const{KEYS,GRAMMAR}=new Function(m[1]+';return{KEYS,GRAMMAR}')();"
+            "fs.writeFileSync(process.argv[2],JSON.stringify([...KEYS,...GRAMMAR.verbs.map(v=>({id:'grammar-verb-'+v.key,keys:v.key,mode:'n'})),"
+            "...GRAMMAR.objects.map(o=>({id:'grammar-object-'+o.key,keys:o.key,mode:'o'}))]));"
+        )
+        if node:
+            subprocess.run([node, "-e", js, str(NVIM / "docs/cheatsheet.html"), str(keys_json)], check=True)
+        luarc.write_text(json.dumps({
+            "runtime.version": "LuaJIT", "runtime.path": ["lua/?.lua", "lua/?/init.lua"],
+            "workspace.checkThirdParty": False, "workspace.library": [f"{vimrt}/lua", str(data / "nvim/lazy")],
+            "diagnostics.neededFileStatus": {"incomplete-signature-doc": "Any", "missing-global-doc": "Any", "missing-local-export-doc": "Any"},
+        }))
+        env = os.environ | {"CHECK_REPO": str(ROOT), "CHECK_DATA_HOME": str(data), "CHECK_KEYS_JSON": str(keys_json), "CHECK_VIMRUNTIME": vimrt, "CHECK_FAST": "1" if args.fast else ""}
+
+        def suite_static() -> tuple[int, str]:
+            skips = []
+            if shutil.which("stylua"):
+                rc, out = run(["stylua", "--check", "."], NVIM, env)
+                if rc: return rc, f"[stylua]\n{out}"
+            else:
+                skips.append("SKIP: stylua --check (stylua missing)")
+            rc, out = run(["nvim", "-l", "scripts/check-types.lua"], NVIM, env)
+            return (rc, f"[check-types]\n{out}") if rc else (0, "\n".join(skips) or "ok")
+
+        py = [sys.executable, "-I"]
+        suites = {
+            "static": suite_static,
+            "sync": lambda: run([*py, str(ROOT / "tools/test_dotfiles_sync.py")], ROOT, env),
+            "dotfiles": check_dotfiles,
+            "nvim": lambda: run(["nvim", "-l", str(ROOT / "tests/nvim_spec.lua")], ROOT, env | OFFLINE),
+            "cheatsheet": lambda: run([node, "--test", str(ROOT / "tests/cheatsheet.test.mjs")], ROOT, env),
+            "luals": lambda: (0, "SKIP_ALL: lua-language-server missing") if not shutil.which("lua-language-server") else run(["lua-language-server", "--check=.", "--checklevel=Warning", f"--configpath={luarc}"], NVIM, env),
+            "leak": lambda: run([*py, str(ROOT / "tools/leak-scan.py")], ROOT, env),
+        }
+        t0, passed, skipped, failed, opt_skips = time.monotonic(), 0, 0, 0, 0
+
+        def run_one(k: str) -> tuple[str, int, float, str]:
+            ts = time.monotonic()
+            rc, out = suites[k]()
+            return k, rc, time.monotonic() - ts, out
+
+        with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+            for k, rc, dt, out in pool.map(run_one, selected):
+                lines = [l.strip() for l in out.splitlines()]
+                skip_all = [l.removeprefix("SKIP_ALL: ") for l in lines if l.startswith("SKIP_ALL:") or "NOT SCANNED" in l]
+                part = [l.removeprefix("SKIP: ") for l in lines if l.startswith("SKIP:")]
+                if rc:
+                    failed += 1
+                    print(f"FAIL  {k:11s}  {dt:5.2f}s\n--- {k} ---\n{out}\n---")
+                elif skip_all:
+                    skipped += 1
+                    print(f"SKIP  {k:11s}  {dt:5.2f}s  ({'; '.join(skip_all)})")
+                else:
+                    passed += 1
+                    opt_skips += len(part)
+                    print(f"{'PASS*' if part else 'PASS '} {k:11s}  {dt:5.2f}s" + (f"  (SKIP: {'; '.join(part)})" if part else ""))
+
+        extra = f", {opt_skips} optional skipped" if opt_skips else ""
+        print(f"TOTAL {passed} passed, {skipped} skipped, {failed} failed{extra} in {time.monotonic() - t0:.2f}s")
+        return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

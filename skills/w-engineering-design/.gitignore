@@ -1,0 +1,3 @@
+# Local privacy terms for evals/test_package.py; never publish.
+evals/.private-terms
+__pycache__/

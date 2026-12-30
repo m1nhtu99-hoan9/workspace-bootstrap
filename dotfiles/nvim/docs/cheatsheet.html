@@ -1,0 +1,3073 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Keys by task: Neovim, herdr, Ghostty</title>
+<meta name="description" content="Find the key for the task you want to do across Thomas's Neovim, herdr, and Ghostty configs.">
+<!--
+VIEW SPEC
+decision:      Thomas decides which key to press for the task he wants now, across Neovim, herdr, and Ghostty, while his terminal is open beside the page.
+reader:        engineer on a Mac (from VS Code, learning Neovim and herdr keys); plain English; often ~720 px beside a terminal.
+question:      "Which key does <task> in my Neovim, herdr, or Ghostty?"; unit one key row; denominator all rows of the active sheet (plus cross-sheet search counts).
+evidence:      Neovim: live config (maparg in headless Neovim) | Neovim 0.13 help tags | README wording | VS Code keys inferred.
+               herdr & Ghostty: herdr-default-config.toml, ghostty-default-keys.txt, ghostty-mine.txt, herdr 0.9.0 / Ghostty 1.4.0 docs & source.
+               Three statement kinds stay visibly separate on herdr & Ghostty: facts (note/story), memory aids (Remember), and untested inferences (explicit "Untested" label).
+records:       Neovim: KEYS rows + STORIES.
+               herdr & Ghostty (EXTRA_SHEETS block): GROUPS, HERDR, GHOSTTY with intro, first, KEYS {id, group, task, keys, origin, also, note, remember, untested, words, sources, tried}, STORIES {text, untested, sources, see}.
+states:        empty: "No key matches" + Clear (and cross-sheet match cards + one-click switch buttons when another sheet has matches) |
+               cross-sheet hits: live match counts on sheet tabs + quiet "Also on ..." bar when current sheet also matches; they ignore filters |
+               error: banner names each bad row or story | no script: a note |
+               story open: one row at a time, right under its row | search hit only in a story: snippet under task ("Untested" when the word is in that part) + count note.
+controls:      sheet tabs (Neovim | herdr | Ghostty, WAI-ARIA tablist with Left/Right/Home/End) -> switch sheet; during a search the filters go off, so every counted match shows |
+               search -> filter rows across all sheets, show matches on current sheet and counts/links for other sheets |
+               "/" -> focus search | Escape -> clear search or close open story |
+               group radios -> All (distinct inclusive switch lighting every group) or one group of the active sheet |
+               week checkbox -> first set (10 on Neovim, 6 in HERDR.first, 5 in GHOSTTY.first) |
+               server checkbox -> hide server rows (Neovim only) | story checkbox -> only rows with a story | Clear -> reset filters on current sheet, focus search |
+               TOC links -> jump to a section and track scroll | section header links -> Font Awesome Free link icon on the left, permalink on click |
+               grammar verb + object radios -> combined key and meaning (Neovim only) |
+               story row: click or Enter/Space -> open/close, focus stays on button | "Goes with" -> open target row, clearing hiding filters with a notice.
+url state:     Neovim bookmarks unchanged: #q=...&group=...&week=1&noserver=1&story=1&open=<id> and #h-<group> / #grammar / #week-panel.
+               Other sheets: #sheet=herdr|ghostty plus q, group, week, story, open, section (or plain #h-herdr-<g> / #h-ghostty-<g> / #open=<id> which auto-select the sheet).
+               Back and Forward restore sheet switches, section jumps, and filters. Each click or Escape that changes the search or a filter adds a history entry; typing does not.
+design system: type scale (--text-title, --text-combo, --text-section, --text-task, --text-key, --text-ui, --text-meta);
+               spacing (--space-3xs..2xl); Celestial palette + semantic --color-untested/--color-untested-bg for untested statements;
+               breakpoints: >=1280px 3-col (TOC | keys | side), 1020-1279px 2-col (TOC | keys), 600-1019px compact grid-table + header TOC drawer, <600px stacked cards;
+               sticky finder only when >=640px wide and >=704px tall, with ResizeObserver --sticky-offset.
+notation:      table of exact records (Remember stands in the VS Code slot on herdr & Ghostty); Mac symbols (⌃B w, ⌃B z, ⇧⌘P) consistently on herdr & Ghostty; grammar picker on Neovim; sticky TOC.
+tokens:        Celestial theme roles in :root; gradients: none.
+icons:         inline SVG symbol from Font Awesome Free 6.7.2 (CC BY 4.0) for section link anchors; zero network requests.
+verification:  tools/check in the dotfiles repository checks the keys and quotes of all three sheets, where links land, and search, filters and Back. The layout and the other behaviour need a real browser: see docs/AGENTS.md.
+hand-off:      interaction & design system -> w-engineering-design + Celestial tokens; drawing -> inline SVG; prose -> w-thomas.
+-->
+<style>
+:root {
+  color-scheme: dark;
+
+  /* Spacing scale */
+  --space-3xs: 2px;
+  --space-2xs: 4px;
+  --space-xs: 8px;
+  --space-sm: 12px;
+  --space-md: 16px;
+  --space-lg: 24px;
+  --space-xl: 36px;
+  --space-2xl: 56px;
+
+  /* Type scale: one job per size */
+  --text-meta: 0.75rem;      /* 12px: table column heads, TOC eyebrow, tags, counts, story cue */
+  --text-ui: 0.875rem;       /* 14px: controls, TOC links, notes, VS Code/Remember, subtitle, footer */
+  --text-key: 0.875rem;      /* 14px: monospace keycap chips */
+  --text-task: 0.96875rem;   /* 15.5px: task names, search input, story body */
+  --text-section: 1.1875rem; /* 19px: section h2 headings */
+  --text-combo: 1.5rem;      /* 24px: combined key readout in grammar panel */
+  --text-title: 1.5rem;      /* 24px: page h1 title */
+
+  /* Motion & geometry */
+  --dur-micro: 120ms;
+  --dur-short: 200ms;
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --container: 1480px;
+  --gutter: 24px;
+  --sticky-offset: 16px;
+  --z-sticky: 200;
+  --z-drawer: 260;
+
+  /* Celestial palette (lua/themes/celestial.lua) */
+  --color-paper: #1C1722;        /* editor canvas */
+  --color-paper-2: #14101A;      /* header bar, story well, subtle surface */
+  --color-paper-3: #272031;      /* raised panels, inputs, idle chips */
+  --color-chip: #322940;         /* keycaps, hover fills */
+  --color-accent-soft: #261E36;  /* quiet violet wash: active TOC & included-by-All chips */
+  --color-accent-edge: #6B5799;  /* quiet violet border: included-by-All chips */
+  --color-ink: #DFD8E7;          /* quartz: 12.65:1 on paper, 11.49:1 on accent-soft */
+  --color-ink-2: #C4B6D1;        /* secondary text: 9.33:1 on paper, 7.82:1 on paper-3 */
+  --color-muted: #AEA2C0;        /* silver: 7.30:1 on paper, 6.53:1 on paper-3, 8.21:1 on paper-2 */
+  --color-rule: #2D243B;         /* quiet hairlines */
+  --color-edge: #8E80A1;         /* control borders: 4.50:1 on paper */
+  --color-accent: #A78BFA;       /* violet: selected choice, active tab, active section */
+  --color-accent-ink: #14101A;   /* 6.90:1 on violet */
+  --color-key: #F7D259;          /* gold: keys, 9.38:1 on chip */
+  --color-mark: #F7D259;         /* search match highlight */
+  --color-mark-ink: #14101A;     /* 12.80:1 on gold */
+  --color-focus: #F7D259;        /* focus ring: 11.98:1 on paper */
+  --color-server: #7BC8D4;       /* cyan */
+  --color-clojure: #8AD2A8;      /* mint */
+  --color-untested: #F0B27A;     /* warm amber: explicit "Untested" label, 9.5:1 on paper */
+  --color-untested-bg: #292026;  /* quiet warm well for untested statements */
+  --color-untested-edge: #7A5847;/* quiet warm border for untested block */
+  --color-remember: #D6C7F0;     /* soft lavender ink for memory aids, 10.6:1 on paper */
+  --color-error: #F07587;
+  --color-error-bg: #38222C;
+
+  /* Engineering-design role tokens */
+  --canvas: var(--color-paper);
+  --surface: var(--color-paper-3);
+  --ink: var(--color-ink);
+  --ink-muted: var(--color-muted);
+  --ink-on-fill: var(--color-accent-ink);
+  --select: var(--color-accent);
+  --attention: var(--color-key);
+  --border: var(--color-rule);
+  --focus: var(--color-focus);
+
+  /* Fonts & radii */
+  --font-body: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  --font-display: var(--font-body);
+  --font-key: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --radius-chip: 5px;
+  --radius-control: 6px;
+  --radius-panel: 8px;
+  --radius-pill: 999px;
+  --rule-hair: 1px;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+html, body { overflow-x: clip; }
+html {
+  scrollbar-color: var(--color-muted) var(--color-paper);
+  scroll-padding-top: var(--sticky-offset); /* the only rule for this: a scroll-margin on a target would add to it */
+}
+body {
+  margin: 0;
+  background: var(--color-paper);
+  color: var(--color-ink);
+  font-family: var(--font-body);
+  font-size: var(--text-task);
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  caret-color: var(--color-key);
+}
+::selection { background: var(--color-chip); color: var(--color-ink); }
+:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+a {
+  color: inherit;
+  cursor: pointer;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.18em;
+}
+a:hover { color: var(--color-key); }
+h1, h2, h3 {
+  margin: 0;
+  font-family: var(--font-display);
+  color: var(--color-ink);
+  overflow-wrap: break-word;
+  min-width: 0;
+  text-wrap: balance;
+}
+strong { font-weight: 600; }
+p { margin: 0; text-wrap: pretty; }
+[hidden] { display: none !important; }
+button, input { font: inherit; }
+
+.container {
+  width: 100%;
+  max-width: var(--container);
+  margin-inline: auto;
+  padding-inline: var(--gutter);
+}
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.svg-defs {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+}
+
+.skip {
+  position: absolute;
+  left: var(--space-md);
+  top: -4rem;
+  z-index: 999;
+  min-height: 36px;
+  display: inline-flex;
+  align-items: center;
+  background: var(--color-key);
+  color: var(--color-mark-ink);
+  font-size: var(--text-ui);
+  font-weight: 600;
+  padding: 0 var(--space-md);
+  border-radius: var(--radius-control);
+  text-decoration: none;
+}
+.skip:focus-visible { top: var(--space-md); }
+
+/* Top bar */
+.bar {
+  background: var(--color-paper-2);
+  border-bottom: var(--rule-hair) solid var(--color-rule);
+}
+.bar-inner {
+  display: grid;
+  gap: 6px;
+  padding-block: var(--space-sm);
+}
+.bar-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-xs) var(--space-md);
+}
+.bar h1 {
+  font-size: var(--text-title);
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+}
+
+/* Sheet tabs (WAI-ARIA tablist) */
+.sheet-tabs {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 3px;
+  border-radius: var(--radius-panel);
+  border: var(--rule-hair) solid var(--color-rule);
+  background: var(--color-paper);
+}
+.sheet-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 30px;
+  padding: 0 var(--space-sm);
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--color-ink-2);
+  font-size: var(--text-ui);
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color var(--dur-micro) var(--ease-out), color var(--dur-micro) var(--ease-out);
+}
+.sheet-tab:hover {
+  background: var(--color-paper-3);
+  color: var(--color-ink);
+}
+.sheet-tab[aria-selected="true"] {
+  background: var(--color-accent);
+  color: var(--color-accent-ink);
+  font-weight: 600;
+}
+.sheet-tab:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+.tab-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: var(--radius-pill);
+  font-family: var(--font-key);
+  font-size: var(--text-meta);
+  font-weight: 600;
+  background: var(--color-chip);
+  color: var(--color-key);
+}
+.sheet-tab[aria-selected="true"] .tab-badge {
+  background: var(--color-paper-2);
+  color: var(--color-key);
+}
+.tab-badge.zero {
+  background: transparent;
+  color: var(--color-muted);
+}
+.sheet-tab[aria-selected="true"] .tab-badge.zero {
+  background: var(--color-paper-2);
+  color: var(--color-muted);
+}
+
+.bar-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-xs);
+  margin-left: auto;
+}
+.bar-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  padding: 0 var(--space-sm);
+  border-radius: var(--radius-control);
+  border: var(--rule-hair) solid var(--color-rule);
+  background: var(--color-paper);
+  color: var(--color-ink-2);
+  font-size: var(--text-ui);
+  font-weight: 500;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color var(--dur-micro) var(--ease-out), border-color var(--dur-micro) var(--ease-out), color var(--dur-micro) var(--ease-out);
+}
+.bar-link:hover {
+  background: var(--color-paper-3);
+  border-color: var(--color-edge);
+  color: var(--color-key);
+}
+.bar-sub {
+  color: var(--color-muted);
+  font-size: var(--text-ui);
+  line-height: 1.45;
+  max-width: 100ch;
+}
+.cue-sample {
+  display: inline-block;
+  padding: 0 6px;
+  border-radius: var(--radius-chip);
+  background: var(--color-accent-soft);
+  color: var(--color-accent);
+  font-size: var(--text-meta);
+  font-weight: 600;
+  line-height: 1.5;
+  vertical-align: baseline;
+}
+
+/* Mobile/narrow TOC drawer in the top bar */
+.toc-drawer { position: relative; }
+.toc-drawer summary {
+  list-style: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 0 var(--space-sm);
+  border-radius: var(--radius-control);
+  border: var(--rule-hair) solid var(--color-edge);
+  background: var(--color-paper-3);
+  color: var(--color-ink);
+  font-size: var(--text-ui);
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color var(--dur-micro) var(--ease-out), border-color var(--dur-micro) var(--ease-out);
+}
+.toc-drawer summary::-webkit-details-marker { display: none; }
+.toc-drawer summary::after {
+  content: "";
+  width: 0.42em;
+  height: 0.42em;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: translateY(-2px) rotate(45deg);
+  transition: transform var(--dur-micro) var(--ease-out);
+}
+.toc-drawer[open] summary::after { transform: translateY(1px) rotate(-135deg); }
+.toc-drawer summary:hover {
+  background: var(--color-chip);
+  border-color: var(--color-ink-2);
+}
+.toc-drawer-panel {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 6px);
+  z-index: var(--z-drawer);
+  min-width: 230px;
+  max-width: min(300px, calc(100vw - 32px));
+  padding: var(--space-xs);
+  border-radius: var(--radius-panel);
+  border: var(--rule-hair) solid var(--color-edge);
+  background: var(--color-paper-2);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.45);
+}
+
+/* Main layout: mobile/narrow single col -> medium 2-col -> wide 3-col workbench */
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-xl);
+  padding-block: var(--space-md) var(--space-2xl);
+}
+.toc-rail { display: none; }
+.side { display: grid; gap: var(--space-lg); align-content: start; }
+
+@media (min-width: 63.75rem) {
+  .toc-drawer { display: none; }
+  .toc-rail {
+    display: block;
+    position: sticky;
+    top: var(--space-md);
+    align-self: start;
+    max-height: calc(100vh - 2rem);
+    overflow-y: auto;
+    padding-right: var(--space-xs);
+  }
+  .layout {
+    grid-template-columns: 12rem minmax(0, 1fr);
+    gap: var(--space-lg);
+    align-items: start;
+  }
+  .side {
+    grid-column: 2;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  body[data-sheet="herdr"] .side,
+  body[data-sheet="ghostty"] .side {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (min-width: 80rem) {
+  .layout {
+    grid-template-columns: 12.25rem minmax(0, 1fr) 19.75rem;
+    gap: var(--space-lg);
+    align-items: start;
+  }
+  .side {
+    grid-column: 3;
+    grid-template-columns: minmax(0, 1fr);
+    position: sticky;
+    top: var(--space-md);
+    max-height: calc(100vh - 2rem);
+    overflow-y: auto;
+  }
+}
+
+/* Table of contents list */
+.toc-eyebrow {
+  font-size: var(--text-meta);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--color-muted);
+  padding: 0 var(--space-xs);
+  margin-bottom: var(--space-xs);
+}
+.toc-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 2px;
+}
+.toc-list a {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-xs);
+  min-height: 32px;
+  padding: var(--space-2xs) var(--space-xs);
+  border-radius: var(--radius-control);
+  border-left: 2px solid transparent;
+  font-size: var(--text-ui);
+  color: var(--color-ink-2);
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color var(--dur-micro) var(--ease-out), color var(--dur-micro) var(--ease-out), border-color var(--dur-micro) var(--ease-out);
+}
+.toc-list a:hover {
+  background: var(--color-paper-3);
+  color: var(--color-ink);
+}
+.toc-list a[aria-current="location"] {
+  background: var(--color-accent-soft);
+  border-left-color: var(--color-accent);
+  color: var(--color-ink);
+  font-weight: 600;
+}
+.toc-count {
+  font-family: var(--font-key);
+  font-size: var(--text-meta);
+  color: var(--color-muted);
+  flex-shrink: 0;
+}
+.toc-sep {
+  height: var(--rule-hair);
+  background: var(--color-rule);
+  margin: var(--space-xs);
+}
+
+/* Finder: search, group filter, checkboxes, status */
+.finder {
+  display: grid;
+  gap: var(--space-sm);
+  padding-block: var(--space-xs) var(--space-sm);
+  background: var(--color-paper);
+  border-bottom: var(--rule-hair) solid var(--color-rule);
+}
+@media (min-width: 40rem) and (min-height: 44rem) {
+  .finder {
+    position: sticky;
+    top: 0;
+    z-index: var(--z-sticky);
+  }
+}
+.search { display: grid; gap: var(--space-2xs); }
+.search label {
+  font-size: var(--text-ui);
+  font-weight: 600;
+  color: var(--color-ink);
+  cursor: pointer;
+}
+.search-row { display: flex; gap: var(--space-sm); align-items: center; }
+.search input {
+  flex: 1;
+  min-width: 0;
+  min-height: 38px;
+  padding: var(--space-2xs) var(--space-sm);
+  background: var(--color-paper-3);
+  color: var(--color-ink);
+  border: var(--rule-hair) solid var(--color-edge);
+  border-radius: var(--radius-control);
+  font-size: var(--text-task);
+  transition: border-color var(--dur-micro) var(--ease-out), background-color var(--dur-micro) var(--ease-out);
+}
+.search input:hover { border-color: var(--color-ink-2); }
+.search input::placeholder { color: var(--color-muted); opacity: 1; }
+.search input:focus-visible { outline: 2px solid var(--color-focus); outline-offset: -2px; }
+.search .hint { color: var(--color-muted); font-size: var(--text-meta); white-space: nowrap; }
+
+fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+legend {
+  padding: 0;
+  font-size: var(--text-meta);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--color-muted);
+  margin-bottom: var(--space-2xs);
+}
+.choices { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.choice { position: relative; cursor: pointer; }
+.choice input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+.choice span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 0 var(--space-sm);
+  border-radius: var(--radius-pill);
+  border: var(--rule-hair) solid var(--color-rule);
+  background: var(--color-paper-3);
+  color: var(--color-ink-2);
+  font-size: var(--text-ui);
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color var(--dur-micro) var(--ease-out), color var(--dur-micro) var(--ease-out), border-color var(--dur-micro) var(--ease-out);
+}
+.choice span::after { content: ""; position: absolute; inset: -3px 0; }
+.choice:hover span {
+  color: var(--color-ink);
+  background: var(--color-chip);
+  border-color: var(--color-edge);
+}
+
+/* "All" is a distinct inclusive master switch: rectangular, separated, and lights up every group pill when checked */
+.choice-all span {
+  border-radius: var(--radius-control);
+  border-style: dashed;
+  border-color: var(--color-edge);
+  background: transparent;
+  color: var(--color-ink);
+  padding-inline: 13px;
+}
+.choice-all:hover span { background: var(--color-paper-3); border-color: var(--color-ink-2); }
+.choice-sep {
+  width: var(--rule-hair);
+  height: 20px;
+  background: var(--color-edge);
+  opacity: 0.45;
+  margin-inline: 2px;
+}
+.choices[data-all="true"] .choice:not(.choice-all) span {
+  background: var(--color-accent-soft);
+  border-color: var(--color-accent-edge);
+  color: var(--color-ink);
+}
+.choices[data-all="true"] .choice:not(.choice-all) span::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: var(--radius-pill);
+  background: var(--color-accent);
+  flex-shrink: 0;
+}
+.choices[data-all="true"] .choice:not(.choice-all):hover span {
+  background: var(--color-chip);
+  border-color: var(--color-accent);
+}
+.choice input:checked + span {
+  background: var(--color-accent);
+  color: var(--color-accent-ink);
+  border-color: var(--color-accent);
+  border-style: solid;
+  font-weight: 600;
+}
+.choice input:focus-visible + span { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.choice input:focus-visible { outline: none; }
+.choice input:active + span { transform: translateY(1px); }
+
+.row-tools { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2xs) var(--space-md); }
+.check {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  cursor: pointer;
+  font-size: var(--text-ui);
+  color: var(--color-ink-2);
+  transition: color var(--dur-micro) var(--ease-out);
+}
+.check:hover { color: var(--color-ink); }
+.check input { width: 16px; height: 16px; margin: 0; accent-color: var(--color-accent); cursor: pointer; }
+.check input:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 32px;
+  padding: 0 var(--space-sm);
+  border-radius: var(--radius-control);
+  border: var(--rule-hair) solid var(--color-edge);
+  background: transparent;
+  color: var(--color-ink);
+  font-size: var(--text-ui);
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color var(--dur-micro) var(--ease-out), border-color var(--dur-micro) var(--ease-out);
+}
+.btn:hover:not(:disabled) { background: var(--color-chip); border-color: var(--color-ink-2); }
+.btn:active:not(:disabled) { transform: translateY(1px); }
+.btn:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.btn:disabled { opacity: 0.62; color: var(--color-muted); cursor: not-allowed; }
+.btn-accent {
+  background: var(--color-accent);
+  color: var(--color-accent-ink);
+  border-color: var(--color-accent);
+  font-weight: 600;
+}
+.btn-accent:hover:not(:disabled) {
+  background: var(--color-ink);
+  border-color: var(--color-ink);
+  color: var(--color-accent-ink);
+}
+
+.status { font-size: var(--text-ui); color: var(--color-muted); }
+.status strong { color: var(--color-ink); font-weight: 600; }
+
+.error {
+  background: var(--color-error-bg);
+  color: var(--color-ink);
+  border: var(--rule-hair) solid var(--color-error);
+  padding: var(--space-sm) var(--space-md);
+  border-radius: var(--radius-chip);
+  font-size: var(--text-ui);
+}
+.error ul { margin: var(--space-2xs) 0 0; padding-left: var(--space-lg); }
+
+/* Cross-sheet search bar and cards */
+.other-hits {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-xs);
+  margin-top: var(--space-sm);
+  padding: var(--space-xs) var(--space-sm);
+  border-radius: var(--radius-control);
+  border: var(--rule-hair) solid var(--color-accent-edge);
+  background: var(--color-accent-soft);
+  font-size: var(--text-ui);
+  color: var(--color-ink-2);
+}
+.other-hits-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 28px;
+  padding: 0 10px;
+  border-radius: var(--radius-control);
+  border: var(--rule-hair) solid var(--color-accent);
+  background: var(--color-paper-2);
+  color: var(--color-ink);
+  font-size: var(--text-ui);
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color var(--dur-micro) var(--ease-out), color var(--dur-micro) var(--ease-out);
+}
+.other-hits-btn:hover {
+  background: var(--color-accent);
+  color: var(--color-accent-ink);
+}
+.cross-box {
+  display: grid;
+  gap: var(--space-sm);
+  padding: var(--space-md);
+  border-radius: var(--radius-panel);
+  border: var(--rule-hair) solid var(--color-accent-edge);
+  background: var(--color-accent-soft);
+  width: 100%;
+}
+.cross-box h2 {
+  font-size: var(--text-task);
+  font-weight: 600;
+  color: var(--color-ink);
+}
+.cross-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--space-xs);
+}
+.cross-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-xs) var(--space-sm);
+  padding: var(--space-xs) var(--space-sm);
+  border-radius: var(--radius-control);
+  background: var(--color-paper);
+  border: var(--rule-hair) solid var(--color-rule);
+}
+.cross-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-xs);
+  font-size: var(--text-ui);
+  color: var(--color-ink);
+}
+.cross-sheet-tag {
+  font-size: var(--text-meta);
+  font-weight: 600;
+  padding: 1px 7px;
+  border-radius: var(--radius-chip);
+  background: var(--color-chip);
+  color: var(--color-accent);
+}
+.cross-actions { display: flex; flex-wrap: wrap; gap: var(--space-xs); }
+
+/* Key groups & section header anchor links */
+.group { margin-top: var(--space-xl); }
+.group:first-child { margin-top: var(--space-md); }
+.group h2 {
+  font-size: var(--text-section);
+  font-weight: 700;
+  line-height: 1.3;
+  letter-spacing: -0.015em;
+  margin-bottom: var(--space-xs);
+}
+.sec-link {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 30px;
+  color: var(--color-ink);
+  text-decoration: none;
+  cursor: pointer;
+  border-radius: 3px;
+}
+.sec-icon {
+  width: 0.85em;
+  height: 0.85em;
+  flex-shrink: 0;
+  color: var(--color-muted);
+  opacity: 0.42;
+  transition: opacity var(--dur-micro) var(--ease-out), color var(--dur-micro) var(--ease-out);
+}
+.sec-link:hover,
+.sec-link:focus-visible {
+  color: var(--color-ink);
+  text-decoration: underline;
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 0.22em;
+}
+.sec-link:hover .sec-icon,
+.sec-link:focus-visible .sec-icon {
+  opacity: 1;
+  color: var(--color-accent);
+}
+@media (min-width: 63.75rem) and (hover: hover) {
+  .sec-icon {
+    position: absolute;
+    left: -1.3em;
+    opacity: 0;
+  }
+}
+
+/* Key table */
+table { width: 100%; border-collapse: collapse; }
+thead th {
+  text-align: left;
+  font-size: var(--text-meta);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--color-muted);
+  padding: var(--space-2xs) var(--space-sm) var(--space-xs) 0;
+  white-space: nowrap;
+  border-bottom: var(--rule-hair) solid var(--color-rule);
+}
+tbody th, tbody td {
+  text-align: left;
+  vertical-align: top;
+  padding: var(--space-sm) var(--space-sm) var(--space-sm) 0;
+  border-bottom: var(--rule-hair) solid var(--color-rule);
+}
+tbody th {
+  font-weight: 500;
+  font-size: var(--text-task);
+  line-height: 1.45;
+  width: 35%;
+}
+td.k { width: 20%; }
+td.vs { width: 14%; color: var(--color-ink-2); font-size: var(--text-ui); white-space: nowrap; }
+td.note { color: var(--color-muted); font-size: var(--text-ui); line-height: 1.45; }
+.none { color: var(--color-muted); }
+
+/* herdr & Ghostty column proportions: Remember stands where VS Code sits on Neovim */
+.sheet-extra tbody th { width: 28%; }
+.sheet-extra td.k { width: 15%; }
+.sheet-extra td.rem {
+  width: 27%;
+  color: var(--color-remember);
+  font-size: var(--text-ui);
+  font-style: italic;
+  line-height: 1.45;
+}
+.sheet-extra td.note { width: 30%; color: var(--color-ink-2); }
+
+/* Distinct untested callout: always says "Untested" in words, never colour alone */
+.untested-note {
+  margin-top: 6px;
+  padding: 5px 8px;
+  border-radius: var(--radius-chip);
+  border-left: 2px solid var(--color-untested);
+  background: var(--color-untested-bg);
+  color: var(--color-ink);
+  font-size: var(--text-meta);
+  font-style: normal;
+  line-height: 1.45;
+}
+.untested-label {
+  display: inline-block;
+  margin-right: 6px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--color-untested);
+}
+
+.tags { display: flex; flex-wrap: wrap; gap: var(--space-2xs); margin-top: var(--space-2xs); }
+.tag {
+  font-size: var(--text-meta);
+  font-weight: 500;
+  padding: 0 6px;
+  border-radius: var(--radius-chip);
+  border: var(--rule-hair) solid currentColor;
+  line-height: 1.55;
+}
+.tag.server { color: var(--color-server); }
+.tag.clojure { color: var(--color-clojure); }
+.tag.week { color: var(--color-key); }
+.tag.mode { color: var(--color-muted); }
+mark {
+  background: var(--color-mark);
+  color: var(--color-mark-ink);
+  border-radius: 2px;
+  padding: 0 1px;
+}
+
+kbd {
+  font-family: var(--font-key);
+  font-size: var(--text-key);
+  font-weight: 600;
+  color: var(--color-key);
+  background: var(--color-chip);
+  border: var(--rule-hair) solid var(--color-rule);
+  border-bottom-width: 2px;
+  border-radius: var(--radius-chip);
+  padding: 1px 7px;
+  white-space: nowrap;
+  display: inline-block;
+  line-height: 1.45;
+}
+kbd.mod { color: var(--color-ink); font-weight: 500; }
+/* The monospace font draws the Mac symbols too small to read. */
+kbd.mac, .sheet-extra .story-text kbd { font-family: var(--font-body); letter-spacing: 0.06em; }
+kbd.mac { font-size: var(--text-task); }
+.keys { display: inline-flex; flex-wrap: wrap; gap: var(--space-2xs); align-items: center; }
+.keys mark {
+  padding: 0;
+  background: transparent;
+  color: inherit;
+  text-decoration: underline 2px var(--color-mark);
+  text-underline-offset: 3px;
+}
+
+/* Stories: only clickable rows get pointer cursor and hover surface lift */
+.story-btn {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--space-xs);
+  min-height: 24px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+  border-radius: 3px;
+}
+.story-btn .task {
+  text-decoration: underline dotted var(--color-edge) 1px;
+  text-underline-offset: 0.22em;
+  transition: text-decoration-color var(--dur-micro) var(--ease-out);
+}
+.story-btn:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 3px; }
+.cue {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: var(--text-meta);
+  font-weight: 600;
+  color: var(--color-accent);
+  white-space: nowrap;
+}
+.cue::after {
+  content: "";
+  width: 0.42em;
+  height: 0.42em;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: translateY(-1px) rotate(-45deg);
+  transition: transform var(--dur-short) var(--ease-out);
+}
+.story-btn[aria-expanded="true"] .cue::after { transform: translateY(-3px) rotate(45deg); }
+
+tr.has-story {
+  cursor: pointer;
+  transition: background-color var(--dur-micro) var(--ease-out);
+}
+tr.has-story:hover { background: var(--color-paper-2); }
+tr.has-story:hover > th:first-child {
+  box-shadow: inset 2px 0 0 var(--color-accent);
+  padding-left: var(--space-xs);
+}
+tr.has-story > th:first-child {
+  transition: padding-left var(--dur-micro) var(--ease-out), box-shadow var(--dur-micro) var(--ease-out);
+}
+tr.has-story:hover .task,
+.story-btn:focus-visible .task {
+  text-decoration-style: solid;
+  text-decoration-color: var(--color-ink);
+}
+tr.is-open > th,
+tr.is-open > td {
+  background: var(--color-paper-2);
+  border-bottom-color: transparent;
+}
+tr.is-open > th:first-child {
+  box-shadow: inset 2px 0 0 var(--color-accent);
+  padding-left: var(--space-xs);
+}
+
+.story-hit {
+  margin-top: var(--space-2xs);
+  font-size: var(--text-ui);
+  font-weight: 400;
+  color: var(--color-ink-2);
+}
+.story-hit b { font-weight: 600; color: var(--color-muted); }
+.story-row > td {
+  padding: 0 var(--space-sm) var(--space-md) 0;
+  background: var(--color-paper-2);
+}
+.story {
+  display: grid;
+  gap: var(--space-sm);
+  max-width: 74ch;
+  padding: var(--space-xs) var(--space-sm) var(--space-xs) var(--space-md);
+  border-left: 2px solid var(--color-accent);
+  overflow-wrap: anywhere;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .story { animation: story-in var(--dur-short) var(--ease-out); }
+  @keyframes story-in { from { opacity: 0; transform: translateY(-4px); } }
+}
+.story-text { color: var(--color-ink); font-size: var(--text-task); line-height: 1.6; }
+.story-meta { display: grid; gap: var(--space-xs); font-size: var(--text-ui); color: var(--color-ink-2); }
+.story-meta h3 {
+  display: inline;
+  font-size: var(--text-meta);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--color-muted);
+  margin-right: var(--space-xs);
+}
+.see {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2xs) var(--space-xs);
+  margin: var(--space-2xs) 0 0;
+  padding: 0;
+  list-style: none;
+}
+.see-btn {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2xs) var(--space-xs);
+  min-height: 32px;
+  padding: var(--space-3xs) var(--space-xs);
+  border: var(--rule-hair) solid var(--color-edge);
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--color-ink-2);
+  font-size: var(--text-ui);
+  text-align: left;
+  cursor: pointer;
+  transition: background-color var(--dur-micro) var(--ease-out), border-color var(--dur-micro) var(--ease-out), color var(--dur-micro) var(--ease-out);
+}
+.see-btn:hover { background: var(--color-chip); border-color: var(--color-ink-2); color: var(--color-ink); }
+.see-btn:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.sources { margin: var(--space-2xs) 0 0; padding: 0; list-style: none; display: grid; gap: var(--space-2xs); }
+.sources code {
+  font-family: var(--font-key);
+  font-size: var(--text-meta);
+  color: var(--color-ink);
+  background: var(--color-chip);
+  border-radius: var(--radius-chip);
+  padding: 1px 5px;
+  white-space: nowrap;
+}
+.sources a {
+  color: var(--color-accent);
+  text-decoration: underline;
+  text-underline-offset: 0.18em;
+}
+.sources a:hover { color: var(--color-key); }
+.sources q { color: var(--color-ink-2); }
+.story-foot { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-xs) var(--space-md); }
+.story-foot .small { color: var(--color-muted); font-size: var(--text-ui); }
+.story-text kbd, .story-hit kbd { font-size: 0.8125rem; }
+
+.empty { padding: var(--space-lg) 0; display: grid; gap: var(--space-md); justify-items: start; }
+.empty p { color: var(--color-ink-2); }
+
+/* Learning panels */
+.panel {
+  background: var(--color-paper-3);
+  border: var(--rule-hair) solid var(--color-rule);
+  color: var(--color-ink);
+  border-radius: var(--radius-panel);
+  padding: var(--space-md);
+  display: grid;
+  gap: var(--space-sm);
+}
+.panel h2 {
+  font-size: var(--text-section);
+  font-weight: 700;
+  line-height: 1.3;
+  letter-spacing: -0.015em;
+}
+.panel p { color: var(--color-ink-2); font-size: var(--text-ui); line-height: 1.5; }
+.panel .choice span { background: var(--color-paper); color: var(--color-ink-2); }
+.panel .choice:hover span { background: var(--color-chip); color: var(--color-ink); }
+.panel .choice input:checked + span { background: var(--color-accent); color: var(--color-accent-ink); }
+.result {
+  background: var(--color-paper);
+  border: var(--rule-hair) solid var(--color-rule);
+  border-radius: var(--radius-control);
+  padding: var(--space-sm) var(--space-md);
+  display: grid;
+  gap: var(--space-2xs);
+  min-height: 6rem;
+}
+.result .big {
+  font-family: var(--font-key);
+  font-size: var(--text-combo);
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--color-key);
+}
+.result p { color: var(--color-ink); font-size: var(--text-task); }
+.result .small { color: var(--color-muted); font-size: var(--text-ui); }
+.week-list {
+  margin: 0;
+  padding-left: var(--space-lg);
+  display: grid;
+  gap: 6px;
+  font-size: var(--text-ui);
+  color: var(--color-ink-2);
+}
+.week-list kbd { margin-right: var(--space-2xs); }
+
+.foot {
+  border-top: var(--rule-hair) solid var(--color-rule);
+  padding-block: var(--space-lg);
+  color: var(--color-muted);
+  font-size: var(--text-ui);
+}
+.foot .container { display: grid; gap: var(--space-xs); }
+.foot p { max-width: 78ch; }
+noscript p { padding: var(--space-md); background: var(--color-error-bg); border-radius: var(--radius-chip); }
+
+/* Half-screen beside terminal (600px-1019px, including 720x900, 720x500, and 200% zoom of 1440x900) */
+@media (max-width: 63.74rem) {
+  #grammar-jump { display: none; } /* it is in the "On this page" menu, and the header must not wrap while the reader types */
+  :root { --gutter: 16px; }
+  .search .hint { display: none; }
+}
+
+@media (min-width: 37.5rem) and (max-width: 54rem) {
+  /* Neovim: compact 3-column grid-table (Task + Note | Key | VS Code) */
+  .sheet-nvim thead th:nth-child(4) { display: none; }
+  .sheet-nvim table, .sheet-nvim thead, .sheet-nvim tbody { display: block; }
+  .sheet-nvim thead tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 9.5rem 5.5rem;
+    gap: 0 var(--space-sm);
+    border-bottom: var(--rule-hair) solid var(--color-rule);
+  }
+  .sheet-nvim thead th { border-bottom: 0; padding: var(--space-2xs) 0 var(--space-xs); }
+  .sheet-nvim tbody tr:not(.story-row) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 9.5rem 5.5rem;
+    gap: 2px var(--space-sm);
+    padding: 8px 0;
+    border-bottom: var(--rule-hair) solid var(--color-rule);
+  }
+  .sheet-nvim tbody th, .sheet-nvim tbody td { padding: 0; border: 0; width: auto; }
+  .sheet-nvim tbody th { grid-column: 1; grid-row: 1; }
+  .sheet-nvim td.k { grid-column: 2; grid-row: 1 / span 2; width: auto; }
+  .sheet-nvim td.vs { grid-column: 3; grid-row: 1 / span 2; width: auto; }
+  .sheet-nvim td.note { grid-column: 1; grid-row: 2; font-size: var(--text-meta); }
+  .sheet-nvim td.note:empty { display: none; }
+  .sheet-nvim tr.is-open { background: var(--color-paper-2); border-bottom-color: transparent; }
+  .sheet-nvim tbody tr.story-row { display: block; padding: 0 0 var(--space-sm); background: var(--color-paper-2); }
+  .sheet-nvim .story-row > td { display: block; padding: 0; }
+}
+
+@media (min-width: 37.5rem) and (max-width: 63.74rem) {
+  /* herdr & Ghostty at 600-1019px (720px beside terminal): 2-column grid-table so Remember & Note never squeeze into narrow columns */
+  .sheet-extra thead th:nth-child(3),
+  .sheet-extra thead th:nth-child(4) { display: none; }
+  .sheet-extra table, .sheet-extra thead, .sheet-extra tbody { display: block; }
+  .sheet-extra thead tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0 var(--space-sm);
+    border-bottom: var(--rule-hair) solid var(--color-rule);
+  }
+  .sheet-extra thead th { border-bottom: 0; padding: var(--space-2xs) 0 var(--space-xs); }
+  .sheet-extra tbody tr:not(.story-row) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 4px var(--space-sm);
+    padding: 10px 0;
+    border-bottom: var(--rule-hair) solid var(--color-rule);
+  }
+  .sheet-extra tbody th, .sheet-extra tbody td, .sheet-extra td.k, .sheet-extra td.rem, .sheet-extra td.note { padding: 0; border: 0; width: auto; }
+  .sheet-extra tbody th { grid-column: 1; grid-row: 1; }
+  .sheet-extra td.k { grid-column: 2; grid-row: 1; text-align: right; }
+  .sheet-extra td.rem { grid-column: 1 / -1; grid-row: 2; font-size: var(--text-ui); }
+  .sheet-extra td.rem:not(:empty)::before { content: "Remember: "; font-style: normal; font-weight: 600; color: var(--color-muted); }
+  .sheet-extra td.note { grid-column: 1 / -1; grid-row: 3; font-size: var(--text-ui); }
+  .sheet-extra td.note:empty { display: none; }
+  .sheet-extra tr.is-open { background: var(--color-paper-2); border-bottom-color: transparent; }
+  .sheet-extra tbody tr.story-row { display: block; padding: 0 0 var(--space-sm); background: var(--color-paper-2); }
+  .sheet-extra .story-row > td { display: block; padding: 0; }
+}
+
+/* Short viewport (720x500 and 200% zoom of 1440x900 = 720x450): tighten vertical chrome while keeping all content & >=24px targets */
+@media (max-height: 36rem) {
+  .bar-inner { padding-block: 6px; gap: 3px; }
+  .bar h1 { font-size: 1.25rem; }
+  .sheet-tab { min-height: 26px; padding: 0 10px; font-size: var(--text-meta); }
+  .bar-sub { font-size: var(--text-meta); line-height: 1.32; }
+  .bar-link, .toc-drawer summary { min-height: 28px; font-size: var(--text-meta); }
+  .layout { padding-block: 8px var(--space-xl); gap: var(--space-lg); }
+  .finder { gap: 6px; padding-block: 6px 8px; }
+  .search { display: flex; flex-wrap: wrap; align-items: center; gap: 4px var(--space-sm); }
+  .search label { font-size: var(--text-meta); white-space: nowrap; }
+  .search-row { flex: 1; min-width: 14rem; }
+  .search input { min-height: 32px; padding: 2px var(--space-sm); font-size: var(--text-ui); }
+  legend { display: inline; margin-bottom: 0; margin-right: var(--space-xs); }
+  .finder fieldset { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
+  .choice span { min-height: 28px; padding: 0 10px; font-size: var(--text-meta); }
+  .choice-all span { padding-inline: 10px; }
+  .row-tools { gap: 2px var(--space-sm); }
+  .check { min-height: 28px; font-size: var(--text-meta); }
+  .btn { min-height: 28px; padding: 0 10px; font-size: var(--text-meta); }
+  .status { font-size: var(--text-meta); }
+  .group { margin-top: var(--space-lg); }
+  .group:first-child { margin-top: 8px; }
+  .group h2 { font-size: 1.0625rem; margin-bottom: 4px; }
+  .sec-link { min-height: 26px; }
+  tbody tr:not(.story-row) { padding: 6px 0; }
+  tbody th { font-size: var(--text-ui); line-height: 1.35; }
+  kbd { font-size: var(--text-meta); padding: 0 6px; }
+}
+
+/* Narrow phone (< 600px, e.g. 390x844): stacked cards with task + key on top row */
+@media (max-width: 37.49rem) {
+  :root { --gutter: 14px; }
+  .bar-inner { padding-block: var(--space-xs); }
+  .bar h1 { font-size: 1.3125rem; }
+  .bar-actions { margin-left: 0; }
+  .bar-sub { font-size: var(--text-meta); line-height: 1.4; }
+  .layout { padding-block: var(--space-xs) var(--space-xl); gap: var(--space-lg); }
+  .finder { gap: var(--space-xs); padding-block: var(--space-xs); }
+  .search input { font-size: 16px; }
+  .row-tools { gap: 2px var(--space-sm); }
+  .check { min-height: 30px; font-size: var(--text-meta); }
+  thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  table, tbody, tr, tbody th, tbody td { display: block; width: auto; }
+  tbody tr:not(.story-row) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 3px var(--space-sm);
+    padding: 9px 0;
+    border-bottom: var(--rule-hair) solid var(--color-rule);
+  }
+  tbody th, tbody td, .sheet-extra tbody th, .sheet-extra td.k, .sheet-extra td.rem, .sheet-extra td.note { padding: 0; border: 0; width: auto; }
+  tbody th { grid-column: 1; }
+  td.k { grid-column: 2; grid-row: 1; text-align: right; width: auto; }
+  td.vs, td.rem, td.note { grid-column: 1 / -1; width: auto; white-space: normal; }
+  td.vs:not(:empty)::before { content: "VS Code: "; color: var(--color-muted); }
+  td.vs.blank { display: none; }
+  td.rem:not(:empty)::before { content: "Remember: "; font-style: normal; font-weight: 600; color: var(--color-muted); }
+  td.note:empty { display: none; }
+  tr.is-open { border-bottom-color: transparent; background: var(--color-paper-2); }
+  tbody tr.story-row { display: block; padding: 0 0 var(--space-md); background: var(--color-paper-2); }
+  .story-row > td { padding: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+  .choice input:active + span, .btn:active { transform: none; }
+}
+</style>
+</head>
+<body data-sheet="nvim">
+<!--!Font Awesome Free 6.7.2 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free Copyright 2024 Fonticons, Inc. (CC BY 4.0)-->
+<svg class="svg-defs" aria-hidden="true" focusable="false">
+  <symbol id="fa-link" viewBox="0 0 640 512">
+    <path fill="currentColor" d="M579.8 267.7c56.5-56.5 56.5-148 0-204.5c-50-50-128.8-56.5-186.3-15.4l-1.6 1.1c-14.4 10.3-17.7 30.3-7.4 44.6s30.3 17.7 44.6 7.4l1.6-1.1c32.1-22.9 76-19.3 103.8 8.6c31.5 31.5 31.5 82.5 0 114L422.3 334.8c-31.5 31.5-82.5 31.5-114 0c-27.9-27.9-31.5-71.8-8.6-103.8l1.1-1.6c10.3-14.4 6.9-34.4-7.4-44.6s-34.4-6.9-44.6 7.4l-1.1 1.6C206.5 251.2 213 330 263 380c56.5 56.5 148 56.5 204.5 0L579.8 267.7zM60.2 244.3c-56.5 56.5-56.5 148 0 204.5c50 50 128.8 56.5 186.3 15.4l1.6-1.1c14.4-10.3 17.7-30.3 7.4-44.6s-30.3-17.7-44.6-7.4l-1.6 1.1c-32.1 22.9-76 19.3-103.8-8.6C74 372 74 321 105.5 289.5L217.7 177.2c31.5-31.5 82.5-31.5 114 0c27.9 27.9 31.5 71.8 8.6 103.9l-1.1 1.6c-10.3 14.4-6.9 34.4 7.4 44.6s34.4 6.9 44.6-7.4l1.1-1.6C433.5 260.8 427 182 377 132c-56.5-56.5-148-56.5-204.5 0L60.2 244.3z"/>
+  </symbol>
+</svg>
+
+<a class="skip" href="#keys">Skip to the keys</a>
+
+<header class="bar">
+  <div class="container bar-inner">
+    <div class="bar-head">
+      <h1>Keys by task</h1>
+      <div class="sheet-tabs" role="tablist" aria-label="Cheatsheet">
+        <button type="button" class="sheet-tab" role="tab" id="tab-nvim" data-sheet="nvim" aria-selected="true" aria-controls="sheet-panel">Neovim</button>
+        <button type="button" class="sheet-tab" role="tab" id="tab-herdr" data-sheet="herdr" aria-selected="false" aria-controls="sheet-panel" tabindex="-1">herdr</button>
+        <button type="button" class="sheet-tab" role="tab" id="tab-ghostty" data-sheet="ghostty" aria-selected="false" aria-controls="sheet-panel" tabindex="-1">Ghostty</button>
+      </div>
+      <div class="bar-actions">
+        <details class="toc-drawer" id="toc-drawer">
+          <summary>On this page</summary>
+          <nav class="toc-drawer-panel" aria-label="On this page (compact)">
+            <ul class="toc-list" id="toc-list-mobile"></ul>
+          </nav>
+        </details>
+        <a class="bar-link" id="grammar-jump" href="#grammar" data-jump="grammar">How keys combine</a>
+      </div>
+    </div>
+    <p class="bar-sub" id="sheet-intro">Your config, Neovim 0.13. Space is the leader key, backslash the local leader. Ctrl is the Control key ⌃ on a Mac. Click a row marked <span class="cue-sample">story</span> to read where its key comes from.</p>
+  </div>
+</header>
+
+<main class="container layout" id="sheet-panel" role="tabpanel" aria-labelledby="tab-nvim">
+  <nav class="toc-rail" aria-label="On this page">
+    <p class="toc-eyebrow">On this page</p>
+    <ul class="toc-list" id="toc-list-desktop"></ul>
+  </nav>
+
+  <div class="primary">
+    <section class="finder" id="finder" aria-label="Find a key">
+      <div class="search">
+        <label for="q">What do you want to do?</label>
+        <div class="search-row">
+          <input id="q" name="q" type="search" autocomplete="off" spellcheck="false" placeholder="rename, split, ⌘P, ciw, sidebar" aria-describedby="q-hint">
+          <span class="hint" id="q-hint">Press <kbd>/</kbd> to search, <kbd class="mod">Esc</kbd> to clear</span>
+        </div>
+      </div>
+      <fieldset>
+        <legend>Group</legend>
+        <div class="choices" id="groups"></div>
+      </fieldset>
+      <div class="row-tools">
+        <label class="check"><input type="checkbox" id="week"> Learn this week</label>
+        <label class="check" id="noserver-wrap"><input type="checkbox" id="noserver"> Hide keys that need a language server</label>
+        <label class="check"><input type="checkbox" id="story"> Only keys with a story</label>
+        <button type="button" class="btn" id="clear">Clear</button>
+        <p class="status" id="count" aria-live="polite"></p>
+      </div>
+      <div class="error" id="error" role="alert" hidden></div>
+    </section>
+
+    <div id="other-hits" class="other-hits" hidden></div>
+
+    <section id="keys" aria-label="Keys" tabindex="-1">
+      <noscript><p>This list needs JavaScript, because the keys live in one data block in the script. The data block is readable as text: open this file in an editor and search for KEYS.</p></noscript>
+    </section>
+  </div>
+
+  <aside class="side" aria-label="Learning">
+    <section class="panel" id="grammar" aria-labelledby="grammar-h" tabindex="-1">
+      <h2 id="grammar-h">
+        <a class="sec-link" href="#grammar" data-jump="grammar" aria-label="Link to How keys combine">
+          <svg class="sec-icon" aria-hidden="true" focusable="false"><use href="#fa-link"/></svg>
+          <span>How keys combine</span>
+        </a>
+      </h2>
+      <p>Most edits are a verb, then an object: <kbd>c</kbd> change plus <kbd>iw</kbd> inside word is <kbd>ciw</kbd>. Learn six verbs and eight objects and you know 48 edits. Press a verb twice for the whole line: <kbd>dd</kbd>, <kbd>yy</kbd>, <kbd>gcc</kbd>.</p>
+      <fieldset>
+        <legend>Verb</legend>
+        <div class="choices" id="verbs"></div>
+      </fieldset>
+      <fieldset>
+        <legend>Object</legend>
+        <div class="choices" id="objects"></div>
+      </fieldset>
+      <div class="result" aria-live="polite" id="combo"></div>
+    </section>
+    <section class="panel" id="week-panel" aria-labelledby="week-h" tabindex="-1">
+      <h2 id="week-h">
+        <a class="sec-link" href="#week-panel" data-jump="week-panel" aria-label="Link to First week">
+          <svg class="sec-icon" aria-hidden="true" focusable="false"><use href="#fa-link"/></svg>
+          <span id="week-title-text">First week: these ten</span>
+        </a>
+      </h2>
+      <ol class="week-list" id="week-list"></ol>
+    </section>
+  </aside>
+</main>
+
+<footer class="foot">
+  <div class="container" id="foot-copy">
+    <p id="checked">On 28 December 2026 a script looked up every key of this page in the live config and in the help of Neovim 0.13, and found them all. The VS Code keys are the Mac defaults. Nobody pressed them in VS Code.</p>
+    <p>Each story shows its source and the exact words it rests on. On the same day a script found every one of those quotes in the Neovim 0.13 help or in the config file it names.</p>
+  </div>
+</footer>
+
+<script>
+// KEYS:BEGIN
+// One row per key. To add a key, copy a row and give it a new id. Fields:
+//   id      stable, unique, kebab-case       group  move | edit | find | code | git | windows | files
+//   task    what you want to do, in words     keys   as you press them: <Space>, <Ctrl-w>, <Enter>, <Esc>, <Backspace>
+//   mode    n normal (default), i insert, x visual, o after a verb
+//   vscode  the VS Code key on a Mac, or ''   note   one or two short sentences
+//   server  true if it needs a language server (Lua, Clojure, Terraform, TypeScript)
+//   lang    'clojure' if it works in Clojure files only
+//   week    true for the first set to learn
+//   check   optional: the parts tools/check looks up, when the key has no help tag or mapping of its own
+//   words   optional: more search words that are not shown
+// A row's story, if it has one, lives in STORIES below under the same id.
+const KEYS = [
+  { id: 'move-word-next', group: 'move', task: 'Next word', keys: 'w', vscode: '⌥→', week: true, note: 'b goes back one word, e goes to the end of the word.' },
+  { id: 'move-word-back', group: 'move', task: 'Back one word', keys: 'b', vscode: '⌥←' },
+  { id: 'move-word-end', group: 'move', task: 'End of the word', keys: 'e', vscode: '' },
+  { id: 'move-line-start', group: 'move', task: 'Start of the line, at the first character', keys: '^', vscode: '⌘←', note: '0 goes to column one.', words: 'home beginning' },
+  { id: 'move-line-end', group: 'move', task: 'End of the line', keys: '$', vscode: '⌘→' },
+  { id: 'move-file-top', group: 'move', task: 'Top of the file', keys: 'gg', vscode: '⌘↑' },
+  { id: 'move-file-bottom', group: 'move', task: 'Bottom of the file', keys: 'G', vscode: '⌘↓' },
+  { id: 'move-to-line', group: 'move', task: 'Go to line 42', keys: '42G', vscode: '⌃G', check: ['G'], note: 'Type the line number, then G. :42 and Enter does the same.' },
+  { id: 'move-find-char', group: 'move', task: 'Jump to a character on this line', keys: 'f', vscode: '', note: 'Type f, then the character: fa jumps to the next a. t stops one character before it.' },
+  { id: 'move-repeat-find', group: 'move', task: 'Repeat the last f or t jump', keys: ';', vscode: '', note: 'A comma goes the other way.' },
+  { id: 'move-paragraph-next', group: 'move', task: 'Next blank line (paragraph)', keys: '}', vscode: '' },
+  { id: 'move-paragraph-back', group: 'move', task: 'Previous blank line (paragraph)', keys: '{', vscode: '' },
+  { id: 'move-bracket', group: 'move', task: 'Matching bracket', keys: '%', vscode: '⇧⌘\\' },
+  { id: 'move-half-down', group: 'move', task: 'Half a page down', keys: '<Ctrl-d>', vscode: '', words: 'scroll' },
+  { id: 'move-half-up', group: 'move', task: 'Half a page up', keys: '<Ctrl-u>', vscode: '', words: 'scroll' },
+  { id: 'move-center', group: 'move', task: 'Put this line in the middle of the screen', keys: 'zz', vscode: '', words: 'center scroll' },
+  { id: 'move-mark-set', group: 'move', task: 'Mark this spot, to come back from any file', keys: 'mA', vscode: '', check: ['m'], note: 'Any capital letter works, and it stays after a restart. Files in a temporary folder lose it.', words: 'marks bookmark' },
+  { id: 'move-mark-go', group: 'move', task: 'Jump to mark A', keys: '`A', vscode: '', check: ['`'], note: 'It opens the file if needed. Ctrl-o goes back.', words: 'marks bookmark' },
+  { id: 'move-back', group: 'move', task: 'Jump back to where you were', keys: '<Ctrl-o>', vscode: '⌃-', week: true, note: 'Works after a search, a jump to a definition or gg.', words: 'previous location' },
+  { id: 'move-forward', group: 'move', task: 'Jump forward again', keys: '<Ctrl-i>', vscode: '⌃⇧-', words: 'next location' },
+  { id: 'move-last-change', group: 'move', task: 'Go to the last place you changed', keys: 'g;', vscode: '', words: 'edit location' },
+  { id: 'move-function-next', group: 'move', task: 'Start of the next function', keys: ']m', vscode: '', note: 'Uses the syntax tree (Treesitter), so it needs no server.' },
+  { id: 'move-function-prev', group: 'move', task: 'Start of the previous function', keys: '[m', vscode: '' },
+
+  { id: 'edit-insert', group: 'edit', task: 'Start typing before the cursor', keys: 'i', vscode: '', note: 'a starts typing after the cursor.', words: 'insert mode' },
+  { id: 'edit-append-line', group: 'edit', task: 'Type at the end of the line', keys: 'A', vscode: '', words: 'append insert' },
+  { id: 'edit-insert-line-start', group: 'edit', task: 'Type at the start of the line', keys: 'I', vscode: '', words: 'insert' },
+  { id: 'edit-open-below', group: 'edit', task: 'New line below, and type', keys: 'o', vscode: '⌘↩', words: 'insert line' },
+  { id: 'edit-open-above', group: 'edit', task: 'New line above, and type', keys: 'O', vscode: '⇧⌘↩', words: 'insert line' },
+  { id: 'edit-normal', group: 'edit', task: 'Stop typing, back to normal mode', keys: '<Esc>', mode: 'i', vscode: '', words: 'escape normal mode' },
+  { id: 'edit-undo', group: 'edit', task: 'Undo', keys: 'u', vscode: '⌘Z', week: true },
+  { id: 'edit-redo', group: 'edit', task: 'Redo', keys: '<Ctrl-r>', vscode: '⇧⌘Z' },
+  { id: 'edit-repeat', group: 'edit', task: 'Repeat the last change', keys: '.', vscode: '', week: true, note: 'Change a word with ciw, move, then press . to make the same change again.', words: 'dot again' },
+  { id: 'edit-delete-line', group: 'edit', task: 'Delete the line', keys: 'dd', vscode: '⇧⌘K', week: true, note: 'The line is kept, so p pastes it back. That makes dd also a cut.', words: 'cut remove' },
+  { id: 'edit-change-word', group: 'edit', task: 'Change the word under the cursor', keys: 'ciw', vscode: '', week: true, check: ['c', 'iw'], note: 'c is change, iw is inside word. See how keys combine.', words: 'replace word' },
+  { id: 'edit-change-quotes', group: 'edit', task: 'Change the text inside quotes', keys: 'ci"', vscode: '', check: ['c', 'i"'], words: 'string replace' },
+  { id: 'edit-change-brackets', group: 'edit', task: 'Change the text inside brackets', keys: 'ci(', vscode: '', check: ['c', 'i('], words: 'parentheses replace' },
+  { id: 'edit-delete-paragraph', group: 'edit', task: 'Delete the paragraph', keys: 'dap', vscode: '', check: ['d', 'ap'], words: 'remove block' },
+  { id: 'edit-delete-function', group: 'edit', task: 'Delete the whole function', keys: 'daf', vscode: '', check: ['d', 'o:af'], note: 'In Clojure files, af is the form around the cursor.', words: 'remove' },
+  { id: 'edit-change-arg', group: 'edit', task: 'Change one argument of a call', keys: 'cia', vscode: '', check: ['c', 'o:ia'], note: 'ia is the argument under the cursor (Treesitter).', words: 'parameter' },
+  { id: 'edit-change-to-end', group: 'edit', task: 'Change from the cursor to the end of the line', keys: 'C', vscode: '' },
+  { id: 'edit-delete-to-end', group: 'edit', task: 'Delete from the cursor to the end of the line', keys: 'D', vscode: '', words: 'remove' },
+  { id: 'edit-copy-line', group: 'edit', task: 'Copy the line', keys: 'yy', vscode: '⌘C', note: 'In VS Code, ⌘C with nothing selected also copies the line.', words: 'yank' },
+  { id: 'edit-copy-word', group: 'edit', task: 'Copy the word under the cursor', keys: 'yiw', vscode: '', check: ['y', 'iw'], words: 'yank' },
+  { id: 'edit-paste-after', group: 'edit', task: 'Paste after the cursor', keys: 'p', vscode: '⌘V' },
+  { id: 'edit-paste-before', group: 'edit', task: 'Paste before the cursor', keys: 'P', vscode: '' },
+  { id: 'edit-delete-char', group: 'edit', task: 'Delete the character under the cursor', keys: 'x', vscode: '', words: 'remove' },
+  { id: 'edit-replace-char', group: 'edit', task: 'Replace one character', keys: 'r', vscode: '', note: 'Type r, then the new character.' },
+  { id: 'edit-join', group: 'edit', task: 'Join the next line to this one', keys: 'J', vscode: '', words: 'merge lines' },
+  { id: 'edit-indent', group: 'edit', task: 'Indent the line', keys: '>>', vscode: '⌘]' },
+  { id: 'edit-outdent', group: 'edit', task: 'Remove one indent from the line', keys: '<<', vscode: '⌘[', words: 'outdent unindent' },
+  { id: 'edit-comment', group: 'edit', task: 'Comment or uncomment the line', keys: 'gcc', vscode: '⌘/', week: true },
+  { id: 'edit-comment-selection', group: 'edit', task: 'Comment or uncomment the selected lines', keys: 'gc', mode: 'x', vscode: '⌘/' },
+  { id: 'edit-swap-arg', group: 'edit', task: 'Swap the argument with the next one', keys: '<Space>a', vscode: '', note: '<Space>A swaps it with the previous one. Treesitter, no server needed.', words: 'parameter move' },
+  { id: 'edit-next-match', group: 'edit', task: 'Change the next search match, then the next one', keys: 'cgn', vscode: '⌘D (close)', check: ['c', 'gn'], note: 'Search with / or * first. After the change, each . changes one more match.', words: 'multiple cursors occurrence' },
+  { id: 'edit-replace-all', group: 'edit', task: 'Replace text in the whole file', keys: ':%s/old/new/g', vscode: '⌥⌘F', check: [':s'], note: 'End with /gc to confirm each one.', words: 'substitute find replace' },
+  { id: 'edit-macro-record', group: 'edit', task: 'Record a macro', keys: 'q', vscode: '', note: 'qa records into a, q stops, @a plays it, @@ plays it again.' },
+  { id: 'edit-macro-play', group: 'edit', task: 'Play a macro', keys: '@', vscode: '' },
+  { id: 'edit-select', group: 'edit', task: 'Select by character', keys: 'v', vscode: '⇧ + arrows', words: 'visual mode' },
+  { id: 'edit-select-line', group: 'edit', task: 'Select whole lines', keys: 'V', vscode: '⌘L', words: 'visual line' },
+  { id: 'edit-select-block', group: 'edit', task: 'Select a column (block)', keys: '<Ctrl-v>', vscode: '⇧⌥ + drag', words: 'visual block column' },
+  { id: 'edit-select-grow', group: 'edit', task: 'Select the code under the cursor, then grow it', keys: '<Enter>', vscode: '⌃⇧⌘→', note: 'Each press grows the selection to the next larger piece of code. Then press c, d or y.', words: 'expand selection treesitter' },
+  { id: 'edit-select-grow-ctrl', group: 'edit', task: 'Same as Enter, after macOS frees Ctrl-Space', keys: '<Ctrl-Space>', vscode: '', note: 'macOS uses Ctrl-Space to switch keyboards. The README says how to free it.', words: 'expand selection' },
+  { id: 'edit-select-shrink', group: 'edit', task: 'Shrink the selection', keys: '<Backspace>', mode: 'x', vscode: '⌃⇧⌘←' },
+  { id: 'edit-select-again', group: 'edit', task: 'Select the last selection again', keys: 'gv', vscode: '' },
+
+  { id: 'find-file', group: 'find', task: 'Open a file by name', keys: '<Space><Space>', vscode: '⌘P', week: true, note: 'Files you open often come first, also before you type. The number on the left is the score.', words: 'quick open fuzzy' },
+  { id: 'find-text', group: 'find', task: 'Search text in all files', keys: '<Space>/', vscode: '⇧⌘F', week: true, note: 'Hidden files are searched too.', words: 'grep project' },
+  { id: 'find-recent', group: 'find', task: 'Recent files', keys: '<Space>fr', vscode: '⌃R' },
+  { id: 'find-resume', group: 'find', task: 'Open the last search again', keys: '<Space>sR', vscode: '', words: 'resume picker' },
+  { id: 'find-in-file', group: 'find', task: 'Search in this file', keys: '/', vscode: '⌘F', note: 'Type the text and press Enter. n goes to the next match, N to the previous one.' },
+  { id: 'find-next', group: 'find', task: 'Next match', keys: 'n', vscode: '⌘G' },
+  { id: 'find-prev', group: 'find', task: 'Previous match', keys: 'N', vscode: '⇧⌘G' },
+  { id: 'find-word', group: 'find', task: 'Search for the word under the cursor', keys: '*', vscode: '' },
+  { id: 'find-clear', group: 'find', task: 'Clear the search highlight', keys: '<Esc>', vscode: '⎋', words: 'nohlsearch redraw' },
+  { id: 'find-symbols', group: 'find', task: 'List the functions and blocks of this file', keys: 'gO', vscode: '⇧⌘O', note: 'With no server it uses Treesitter. <Space>ss does the same. In the list, J and K scroll the preview.', words: 'outline symbols' },
+  { id: 'find-breadcrumb', group: 'find', task: 'Pick a part of the breadcrumb at the top', keys: '<Space>;', vscode: '⇧⌘.', note: 'It shows the repository, the file and the symbol. Each part gets a letter. Press one to open its menu.' },
+  { id: 'find-marks', group: 'find', task: 'List my marks A to Z', keys: '<Space>sm', vscode: '', note: 'For when you forget which letter you used. Enter jumps there.', words: 'marks bookmark' },
+  { id: 'find-keymaps', group: 'find', task: 'Search all keys by what they do', keys: '<Space>sk', vscode: '', note: 'Use it when this page has no row for what you want.', words: 'keymaps forget help' },
+  { id: 'find-buffer-keys', group: 'find', task: 'Show the keys of this file type', keys: '<Space>?', vscode: '', words: 'which-key help' },
+  { id: 'find-help', group: 'find', task: 'Open Neovim help on a topic', keys: ':help', vscode: '', check: [':help'], note: 'For example :help iw explains the inside-word object.', words: 'manual docs' },
+
+  { id: 'code-definition', group: 'code', task: 'Go to the definition', keys: 'gd', vscode: 'F12', server: true, week: true, note: 'Ctrl-o comes back. With several results it shows a list.', words: 'goto jump Ctrl-]' },
+  { id: 'definition-split', group: 'code', task: 'Open the definition in a split', keys: '<Ctrl-w>]', vscode: '⌘K F12', server: true, note: 'Opens a horizontal split. For a split on the right, press Space | then gd.', words: 'side window goto' },
+  { id: 'code-references', group: 'code', task: 'Find all references', keys: 'grr', vscode: '⇧F12', server: true, words: 'usages callers' },
+  { id: 'code-rename', group: 'code', task: 'Rename a symbol', keys: 'grn', vscode: 'F2', server: true },
+  { id: 'code-action', group: 'code', task: 'Get a quick fix', keys: 'gra', vscode: '⌘.', server: true, note: 'In TypeScript it can add a missing import.', words: 'code action' },
+  { id: 'code-implementation', group: 'code', task: 'Go to the implementation', keys: 'gri', vscode: '⌘F12', server: true },
+  { id: 'code-hover', group: 'code', task: 'Show the docs of the name under the cursor', keys: 'K', vscode: '⌘K ⌘I', server: true, note: 'In Clojure files K belongs to Conjure and needs a running nREPL.', words: 'hover documentation' },
+  { id: 'code-diag-next', group: 'code', task: 'Jump to the next problem', keys: ']d', vscode: 'F8', server: true, words: 'diagnostic error warning' },
+  { id: 'code-diag-prev', group: 'code', task: 'Jump to the previous problem', keys: '[d', vscode: '⇧F8', server: true, words: 'diagnostic error warning' },
+  { id: 'code-diag-show', group: 'code', task: 'Show the problem under the cursor', keys: '<Ctrl-w>d', vscode: '', server: true, words: 'diagnostic float' },
+  { id: 'code-signature', group: 'code', task: 'Show or hide the parameters of the function', keys: '<Ctrl-k>', mode: 'i', vscode: '⇧⌘Space', server: true, note: 'It opens by itself after ( or a comma.', words: 'signature help' },
+  { id: 'code-accept', group: 'code', task: 'Take the selected completion', keys: '<Enter>', mode: 'i', vscode: '↩ or ⇥', note: 'Ctrl-y does the same. In TypeScript this also adds the import. Words and file paths complete without a server.', words: 'completion suggestion accept' },
+  { id: 'code-next-item', group: 'code', task: 'Next completion in the menu', keys: '<Ctrl-n>', mode: 'i', vscode: '↓', note: 'Ctrl-p goes up.', words: 'completion' },
+  { id: 'code-close-menu', group: 'code', task: 'Close the completion menu', keys: '<Ctrl-e>', mode: 'i', vscode: '⎋', note: 'After that, Enter makes a new line again.', words: 'completion cancel' },
+  { id: 'code-format', group: 'code', task: 'Format the file', keys: '<Space>cf', vscode: '⇧⌥F', note: 'Clojure, Terraform and Lua files also format on save. TypeScript does too, if the project has a Prettier, Biome or Oxfmt config.' },
+  { id: 'clj-eval-form', group: 'code', task: 'Evaluate the form under the cursor', keys: '\\ee', lang: 'clojure', vscode: '', note: 'Needs a running nREPL and a .nrepl-port file in the project.', words: 'conjure repl eval' },
+  { id: 'clj-eval-top', group: 'code', task: 'Evaluate the top-level form', keys: '\\er', lang: 'clojure', vscode: '', words: 'conjure repl eval root' },
+  { id: 'clj-eval-selection', group: 'code', task: 'Evaluate the selection', keys: '\\E', mode: 'x', lang: 'clojure', vscode: '', note: 'Grow the selection with Enter first.', words: 'conjure repl eval' },
+  { id: 'clj-log', group: 'code', task: 'Show the REPL log in a split', keys: '\\lv', lang: 'clojure', vscode: '', words: 'conjure repl output' },
+  { id: 'clj-slurp', group: 'code', task: 'Pull the next item into the brackets', keys: '>)', lang: 'clojure', vscode: '', words: 'paredit slurp' },
+  { id: 'clj-barf', group: 'code', task: 'Push the last item out of the brackets', keys: '<)', lang: 'clojure', vscode: '', words: 'paredit barf' },
+
+  { id: 'git-next', group: 'git', task: 'Next change in this file', keys: ']h', vscode: '⌥F5', words: 'hunk diff' },
+  { id: 'git-prev', group: 'git', task: 'Previous change in this file', keys: '[h', vscode: '⇧⌥F5', words: 'hunk diff' },
+  { id: 'git-first', group: 'git', task: 'First change in this file', keys: '[H', vscode: '', words: 'hunk diff' },
+  { id: 'git-last', group: 'git', task: 'Last change in this file', keys: ']H', vscode: '', words: 'hunk diff' },
+  { id: 'git-lazygit', group: 'git', task: 'Open lazygit to stage, commit and push', keys: '<Space>gg', vscode: '⌃⇧G', note: 'Enter opens a file, Space stages, c commits, ? lists the keys, q closes. It needs a file or folder inside a repository.', words: 'lazygit commit push branch stash rebase source control' },
+  { id: 'git-overlay', group: 'git', task: 'Show the diff inside the file, or hide it', keys: '<Space>go', vscode: '', note: 'Green is new, red is gone, underlined words changed.', words: 'diff overlay' },
+  { id: 'git-stage', group: 'git', task: 'Stage the change under the cursor', keys: 'ghgh', vscode: '', check: ['gh', 'o:gh'], note: 'To unstage, run git restore --staged with the file name.', words: 'hunk add' },
+  { id: 'git-reset', group: 'git', task: 'Throw away the change under the cursor', keys: 'gHgh', vscode: '', check: ['gH', 'o:gh'], note: 'u brings it back.', words: 'hunk revert discard' },
+  { id: 'git-blame', group: 'git', task: 'See who changed line 12', keys: ':!git blame -L 12,12 %', vscode: '', check: [':!'], note: 'There is no blame key yet. :Git blame -- % shows the whole file in a new tab.', words: 'blame history' },
+
+  { id: 'win-buffers', group: 'windows', task: 'List the open files (buffers)', keys: '<Space>,', vscode: '⌃⇥', note: 'It starts in normal mode: j and k move, Enter opens, d closes the file.', words: 'tabs switch' },
+  { id: 'win-buffer-next', group: 'windows', task: 'Next open file', keys: 'L', vscode: '⌥⌘→', words: 'buffer tab' },
+  { id: 'win-buffer-prev', group: 'windows', task: 'Previous open file', keys: 'H', vscode: '⌥⌘←', words: 'buffer tab' },
+  { id: 'win-alt', group: 'windows', task: 'Back to the file you had open before', keys: '<Ctrl-^>', vscode: '', note: 'On a US keyboard that is Ctrl-6.', words: 'alternate buffer toggle' },
+  { id: 'win-buffer-close', group: 'windows', task: 'Close this file and keep the split', keys: '<Space>bd', vscode: '⌘W', note: 'It asks first when the file has unsaved changes. In Oil it closes Oil.', words: 'buffer delete' },
+  { id: 'win-buffer-others', group: 'windows', task: 'Close all the other files', keys: '<Space>bo', vscode: '⌥⌘T', note: 'It asks first when a file has unsaved changes. c keeps that file.', words: 'buffer delete only' },
+  { id: 'win-keys', group: 'windows', task: 'Open the window keys and keep them visible', keys: '<Ctrl-w><Space>', vscode: '', note: 'Press < as often as needed to make a split narrower, without repeating Ctrl-w. Then press <Esc>.', words: 'window keys resize' },
+  { id: 'win-split-right', group: 'windows', task: 'Split the window left and right', keys: '<Space>|', vscode: '⌘\\', words: 'vertical split' },
+  { id: 'win-split-below', group: 'windows', task: 'Split the window top and bottom', keys: '<Space>-', vscode: '', words: 'horizontal split' },
+  { id: 'win-left', group: 'windows', task: 'Go to the window on the left', keys: '<Ctrl-h>', vscode: '⌘K ⌘←', note: 'It also goes from the code to the file tree.', words: 'split focus' },
+  { id: 'win-right', group: 'windows', task: 'Go to the window on the right', keys: '<Ctrl-l>', vscode: '⌘K ⌘→', note: 'It also goes from the file tree to the code.', words: 'split focus' },
+  { id: 'win-down', group: 'windows', task: 'Go to the window below', keys: '<Ctrl-j>', vscode: '', words: 'split focus' },
+  { id: 'win-up', group: 'windows', task: 'Go to the window above', keys: '<Ctrl-k>', vscode: '', words: 'split focus' },
+  { id: 'win-next', group: 'windows', task: 'Go to the next window', keys: '<Ctrl-w>w', vscode: '', words: 'split focus cycle' },
+  { id: 'win-close', group: 'windows', task: 'Close this window', keys: '<Ctrl-w>q', vscode: '', words: 'split' },
+  { id: 'win-zoom', group: 'windows', task: 'Show this split in full size, or put it back', keys: '<Space>wm', vscode: '', note: 'The other splits stay open behind it, with the same sizes.', words: 'zoom maximize full screen' },
+  { id: 'win-only', group: 'windows', task: 'Close all other windows', keys: '<Ctrl-w>o', vscode: '', words: 'split only' },
+  { id: 'win-equal', group: 'windows', task: 'Make all windows the same size', keys: '<Ctrl-w>=', vscode: '', words: 'split resize balance' },
+  { id: 'win-file-split', group: 'windows', task: 'Open the file under the cursor in a split', keys: '<Ctrl-w>f', vscode: '', note: 'Opens a horizontal split. For a split on the right, press Space | then gf.', words: 'path goto' },
+  { id: 'win-gf', group: 'windows', task: 'Open the file under the cursor', keys: 'gf', vscode: '⌘ + click', words: 'path goto' },
+
+  { id: 'file-save', group: 'files', task: 'Save the file', keys: ':w', vscode: '⌘S', check: [':w'], words: 'write' },
+  { id: 'file-quit', group: 'files', task: 'Close the window, and quit if it is the last one', keys: ':q', vscode: '', check: [':q'], words: 'exit' },
+  { id: 'file-quit-all', group: 'files', task: 'Quit Neovim', keys: ':qa', vscode: '⌘Q', check: [':qa'], words: 'exit' },
+  { id: 'file-tree', group: 'files', task: 'Open or close the file tree', keys: '<Space>e', vscode: '⇧⌘E', note: 'l opens, h closes a folder, L unfolds four levels, Z folds all, / searches.', words: 'explorer sidebar project snacks' },
+  { id: 'file-tree-cwd', group: 'files', task: 'Open the file tree above several repositories', keys: '<Space>E', vscode: '', note: 'It starts at the folder where you started Neovim.', words: 'explorer sidebar workspace cwd' },
+  { id: 'file-folder', group: 'files', task: 'Open the folder of this file', keys: '-', vscode: '', note: 'Enter opens, - goes one folder up, Ctrl-c closes. Edit the lines and :w to rename or delete files.', words: 'oil directory explorer' },
+  { id: 'file-yazi', group: 'files', task: 'Look around the folders from this file, with a preview', keys: '<Space>y', vscode: '', note: 'h goes up, l goes into a folder, Enter opens, q closes, F1 lists the keys.', words: 'yazi explorer directory' },
+  { id: 'file-yazi-root', group: 'files', task: 'Look around the folders from the git root', keys: '<Space>Y', vscode: '', note: 'Yazi, started at the top of the repository. Outside one, at the folder where you started Neovim.', words: 'yazi explorer directory project' },
+  { id: 'file-full-path', group: 'files', task: 'Show the full path of this file', keys: '1<Ctrl-g>', vscode: '', check: ['<Ctrl-g>'], note: 'The status bar shows only the path inside the repository. Press Enter if a long path asks for it.', words: 'where am i location' },
+  { id: 'file-copy-rel', group: 'files', task: 'Copy the relative path of this file', keys: '<Space>fy', vscode: '⌘K ⇧⌥⌘C', words: 'yank path clipboard' },
+  { id: 'file-copy-abs', group: 'files', task: 'Copy the absolute path of this file', keys: '<Space>fY', vscode: '⌘K P', words: 'yank path clipboard full' },
+  { id: 'file-session', group: 'files', task: 'Reopen the files from last time', keys: '<Space>qs', vscode: '', note: 'Start nvim in the same folder first.', words: 'session restore' },
+];
+
+// The verbs and objects of the picker in "How keys combine". tools/check checks these too.
+const GRAMMAR = {
+  verbs: [
+    { key: 'd', say: 'Delete' },
+    { key: 'c', say: 'Delete, then type in place of' },
+    { key: 'y', say: 'Copy' },
+    { key: 'v', say: 'Select' },
+    { key: 'gc', say: 'Comment out the lines of' },
+    { key: '>', say: 'Indent the lines of' },
+  ],
+  objects: [
+    { key: 'iw', say: 'the word under the cursor' },
+    { key: 'aw', say: 'the word and the space after it' },
+    { key: 'i"', say: 'the text inside the quotes' },
+    { key: 'i(', say: 'the text inside the brackets' },
+    { key: 'ip', say: 'the paragraph' },
+    { key: 'af', say: 'the whole function (in Clojure, the form)' },
+    { key: 'ia', say: 'the argument' },
+    { key: '$', say: 'the text from the cursor to the end of the line' },
+  ],
+};
+
+// STORIES: where a key comes from, or one thing worth knowing about it. Click a row with a story to read it.
+// One entry per KEYS id. A key with no good, sourced story gets no entry, and its row is not clickable. Fields:
+//   text     two to four short sentences in plain words. Put a key in backticks to show it as a key: `Ctrl-o`
+//   sources  one or more, and each has quote: the exact words in the source that back the text. Help quotes
+//            leave out the | bars that mark links, and runs of spaces count as one space.
+//              { help: 'tag', quote }      Neovim 0.13 help: `:help tag` opens it in Neovim, offline
+//              { config: 'path', quote }   a file of this config, relative to the config folder
+//              { check: 'key check', quote }  a line that the old key check printed for this config
+//   see      optional: ids of rows that belong with this one, shown as "Goes with" links
+const STORIES = {
+  'code-definition': {
+    text: 'Vim\'s own `gd` only searches the text of this file, and its help says it was made for C. Where a language server runs, this config makes `gd` ask the server instead. `Ctrl-]` asks the server too. It is Vim\'s old "jump to tag" key: a tag is a name in a tags file, an index of your code that a program such as ctags makes.',
+    sources: [
+      { help: 'tag', quote: 'In C programs each function name can be used as a tag. The "tags" file has to be generated by a program like ctags, before the tag commands can be used.' },
+      { help: 'lsp-defaults', quote: '\'tagfunc\' is set to vim.lsp.tagfunc(). This enables features like go-to-definition, :tjump, and keymaps like CTRL-], CTRL-W_], CTRL-W_} to utilize the language server.' },
+      { help: 'gd', quote: 'This was made to work for C code, in other languages it may not work well.' },
+      { config: 'lua/config/lsp.lua', quote: 'Where a server runs, it asks the server instead, as in LazyVim.' },
+    ],
+    see: ['definition-split', 'move-back', 'find-help'],
+  },
+  'win-keys': {
+    text: 'Vim uses `Ctrl-w <` to make the current window narrower. `Ctrl-w Space` comes from LazyVim (`lua/lazyvim/plugins/editor.lua` at commit `ee68b78`). It keeps the window keys open, so each `<` works without `Ctrl-w` again.',
+    sources: [
+      { help: 'CTRL-W_<', quote: 'Decrease current window width by N (default 1).' },
+      { config: 'lua/plugins/which-key.lua', quote: 'The LazyVim key.' },
+      { check: 'win-keys', quote: 'Window keys that stay open until Esc' },
+    ],
+  },
+  'definition-split': {
+    text: '`Ctrl-w ]` is `Ctrl-]` in a new split, and Neovim sends it to the language server through the same tag lookup. Vim\'s help says the new window opens above. This config turns on \'splitbelow\', so it opens below.',
+    sources: [
+      { help: 'CTRL-W_]', quote: 'Split current window in two. Use identifier under cursor as a tag and jump to it in the new upper window.' },
+      { help: 'lsp-defaults', quote: 'keymaps like CTRL-], CTRL-W_], CTRL-W_} to utilize the language server.' },
+      { config: 'lua/config/options.lua', quote: 'vim.o.splitbelow = true' },
+    ],
+    see: ['code-definition', 'win-split-right'],
+  },
+  'find-help': {
+    text: 'In a help page, a word between bars, such as |help|, is a link. Put the cursor on it and press `Ctrl-]` to follow it, then `Ctrl-o` to come back. Vim calls a link a tag, so it is the same key that jumps to a definition in code. `gO` shows the table of contents of a help page.',
+    sources: [
+      { help: '02.8', quote: 'If you position the cursor anywhere between the bars and press CTRL-] (jump to tag), the help system takes you to the indicated subject. (For reasons not discussed here, the Vim terminology for a hyperlink is tag.' },
+      { help: 'gO', quote: 'For example, in a help buffer this shows the table of contents.' },
+    ],
+    see: ['code-definition', 'move-back', 'find-symbols'],
+  },
+  'move-back': {
+    text: '`Ctrl-o` goes to an Older place in the jump list, and `Ctrl-i` goes forward again. A jump is a move that can take you far: a search, `G`, `%`, a tag or another file. Small moves such as `j` or `w` are not jumps, so they do not fill the list. Each window keeps its own list.',
+    sources: [
+      { help: 'CTRL-O', quote: 'Go to [count] Older cursor position in jump list' },
+      { help: 'jump-motions', quote: 'A "jump" is a command that normally moves the cursor several lines away.' },
+      { help: 'jumplist', quote: 'There is a separate jump list for each window.' },
+    ],
+    see: ['move-forward', 'code-definition', 'move-last-change'],
+  },
+  'move-forward': {
+    text: 'In a terminal, `Ctrl-i` and `Tab` send the same code, number 9, so Vim sees one key. Neovim can tell them apart only when the terminal reports keys in a richer way. If you map `Tab` alone, the mapping also changes `Ctrl-i`.',
+    sources: [
+      { help: 'key-notation', quote: '<Tab> Tab CTRL-I 9' },
+      { help: 'CTRL-I', quote: 'CTRL-I can be mapped separately from <Tab>, on the condition that both keys are mapped, otherwise the mapping applies to both.' },
+    ],
+    see: ['move-back'],
+  },
+  'edit-undo': {
+    text: 'In the old editor Vi, `u` undid only the last change, and a second `u` undid the undo. Vim made each `u` go one change further back, with `Ctrl-r` to go forward again. This config also turns on \'undofile\', so you can still undo after you close and reopen a file.',
+    sources: [
+      { help: 'undo-two-ways', quote: 'In the Vi-compatible way, "uu" does nothing (undoes an undo).' },
+      { help: 'vim-additions', quote: '\'u\' goes backward in time, \'CTRL-R\' goes forward again.' },
+      { help: 'vim-additions', quote: 'This means you can exit Vim, start Vim on a previously edited file and undo changes that were made before exiting Vim.' },
+      { config: 'lua/config/options.lua', quote: 'vim.o.undofile = true' },
+    ],
+    see: ['edit-redo', 'edit-repeat'],
+  },
+  'edit-redo': {
+    text: 'If you undo a few changes and then type something new, the undone changes are not lost: Vim keeps them as a branch of an undo tree. Run `:packadd nvim.undotree`, then `:Undotree`, to see the tree. Move the cursor in it and the file goes back and forward in time.',
+    sources: [
+      { help: 'undo-branches', quote: 'This happens when you undo a few changes and then make a new change. The undone changes become a branch.' },
+      { help: ':Undotree', quote: 'While in the window, moving the cursor changes the undo.' },
+      { help: ':Undotree', quote: 'The plugin is not loaded by default; use `:packadd` to activate it:' },
+    ],
+    see: ['edit-undo'],
+  },
+  'edit-repeat': {
+    text: 'The dot repeats your last change: an edit, not a move and not a command-line command. So make an edit in one go, such as `ciw`, the new word, then `Esc`, and the dot can make it again anywhere. A count replaces the old one: `3.` repeats it with 3.',
+    sources: [
+      { help: '.', quote: 'Repeat last change, with count replaced with [count].' },
+      { help: '.', quote: 'Does not repeat a command-line command.' },
+    ],
+    see: ['edit-change-word', 'edit-next-match', 'edit-macro-record'],
+  },
+  'edit-delete-line': {
+    text: 'Press a verb twice and it works on the whole line: `dd` deletes, `cc` changes, `yy` copies, `gcc` comments. A count can go first: `3dd` deletes three lines. Two counts multiply, so `2y3y` copies six lines.',
+    sources: [
+      { help: 'operator-doubled', quote: 'When doubling the operator it operates on a line.' },
+      { help: 'operator-doubled', quote: 'A count before and after the first character is multiplied, thus `2y3y` yanks six lines.' },
+    ],
+    see: ['edit-copy-line', 'edit-comment', 'edit-paste-after'],
+  },
+  'edit-paste-after': {
+    text: 'A delete also replaces what `p` pastes, which is a surprise right after you copied something. Your last copy is still in register 0, so `"0p` pastes it. Register 1 holds the last lines you deleted.',
+    sources: [
+      { help: 'quote_quote', quote: 'Vim fills this register with text deleted with the "d", "c", "s", "x" commands or copied with the yank "y" command' },
+      { help: 'quote_number', quote: 'Numbered register 0 contains the text from the most recent yank command' },
+      { help: 'quote_number', quote: 'Numbered register 1 contains the text deleted by the most recent delete or change command' },
+    ],
+    see: ['edit-delete-line', 'edit-copy-line', 'edit-paste-before'],
+  },
+  'edit-change-word': {
+    text: 'The `i` means inner: the word without the space around it. An `a` means "a word" and takes the space too, so `daw` removes the word and its space. The same `i` and `a` work for quotes, brackets and paragraphs: `ci"`, `ci(`, `dap`.',
+    sources: [
+      { help: 'text-objects', quote: 'The commands that start with "a" select "a"n object including white space, the commands starting with "i" select an "inner" object without white space, or just the white space.' },
+    ],
+    see: ['edit-change-quotes', 'edit-change-brackets', 'edit-delete-paragraph', 'edit-repeat'],
+  },
+  'edit-comment': {
+    text: 'Neovim 0.10 added commenting to the editor itself, so it needs no plugin. `gc` is a verb like `d`: `gcap` comments a paragraph, and `gcc` comments one line. The comment marks come from the file type, through the option \'commentstring\'.',
+    sources: [
+      { help: 'news-0.10', quote: 'Nvim now includes commenting support.' },
+      { help: 'gc', quote: 'Comment or uncomment lines covered by {motion}.' },
+      { help: 'commenting', quote: 'Nvim supports commenting and uncommenting of lines based on \'commentstring\'.' },
+    ],
+    see: ['edit-comment-selection', 'edit-delete-line'],
+  },
+  'code-references': {
+    text: 'Neovim 0.11 gave the language server keys one prefix, `gr`: `grn` renames, `grr` lists references, `gra` offers code actions and `gri` goes to the implementation. On its own, `gr` is an old Vim command that replaces characters on the screen. The help says how to get it back if you miss it.',
+    sources: [
+      { help: 'news-0.11', quote: 'grr in Normal mode maps to vim.lsp.buf.references()' },
+      { help: 'gr', quote: 'Replace the virtual characters under the cursor with {char}.' },
+      { help: 'gr-default', quote: 'Nvim creates lsp-defaults mappings which may inhibit the builtin behavior of gr. Use this to restore the builtin behavior:' },
+    ],
+    see: ['code-rename', 'code-action', 'code-implementation'],
+  },
+  'code-rename': {
+    text: 'The server renames the symbol and every reference to it, because it knows the code. `:%s` only replaces text in this file, so it also changes the same letters inside comments, strings and longer names.',
+    sources: [
+      { help: 'vim.lsp.buf.rename()', quote: 'Renames all references to the symbol under the cursor.' },
+      { help: ':%', quote: 'equal to 1,$ (the entire buffer)' },
+    ],
+    see: ['code-references', 'edit-replace-all'],
+  },
+  'code-hover': {
+    text: 'In Vim, `K` runs a program to look up the word under the cursor, and the default program is `man`, the Unix manual. Neovim maps `K` to the language server\'s hover. Press `K` twice to move into the popup, and `q` to close it.',
+    sources: [
+      { help: 'K', quote: 'Runs the program given by \'keywordprg\' to lookup the word (defined by \'iskeyword\') under or right of the cursor. Default is "man".' },
+      { help: 'lsp-defaults', quote: 'K is mapped to vim.lsp.buf.hover() unless \'keywordprg\' is customized or a custom keymap for `K` exists.' },
+      { help: 'vim.lsp.buf.hover()', quote: '(thus by default, "KK" will open the hover window and focus it). In the floating window, all commands and mappings are available as usual, except that "q" dismisses the window.' },
+    ],
+    see: ['code-signature', 'code-definition'],
+  },
+  'code-signature': {
+    text: 'Neovim\'s own key for this is `Ctrl-s`. In Vim, `Ctrl-k` while you type starts a digraph: two letters that make one special character, such as `Ctrl-k` `e` `:` for ë. In this config the completion plugin, blink.cmp, takes `Ctrl-k` for the parameters instead.',
+    sources: [
+      { help: 'lsp-defaults', quote: 'CTRL-S (Insert mode) is mapped to vim.lsp.buf.signature_help()' },
+      { help: 'i_CTRL-K', quote: 'Enter digraph (see digraphs).' },
+      { help: 'digraph-table', quote: 'ë e: 0xeb 235 LATIN SMALL LETTER E WITH DIAERESIS' },
+      { check: 'key check', quote: 'map i <C-k> "blink.cmp: Show Signature, Hide Signature"' },
+    ],
+    see: ['code-hover'],
+  },
+  'find-clear': {
+    text: 'In a plain Neovim, `Ctrl-l` does this job: Vim\'s key to redraw the screen also removes the search highlight there. This config needs `Ctrl-l` to go to the window on the right, so `Esc` clears the highlight. To redraw a broken screen, type `:mode`.',
+    sources: [
+      { help: 'CTRL-L', quote: 'Clears and redraws the screen.' },
+      { help: 'CTRL-L-default', quote: 'By default, also clears search highlighting :nohlsearch, removes multicursors, and updates diffs :diffupdate.' },
+      { config: 'lua/config/keymaps.lua', quote: 'Ctrl-l is Neovim\'s own key to clear the search highlight, so <Esc> does that now, as in LazyVim.' },
+      { help: ':mode', quote: 'Clears and redraws the screen.' },
+    ],
+    see: ['find-in-file', 'find-next'],
+  },
+  'move-center': {
+    text: '`zt` puts the line at the top of the screen, and `zb` at the bottom. Careful with Caps Lock: then `zz` becomes `ZZ`, which saves the file and quits.',
+    sources: [
+      { help: 'z<CR>', quote: 'Redraw, line [count] at top of window' },
+      { help: 'z-', quote: 'Redraw, line [count] at bottom of window' },
+      { help: 'zz', quote: 'Careful: If caps-lock is on, this command becomes "ZZ": write buffer and exit!' },
+    ],
+    see: ['move-half-down', 'move-half-up'],
+  },
+  'find-file': {
+    text: 'Space is the leader key in this config: the first key of your own shortcuts. With no setting, Vim uses a backslash as the leader; here the backslash is the local leader, which the Clojure keys use. By itself, Space in normal mode only moves one character right, so it is free to reuse.',
+    sources: [
+      { help: 'mapleader', quote: 'If "g:mapleader" is not set or empty, a backslash is used instead.' },
+      { help: '<Space>', quote: '[count] characters to the right.' },
+      { config: 'lua/config/lazy.lua', quote: 'vim.g.mapleader = \' \'' },
+      { config: 'lua/config/lazy.lua', quote: 'vim.g.maplocalleader = \'\\\\\'' },
+    ],
+    see: ['find-text', 'find-keymaps', 'clj-eval-form'],
+  },
+  'find-text': {
+    text: 'The name grep comes from the old editor command `:g/re/p`: on every line that matches a regular expression, print it. Neovim still has `:g`, and its own `:grep` uses ripgrep when ripgrep is installed.',
+    sources: [
+      { help: 'grep', quote: 'The name for the Unix "grep" command comes from ":g/re/p", where "re" stands for Regular Expression.' },
+      { help: ':g', quote: 'Execute the Ex command [cmd] (default ":p") on the lines within [range] where {pattern} matches.' },
+      { help: 'news-0.10', quote: '\'grepprg\' uses the -H and -I flags for grep by default, and defaults to using ripgrep if available.' },
+    ],
+    see: ['find-in-file', 'find-resume'],
+  },
+  'edit-select': {
+    text: 'Vim added visual mode to Vi. Before, you always typed the verb first and then the motion. With `v`, `V` and `Ctrl-v` you see the text before you act on it. Both orders work: `viw` then `d` deletes the same word as `diw`.',
+    sources: [
+      { help: 'vim-additions', quote: 'Visual mode can be used to first highlight a piece of text and then give a command to do something with it. This is an (easy to use) alternative to first giving the operator and then moving to the end of the text to be operated upon.' },
+    ],
+    see: ['edit-select-line', 'edit-select-block', 'edit-select-again', 'edit-select-grow'],
+  },
+  'win-split-right': {
+    text: 'Windows are one of the things Vim added to Vi, and Vim\'s own window keys start with `Ctrl-w`: `:help CTRL-W` lists them all. `Space |` is the LazyVim shortcut for `Ctrl-w v`. Vim puts a new window on the left by default. This config turns on \'splitright\', so it opens on the right.',
+    sources: [
+      { help: 'vim-additions', quote: 'Vim can split the screen into several windows, each editing a different buffer or the same buffer at a different location.' },
+      { help: '\'splitright\'', quote: '\'splitright\' \'spr\' boolean (default off) global When on, splitting a window will put the new window right of the current one.' },
+      { config: 'lua/config/options.lua', quote: 'vim.o.splitright = true' },
+    ],
+    see: ['win-left', 'win-close', 'win-only', 'definition-split'],
+  },
+  'edit-macro-record': {
+    text: 'Recording is one of the things Vim added to Vi. `qa` saves your keys in register a, the same register that a copy with `"ay` uses. So do not copy into a while you record into a: the copy overwrites the macro.',
+    sources: [
+      { help: 'vim-additions', quote: '"q{c}" starts recording typed characters into named register {c}.' },
+      { help: 'q', quote: 'If the register being used for recording is also used for y and p the result is most likely not what is expected, because the put will paste the recorded macro and the yank will overwrite the recorded macro.' },
+    ],
+    see: ['edit-macro-play', 'edit-repeat'],
+  },
+  'edit-normal': {
+    text: '`Ctrl-[` does the same as `Esc`: a terminal sends the same code for both, number 27. The help suggests `Ctrl-[` when Esc is hard to reach.',
+    sources: [
+      { help: 'key-notation', quote: '<Esc> Escape CTRL-[ 27' },
+      { help: 'i_<Esc>', quote: 'Note: If your <Esc> key is hard to hit, try CTRL-[ instead.' },
+    ],
+    see: ['edit-insert'],
+  },
+  'move-word-next': {
+    text: 'Vim has two kinds of word. A word is letters, digits and _, or a run of other symbols. A WORD is anything between spaces. So on `foo.bar(x)`, `w` stops at the dot and the bracket, and `W` jumps over all of it.',
+    sources: [
+      { help: 'word', quote: 'A word consists of a sequence of letters, digits and underscores, or a sequence of other non-blank characters, separated with white space' },
+      { help: 'WORD', quote: 'A WORD consists of a sequence of non-blank characters, separated with white space.' },
+    ],
+    see: ['move-word-back', 'move-word-end'],
+  },
+  'move-function-next': {
+    text: 'In Vim, `]m` was made for Java: it goes to the next start of a method in a class. This config gives the key to Treesitter, which reads the syntax tree of the file, so it finds functions in the languages Treesitter knows.',
+    sources: [
+      { help: ']m', quote: 'Go to [count] next start of a method (for Java or similar structured language).' },
+      { config: 'lua/plugins/nvim-treesitter.lua', quote: 'goto_next_start = { [\']m\'] = \'@function.outer\'' },
+    ],
+    see: ['move-function-prev', 'edit-delete-function'],
+  },
+  'edit-replace-all': {
+    text: 'The `%` is a range that means every line, the same as `1,$`. Without a range, `:s` changes only the line you are on. The `g` at the end changes every match in a line; without it, only the first match in each line changes.',
+    sources: [
+      { help: ':%', quote: 'equal to 1,$ (the entire buffer)' },
+      { help: ':s', quote: 'When [range] and [count] are omitted, replace in the current line only.' },
+      { help: ':s_g', quote: 'Replace all occurrences in the line. Without this argument, replacement occurs only for the first occurrence in each line.' },
+    ],
+    see: ['edit-next-match', 'code-rename'],
+  },
+  'win-alt': {
+    text: 'The alternate file is mostly the file you had open before, so `Ctrl-^` switches between two files. `:e #` does the same, because in a command `#` stands for the alternate file.',
+    sources: [
+      { help: 'CTRL-^', quote: 'Mostly the alternate file is the previously edited file. This is a quick way to toggle between two files. It is equivalent to ":e #", except that it also works when there is no file name.' },
+    ],
+    see: ['win-buffers', 'win-buffer-next'],
+  },
+  'win-buffer-next': {
+    text: 'In plain Vim, `H` and `L` go to the top and the bottom line of the window. Neovim\'s own keys for the open files still work: `]b` and `[b`, and `[B` and `]B` for the first and the last. Neovim 0.11 added these bracket pairs, inspired by Tim Pope\'s plugin vim-unimpaired. The same brackets do other jobs too: `]q` goes to the next item in the quickfix list, and `]<Space>` adds an empty line below.',
+    sources: [
+      { help: 'H', quote: 'To line [count] from top (Home) of window' },
+      { help: 'L', quote: 'To line [count] from bottom of window' },
+      { help: 'news-0.11', quote: 'Mappings inspired by Tim Pope\'s vim-unimpaired:' },
+      { help: '[B', quote: 'Mapped to :brewind.' },
+      { help: ']B', quote: 'Mapped to :blast.' },
+      { help: ']<Space>', quote: 'Insert an empty line below the cursor without leaving Normal mode' },
+    ],
+    see: ['win-buffer-prev', 'code-diag-next', 'win-buffers'],
+  },
+  'code-diag-next': {
+    text: 'Neovim 0.10 made `]d` and `[d` jump between problems by default, and `Ctrl-w d` show the one under the cursor. Since 0.11, `[D` and `]D` jump to the first and the last problem in the file.',
+    sources: [
+      { help: 'news-0.10', quote: '"]d" and "[d" in Normal mode map to vim.diagnostic.goto_next() and vim.diagnostic.goto_prev(), respectively.' },
+      { help: 'news-0.10', quote: '<C-W>d (and <C-W><C-D>) map to vim.diagnostic.open_float()' },
+      { help: 'news-0.11', quote: '[D-default and ]D-default jump to the first and last diagnostic in the current buffer, respectively.' },
+    ],
+    see: ['code-diag-prev', 'code-diag-show', 'win-buffer-next'],
+  },
+  'edit-next-match': {
+    text: '`gn` selects the next match of your last search, and `cgn` changes it. The search is part of the change, so each `.` finds the next match and changes it too. To check first, press `n` to go to the next match, then `.` to change it or `n` again to skip it.',
+    sources: [
+      { help: 'gn', quote: 'Searches forward for the last-used search pattern, like with `n`, and starts Visual mode to select the match. If the cursor is on the match, visually selects it. If an operator is pending, operates on the match.' },
+    ],
+    see: ['edit-repeat', 'find-word', 'edit-replace-all'],
+  },
+  'find-word': {
+    text: '`*` searches for the whole word under the cursor, so on map it does not stop inside maps. `#` does the same backward. With a selection, Neovim makes `*` search for the selected text.',
+    sources: [
+      { help: 'star', quote: 'Only whole keywords are searched for, like with the command "/\\<keyword\\>".' },
+      { help: '#', quote: 'Same as "*", but search backward.' },
+      { help: 'v_star-default', quote: 'In Visual mode, search forward for the current selection.' },
+    ],
+    see: ['find-next', 'edit-next-match', 'find-in-file'],
+  },
+};
+// KEYS:END
+
+// EXTRA_SHEETS:BEGIN
+// Words and data for the herdr and Ghostty keys. No layout, no CSS.
+// tools/check in my dotfiles repository checks the keys against herdr, Ghostty and my two configs.
+//
+// Three kinds of statement, never mixed:
+//   fact        note, story text. Backed by `sources`, each with the exact words of the source.
+//   memory aid  remember. Made up for this page. It is not herdr's or Ghostty's reason for the key.
+//   inference   untested. Expected, but nobody tried it in the reader's setup.
+// `tried` means that the key was sent to a throwaway herdr 0.9.0 and did what the row says. The names are only labels.
+//
+// Keys use the page format: <Ctrl-b> w is a prefix chord.
+// `also` lists other key forms named in a row's note.
+// Only story text uses backticks, as on today's page: a part in backticks is a key and shows as one.
+// GROUPS gives the group titles. `origin` is 'default' for herdr and Ghostty defaults.
+
+const DOCS = 'https://raw.githubusercontent.com/herdrdev/herdr/v0.9.0/docs/next/website/src/content/docs/';
+const CODE = 'https://github.com/herdrdev/herdr/blob/v0.9.0/src/';
+const REFERENCE = 'https://raw.githubusercontent.com/herdrdev/herdr/v0.9.0/docs/next/website/src/data/config-reference.json';
+
+const dflt = quote => ({ herdrConfig: 'herdr-default-config.toml', quote });
+const docs = (page, quote) => ({ herdrDocs: DOCS + page + '.mdx', quote });
+const code = (path, quote) => ({ web: CODE + path, quote });
+const ghost = quote => ({ ghosttyKeys: 'ghostty-default-keys.txt', quote });
+const ghostMine = quote => ({ ghosttyKeys: 'ghostty-mine.txt', quote });
+const manual = (name, quote) => ({ manual: name, quote });
+const web = (url, quote) => ({ web: url, quote });
+
+const EXTRA_GROUPS = {
+  herdr: [['around', 'Get around'], ['panes', 'Panes'], ['session', 'Help, output and leaving']],
+  ghostty: [['window', 'The window'], ['sends', 'Mac keys that Ghostty translates'], ['avoid', 'Keys to leave alone']],
+};
+
+const HERDR = {
+  intro: 'A prefix is a key you press first, here ⌃B, so that the next key goes to herdr. Let go of ⌃B before you press the next key. To save presses, use ⌃B w once: then h, j, k and l move between panes as often as you like, until Esc. The mouse works too. The "Remember" lines are memory tricks made up for this page.',
+
+  introSources: [
+    docs('keyboard', 'Press the prefix key, default `ctrl+b`, and the next keypress goes to Herdr instead of your terminal.'),
+    docs('keyboard', 'Those programs already use most key combinations'),
+    docs('keyboard', 'Herdr reserves one key instead of dozens.'),
+    docs('keyboard', 'You can click panes, tabs, workspaces, and agents, drag split borders, and use right-click menus without learning a single keybinding.'),
+    code('client/shell/input.rs', 'let binding = crate::input::resolve_non_indexed_action( &self.config.keybinds.keybinds, key, KeybindDispatch::Prefix, )'),
+  ],
+
+  first: ['workspace-list', 'tab-number', 'split-right', 'tab-new', 'sidebar', 'help'],
+
+  KEYS: [
+    { id: 'workspace-list', group: 'around', task: 'Navigate workspaces and panes', keys: '<Ctrl-b> w', origin: 'default',
+      note: 'Up and Down choose a workspace. Enter opens it, or a number switches to it. h, j, k and l move between panes without leaving Navigate mode. Esc leaves.',
+      remember: 'W for workspace.',
+      words: 'project switch navigate picker',
+      sources: [dflt('# workspace_picker = "prefix+w"'), dflt('# navigate_pane_left = "h"'), dflt('# navigate_pane_down = "j"'), dflt('# navigate_pane_up = "k"'), dflt('# navigate_pane_right = "l"'), docs('concepts', 'Navigate mode is the persistent workspace navigation surface.')],
+      tried: ['nav-arrow-enter', 'nav-digit', 'nav-h', 'nav-l-stays-in-mode', 'nav-esc-leaves'] },
+
+    { id: 'tab-number', group: 'around', task: 'Go to tab 1 to 9', keys: '<Ctrl-b> 1..9', origin: 'default',
+      note: '⌘1 asks Ghostty for one of its own tabs, and you have none.',
+      remember: 'The same number as ⌘1 for a browser tab, after ⌃B.',
+      words: 'switch tab number',
+      sources: [dflt('# switch_tab = "prefix+1..9"'), ghost('keybind = super+1=goto_tab:1')],
+      tried: ['prefix-1', 'prefix-2'] },
+
+    { id: 'tab-new', group: 'around', task: 'New tab', keys: '<Ctrl-b> c', origin: 'default',
+      note: 'herdr asks for a name, and Enter accepts it.',
+      remember: 'C for create a tab.',
+      words: 'create',
+      sources: [dflt('# new_tab = "prefix+c"')],
+      tried: ['prefix-c-asks-name'] },
+
+    { id: 'workspace-new', group: 'around', task: 'New workspace', keys: '<Ctrl-b> N', origin: 'default',
+      also: ['<Ctrl-b> n'],
+      note: 'Use one workspace for each repository or task.',
+      remember: 'N for new, with Shift, because plain n already means next tab.',
+      words: 'create project',
+      sources: [dflt('# new_workspace = "prefix+shift+n"'), dflt('# next_tab = "prefix+n"'), docs('concepts', 'Use one workspace per repo, task, or investigation.')],
+      tried: ['prefix-shift-n'] },
+
+    { id: 'goto', group: 'around', task: 'Find a workspace, tab, pane or waiting agent', keys: '<Ctrl-b> g', origin: 'default',
+      also: ['b', 'w', 'i', 'd', 'a', '/'],
+      note: 'In the list, press b, w, i or d to see only blocked, working, idle or done agents. Press a to see all again, or / to search.',
+      remember: 'G for go to, like the g in gd, the Neovim key for go to definition.',
+      words: 'navigator search jump agent',
+      sources: [dflt('# goto = "prefix+g"'),
+        code('client/shell/overlay_input.rs', "KeyCode::Char('b') if modifiers.is_empty() => Some(ClientNavigatorFilter::Blocked),"),
+        code('client/shell/overlay_input.rs', "KeyCode::Char('w') if modifiers.is_empty() => Some(ClientNavigatorFilter::Working),"),
+        code('client/shell/overlay_input.rs', "KeyCode::Char('i') if modifiers.is_empty() => Some(ClientNavigatorFilter::Idle),"),
+        code('client/shell/overlay_input.rs', "KeyCode::Char('d') if modifiers.is_empty() => Some(ClientNavigatorFilter::Done),"),
+        code('client/shell/overlay_input.rs', "if code == KeyCode::Char('a') && modifiers.is_empty() {")],
+      tried: ['prefix-g', 'goto-b-filters'] },
+
+    { id: 'sidebar', group: 'around', task: 'Hide or show the sidebar', keys: '<Ctrl-b> b', origin: 'default',
+      note: 'The sidebar shows the state of every agent, so hide it only when you need the width.',
+      remember: 'B for bar, the same letter as Command-B in VS Code.',
+      words: 'toggle agents',
+      sources: [dflt('# toggle_sidebar = "prefix+b"'), docs('quick-start', 'Across every workspace, the sidebar shows whether each agent is `working`, `blocked`, `done`, or `idle`')],
+      tried: ['prefix-b'] },
+
+    { id: 'split-right', group: 'panes', task: 'New pane on the right', keys: '<Ctrl-b> v', origin: 'default',
+      remember: 'V as in the Neovim key ⌃W v: both put two views side by side.',
+      words: 'split vertical side by side',
+      sources: [dflt('# split_vertical = "prefix+v"'), web(REFERENCE, 'Split pane vertically (side by side).'), manual('nvim:windows.txt', 'Like :split, but split vertically.')],
+      tried: ['prefix-v'] },
+
+    { id: 'split-down', group: 'panes', task: 'New pane below', keys: '<Ctrl-b> -', origin: 'default',
+      note: 'In Neovim, Space - also splits below.',
+      remember: 'A minus sign looks like the line between an upper pane and a lower pane.',
+      words: 'split horizontal stacked minus',
+      sources: [dflt('# split_horizontal = "prefix+minus"'), web(REFERENCE, 'Split pane horizontally (stacked).')],
+      tried: ['prefix-minus', 'nav-minus'] },
+
+    { id: 'pane-move', group: 'panes', task: 'Go to the pane on the left', keys: '<Ctrl-b> h', origin: 'default',
+      also: ['<Ctrl-b> j', '<Ctrl-b> k', '<Ctrl-b> l'],
+      note: 'Navigate mode keeps h, j, k and l active for repeated pane moves. Press ⌃B w to enter, and Esc to leave.',
+      remember: 'Neovim uses the same letters: ⌃H moves between Neovim windows, ⌃B h between herdr panes.',
+      words: 'focus move right up down hjkl',
+      sources: [dflt('# focus_pane_left = "prefix+h"'), dflt('# focus_pane_down = "prefix+j"'), dflt('# focus_pane_up = "prefix+k"'), dflt('# focus_pane_right = "prefix+l"')],
+      tried: ['prefix-h', 'prefix-l', 'nav-h', 'nav-l-stays-in-mode'] },
+
+    { id: 'zoom', group: 'panes', task: 'Make this pane fill the tab, or undo that', keys: '<Ctrl-b> z', origin: 'default',
+      remember: 'Z for zoom.',
+      words: 'fullscreen maximize',
+      sources: [dflt('# zoom = "prefix+z"')],
+      tried: ['prefix-z', 'nav-z'] },
+
+    { id: 'pane-close', group: 'panes', task: 'Close this pane', keys: '<Ctrl-b> x', origin: 'default',
+      note: 'The pane closes at once, with no question first. Look at what runs in it before you press.',
+      remember: 'X is the cross that closes a window.',
+      words: 'kill remove',
+      sources: [dflt('# close_pane = "prefix+x"')],
+      tried: ['prefix-x', 'nav-x'] },
+
+    { id: 'help', group: 'session', task: 'See every herdr key', keys: '<Ctrl-b> ?', origin: 'default',
+      also: ['/'],
+      note: 'The list shows every active key, yours too. Press / to filter it.',
+      remember: 'The ? is the question you are asking.',
+      words: 'keybindings forget',
+      sources: [dflt('# help = "prefix+?"'), docs('keyboard', 'Press `prefix+?` at any time to see every active binding. Press `/` in the keybind help to filter actions and shortcuts')],
+      tried: ['prefix-help', 'nav-help'] },
+
+    { id: 'scrollback', group: 'session', task: 'Open the old output of this pane in an editor', keys: '<Ctrl-b> e', origin: 'default',
+      note: 'Search a long agent answer with /, as in Neovim. herdr opens the editor your environment names, or vi.',
+      remember: 'E for editor.',
+      untested: 'Your Ghostty config names vim as the editor, so expect Vim there and not Neovim.',
+      words: 'history scroll search log copy',
+      sources: [dflt('# edit_scrollback = "prefix+e"'), code('platform/macos.rs', 'eval "${{EDITOR:-vi}}'), ghostMine('env = EDITOR=vim')],
+      tried: ['prefix-e-runs-editor'] },
+
+    { id: 'detach', group: 'session', task: 'Leave herdr and keep the agents running', keys: '<Ctrl-b> q', origin: 'default',
+      note: 'Run herdr again to come back.',
+      remember: 'Q for quit: you quit the view, and the agents stay.',
+      words: 'exit close detach',
+      sources: [dflt('# detach = "prefix+q"'), docs('quick-start', 'Press `prefix+q` or simply close your terminal window. The Herdr server and every agent keep running. Run `herdr` again to reattach to the same session.')],
+      tried: ['prefix-q'] },
+
+    { id: 'send-prefix', group: 'session', task: 'Send a real Control-B to the program', keys: '<Ctrl-b> <Ctrl-b>', origin: 'default',
+      note: 'One ⌃B never reaches the program, because herdr keeps it. Neovim uses ⌃B for page up, so press it twice there.',
+      remember: 'Twice, because the second one is for the program.',
+      words: 'literal page up',
+      sources: [docs('persistence-remote', 'Send a literal `ctrl+b` with `ctrl+b ctrl+b`.'), dflt('# prefix = "ctrl+b"'), manual('nvim:scroll.txt', 'Scroll window [count] pages Backwards (upwards) in the buffer.')],
+      tried: ['prefix-prefix'] },
+  ],
+
+  STORIES: {
+    'workspace-list': {
+      text: 'Moving two panes to the right with the prefix takes `⌃B l` twice. In Navigate mode you press `⌃B w` once, then `l` `l`. The mode stays open for h, j, k and l, and Esc leaves it. Other keys, such as z or b, do one thing and close it, so for those the short way is `⌃B z` or `⌃B b`.',
+      sources: [
+        docs('concepts', 'Navigate mode is the persistent workspace navigation surface.'),
+        code('client/shell/input.rs', 'self.record_navigate_binding(KeybindMatch::Action(action), true, outcome);'),
+        code('client/shell/input.rs', 'if key.code == KeyCode::Esc || crate::config::terminal_key_matches_combo(key, self.config.keybinds.prefix)'),
+      ],
+      see: ['pane-move'],
+    },
+    'pane-move': {
+      text: 'The letters are older than Vim. Bill Joy wrote vi on an ADM-3A terminal, where arrows were printed on H, J, K and L. The terminal had no other cursor keys, so vi used those letters, and herdr now uses them for panes.',
+      sources: [
+        web('https://en.wikipedia.org/wiki/Vi_(text_editor)', 'Joy used the Lear Siegler ADM-3A terminal'),
+        web('https://en.wikipedia.org/wiki/Vi_(text_editor)', 'keys h,j,k,l served double duty as cursor movement keys and were inscribed with arrows, which is why vi uses them in that way. The ADM-3A had no other cursor keys.'),
+        web('https://en.wikipedia.org/wiki/ADM-3A', 'The use of the HJKL keys to move the cursor in the vi editor and in vi\'s descendants originated on the ADM-3A.'),
+      ],
+      see: ['split-right', 'split-down', 'zoom'],
+    },
+    'send-prefix': {
+      text: 'Why the letter B? herdr\'s prefix works like the one in tmux, an older tool of the same kind, and has the same default key. tmux was first built inside a third such tool, screen, which already used `⌃A`. So tmux took `⌃B` to stay out of the way: do not look for a word behind the B.',
+      sources: [
+        docs('configuration', 'Herdr has a prefix mode similar to tmux. The default prefix is `ctrl+b`.'),
+        web('https://github.com/tmux/tmux/wiki/FAQ', 'The default key is C-b because the prototype of tmux was originally developed inside screen and C-b was chosen not to clash with the screen meta key.'),
+        manual('man:screen', 'control-a (abbreviated C-a from now on)'),
+      ],
+      see: ['help'],
+    },
+    'detach': {
+      text: 'A herdr server runs your programs, and the window only shows them. Closing the window stops nothing, and the next `herdr` brings you back. So a `⌘W` by mistake does not kill your agents.',
+      untested: 'Nobody closed your Ghostty window to try it. A test herdr did keep its panes after ⌃B q.',
+      sources: [
+        docs('concepts', 'By default, Herdr runs as a background server plus one or more attached clients.'),
+        docs('quick-start', 'Press `prefix+q` or simply close your terminal window. The Herdr server and every agent keep running.'),
+        ghost('keybind = super+w=close_surface'),
+      ],
+      see: ['pane-close'],
+    },
+    'goto': {
+      text: 'Blocked means that an agent waits for you: it needs input, approval or a decision. Done means that it finished and you have not looked yet. Press `⌃B g` and then `b` to see only the agents that wait.',
+      sources: [
+        docs('concepts', 'The agent needs input, approval, or a decision.'),
+        docs('concepts', 'The agent finished and you have not looked at it yet.'),
+        code('client/shell/overlay_input.rs', "KeyCode::Char('b') if modifiers.is_empty() => Some(ClientNavigatorFilter::Blocked),"),
+      ],
+      see: ['sidebar', 'workspace-list'],
+    },
+  },
+};
+
+const GHOSTTY = {
+  intro: '⌘ belongs to the Ghostty window. ⌃B belongs to herdr. Plain keys and other shortcuts go to the program in the pane. A few keys do not follow this rule. Learn the ones below, and open no Ghostty tabs or splits, because herdr does that job.',
+
+  introSources: [
+    ghost('keybind = super+t=new_tab'),
+    dflt('# prefix = "ctrl+b"'),
+    ghost('keybind = alt+arrow_left=esc:b'),
+  ],
+
+  first: ['gh-paste', 'gh-line-start', 'gh-new-tab', 'gh-close', 'gh-bigger'],
+
+  KEYS: [
+    { id: 'gh-paste', group: 'window', task: 'Paste into the pane', keys: '<Command-v>', origin: 'default',
+      note: 'To copy, drag over the text with the mouse: herdr puts it on the clipboard.',
+      remember: 'The Mac key, unchanged.',
+      untested: 'Pasting through your Ghostty into herdr was not tried here.',
+      words: 'clipboard copy',
+      sources: [ghost('keybind = super+v=paste_from_clipboard'), docs('quick-start', 'Drag-select text to copy it to your clipboard')] },
+
+    { id: 'gh-bigger', group: 'window', task: 'Bigger text', keys: '<Command-=>', origin: 'default',
+      note: '⌘- makes the text smaller, and ⌘0 resets the size.',
+      remember: 'The same as zoom in a web browser.',
+      words: 'font size zoom',
+      sources: [ghost('keybind = super+==increase_font_size:1'), ghost('keybind = super+-=decrease_font_size:1'), ghost('keybind = super+0=reset_font_size')] },
+
+    { id: 'gh-palette', group: 'window', task: 'Search every Ghostty action', keys: '<Command-Shift-p>', origin: 'default',
+      note: 'Use it when you forget a Ghostty key.',
+      remember: 'The same keys as the command palette in VS Code.',
+      words: 'command help',
+      sources: [ghost('keybind = super+shift+p=toggle_command_palette')] },
+
+    { id: 'gh-reload', group: 'window', task: 'Read the Ghostty config again', keys: '<Command-Shift-,>', origin: 'default',
+      note: '⌘, opens the config file. herdr has its own config, which this key does not read.',
+      remember: '⌘, opens Settings in Mac apps, and adding ⇧ reads the settings again.',
+      words: 'reload settings',
+      sources: [ghost('keybind = super+shift+,=reload_config'), ghost('keybind = super+,=open_config:os_open')] },
+
+    { id: 'gh-line-start', group: 'sends', task: 'Start of the line, and a trap in Neovim', keys: '<Command-Left>', origin: 'default',
+      note: 'Ghostty sends ⌃A into the pane, and in Neovim normal mode ⌃A adds 1 to a number: press ^ there. In the same way, ⌘→ sends ⌃E and ⌘⌫ sends ⌃U.',
+      remember: 'What arrives is ⌃A, and in Neovim A means add.',
+      untested: 'A clean Neovim got the same code and changed "retries = 3" to "retries = 4". Your Ghostty, herdr and Neovim config were not in that test.',
+      words: 'home end delete line arrow',
+      sources: [ghost('keybind = super+arrow_left=text:\\x01'), ghost('keybind = super+arrow_right=text:\\x05'), ghost('keybind = super+backspace=text:\\x15'),
+        manual('nvim:change.txt', 'Add [count] to the number or alphabetic character at or after the cursor.')] },
+
+    { id: 'gh-word-back', group: 'sends', task: 'Back one word, and a second trap in Neovim', keys: '<Option-Left>', origin: 'default',
+      note: 'Ghostty sends Esc and then b. While you type in Neovim, Esc ends insert mode before b moves back.',
+      remember: 'The b means back, as in Neovim.',
+      untested: 'A clean Neovim left insert mode when it got these keys. Your Ghostty, herdr and Neovim config were not in that test.',
+      words: 'word arrow escape insert',
+      sources: [ghost('keybind = alt+arrow_left=esc:b'), manual('nvim:insert.txt', 'ALT (META) may act like <Esc> if the chord is not mapped.')] },
+
+    { id: 'gh-new-tab', group: 'avoid', task: 'New Ghostty tab (you want a herdr tab)', keys: '<Command-t>', origin: 'default',
+      note: 'Press ⌃B c for a herdr tab.',
+      remember: '⌘ makes window things, and ⌃B starts herdr commands.',
+      words: 'tab',
+      sources: [ghost('keybind = super+t=new_tab'), dflt('# new_tab = "prefix+c"')] },
+
+    { id: 'gh-split', group: 'avoid', task: 'Split the Ghostty window (you want a herdr pane)', keys: '<Command-d>', origin: 'default',
+      note: '⇧⌘D splits Ghostty downwards. Press ⌃B v for a herdr pane.',
+      remember: 'herdr cannot see a Ghostty split, so split in herdr.',
+      untested: 'herdr should not list a Ghostty split, or track an agent in it. Nobody tried.',
+      words: 'pane split',
+      sources: [ghost('keybind = super+d=new_split:right'), ghost('keybind = super+shift+d=new_split:down'), dflt('# split_vertical = "prefix+v"')] },
+
+    { id: 'gh-close', group: 'avoid', task: 'Close the whole Ghostty window', keys: '<Command-w>', origin: 'default',
+      note: 'You have no Ghostty tabs or splits, so the whole window closes. To close one pane, press ⌃B x.',
+      remember: 'W as in window.',
+      untested: 'Your agents should keep running, and herdr should bring them back. Nobody tried it on your Ghostty.',
+      words: 'close quit',
+      sources: [ghost('keybind = super+w=close_surface'), dflt('# close_pane = "prefix+x"'), docs('quick-start', 'simply close your terminal window. The Herdr server and every agent keep running.')] },
+
+    { id: 'gh-tab-number', group: 'avoid', task: 'Go to a Ghostty tab, and you have none', keys: '<Command-1>', origin: 'default',
+      note: 'Press ⌃B 1 for the first herdr tab.',
+      remember: 'The same number, with ⌃B before it in place of ⌘.',
+      words: 'tab number',
+      sources: [ghost('keybind = super+1=goto_tab:1'), dflt('# switch_tab = "prefix+1..9"')] },
+
+    { id: 'gh-find', group: 'avoid', task: 'Search what Ghostty shows on screen', keys: '<Command-f>', origin: 'default',
+      note: 'Ghostty opens its own search box. For the old output of a pane, press ⌃B e.',
+      remember: 'F finds in the window, and E opens the pane in an editor.',
+      untested: 'Ghostty should find only the text that is on the screen now, not the older output of a pane.',
+      words: 'find search',
+      sources: [ghost('keybind = super+f=start_search'), dflt('# edit_scrollback = "prefix+e"')] },
+
+    { id: 'gh-clear', group: 'avoid', task: 'Clear the Ghostty screen (no effect on a pane)', keys: '<Command-k>', origin: 'default',
+      note: 'Ghostty does not clear a full-screen program, and lets the key through to that program.',
+      remember: 'K clears a plain Ghostty shell, and herdr is not a plain shell.',
+      untested: 'herdr is a full-screen program, so expect no clear. Nobody pressed it.',
+      words: 'clear reset',
+      sources: [ghost('keybind = super+k=clear_screen'),
+        web('https://github.com/ghostty-org/ghostty/blob/v1.4.0/src/Surface.zig', 'If the currently active screen is on the // alternate screen then clear screen does nothing so we want to // return false so the keybind can be unconsumed.')] },
+  ],
+
+  STORIES: {
+    'gh-paste': {
+      text: 'herdr takes the mouse, so links work differently. Control-click opens a link in a pane. For Command-click, hold Shift as well.',
+      sources: [docs('quick-start', 'On macOS, use Ctrl-click for Herdr-handled pane links while mouse capture is enabled; Cmd-click is only available through the terminal-native bypass path, such as Shift-Cmd-click')],
+      untested: 'Nobody clicked a link in your setup.',
+      see: ['gh-palette'],
+    },
+    'gh-line-start': {
+      text: 'In your shell `⌘←` does go to the start of the line. Ghostty sends `⌃A`, and zsh gives `⌃A` that meaning in its Emacs keys, which Oh My Zsh turns on. So the same key does the right thing in the shell and a surprising thing in Neovim.',
+      sources: [
+        ghost('keybind = super+arrow_left=text:\\x01'),
+        manual('man:zshzle', 'beginning-of-line (^A) (unbound) (unbound)'),
+        web('https://github.com/ohmyzsh/ohmyzsh/blob/master/lib/key-bindings.zsh', 'bindkey -e'),
+      ],
+      see: ['gh-word-back'],
+    },
+  },
+};
+
+// EXTRA_SHEETS:END
+
+const GROUPS = [
+  ['all', 'All'], ['move', 'Move'], ['edit', 'Edit'], ['find', 'Find'], ['code', 'Code'],
+  ['git', 'Git'], ['windows', 'Windows'], ['files', 'Files'],
+];
+const GROUP_TITLE = {
+  move: 'Move around', edit: 'Edit and select', find: 'Find files, text and keys',
+  code: 'Code: language server, completion, Clojure', git: 'Git changes in this file',
+  windows: 'Open files, windows and splits', files: 'Files and sessions',
+};
+const MODE_LABEL = { i: 'while typing', x: 'with a selection', o: 'after a verb' };
+const SOURCE_KEYS = ['help', 'config', 'check', 'herdrConfig', 'herdrDocs', 'ghosttyKeys', 'manual', 'web'];
+
+// Strict at the boundary: a bad row is named in a banner and left out, never shown half-filled.
+function validate(rows, validGroupList) {
+  const problems = [];
+  const seen = new Set();
+  const groups = new Set(validGroupList.map(g => g[0]));
+  const good = rows.filter((r, i) => {
+    const where = r && r.id ? `row "${r.id}"` : `row ${i + 1}`;
+    const missing = ['id', 'group', 'task', 'keys'].filter(f => !r || typeof r[f] !== 'string' || r[f] === '');
+    if (missing.length) { problems.push(`${where} has no ${missing.join(', ')}`); return false; }
+    if (seen.has(r.id)) { problems.push(`${where} uses an id that an earlier row has`); return false; }
+    if (!groups.has(r.group) || r.group === 'all') { problems.push(`${where} has an unknown group "${r.group}"`); return false; }
+    if (r.mode && !['n', 'i', 'x', 'o'].includes(r.mode)) { problems.push(`${where} has an unknown mode "${r.mode}"`); return false; }
+    seen.add(r.id);
+    return true;
+  });
+  return { good, problems };
+}
+
+// Same rule for stories: a story with a bad field is named in the banner and not shown.
+function validateStories(stories, rows) {
+  const problems = [];
+  const ids = new Set(rows.map(r => r.id));
+  const good = {};
+  for (const [id, s] of Object.entries(stories)) {
+    const where = `story "${id}"`;
+    if (!ids.has(id)) { problems.push(`${where} has no row with that id`); continue; }
+    if (!s || typeof s.text !== 'string' || !s.text.trim()) { problems.push(`${where} has no text`); continue; }
+    if (!Array.isArray(s.sources) || !s.sources.length) { problems.push(`${where} has no sources`); continue; }
+    const badSource = s.sources.findIndex(x => !x || SOURCE_KEYS.filter(k => typeof x[k] === 'string' && x[k]).length !== 1 || typeof x.quote !== 'string' || !x.quote);
+    if (badSource !== -1) { problems.push(`${where}: source ${badSource + 1} needs one known source kind and a quote`); continue; }
+    const unknown = (s.see || []).filter(x => !ids.has(x) || x === id);
+    if (unknown.length) { problems.push(`${where} links to unknown rows: ${unknown.join(', ')}`); continue; }
+    good[id] = { ...s, plain: s.text.replace(/`/g, ''), see: s.see || [] };
+  }
+  return { good, problems };
+}
+
+// Build sheet definitions for Neovim, herdr, and Ghostty
+function buildSheet(id, name, groupsList, groupTitles, rawRows, rawStories, opts) {
+  const { good: rows, problems: rp } = validate(rawRows, groupsList);
+  const { good: stories, problems: sp } = validateStories(rawStories, rows);
+  const firstSet = opts.first ? new Set(opts.first) : null;
+  const rowsWithWeek = firstSet ? rows.map(r => ({ ...r, week: firstSet.has(r.id) })) : rows;
+  return {
+    id, name, groups: groupsList, groupTitles, rows: rowsWithWeek, stories,
+    problems: [...rp, ...sp].map(p => `[${name}] ${p}`),
+    ...opts,
+  };
+}
+
+const SHEETS = {
+  nvim: buildSheet('nvim', 'Neovim', GROUPS, GROUP_TITLE, KEYS, STORIES, {
+    extra: false,
+    sectionPrefix: 'h-',
+    weekTitle: 'First week: these ten',
+    first: null,
+    introHtml: 'Your config, Neovim 0.13. Space is the leader key, backslash the local leader. Ctrl is the Control key ⌃ on a Mac. Click a row marked <span class="cue-sample">story</span> to read where its key comes from.',
+    footer: [
+      'On 28 December 2026 a script looked up every key of this page in the live config and in the help of Neovim 0.13, and found them all. The VS Code keys are the Mac defaults. Nobody pressed them in VS Code.',
+      'Each story shows its source and the exact words it rests on. On the same day a script found every one of those quotes in the Neovim 0.13 help or in the config file it names.',
+    ],
+  }),
+  herdr: buildSheet('herdr', 'herdr', [['all', 'All'], ...EXTRA_GROUPS.herdr], Object.fromEntries(EXTRA_GROUPS.herdr), HERDR.KEYS, HERDR.STORIES, {
+    extra: true,
+    sectionPrefix: 'h-herdr-',
+    weekTitle: 'First week: these six',
+    first: HERDR.first,
+    introText: HERDR.intro,
+    footer: [
+      'Every herdr key and fact on this sheet was checked against your herdr config, the herdr 0.9.0 default config, the herdr docs and source, and a throwaway herdr 0.9.0 session.',
+      'The "Remember" lines are memory aids made up for this page. Anything not tried on your own keyboard and Ghostty is marked Untested.',
+    ],
+  }),
+  ghostty: buildSheet('ghostty', 'Ghostty', [['all', 'All'], ...EXTRA_GROUPS.ghostty], Object.fromEntries(EXTRA_GROUPS.ghostty), GHOSTTY.KEYS, GHOSTTY.STORIES, {
+    extra: true,
+    sectionPrefix: 'h-ghostty-',
+    weekTitle: 'First week: these five',
+    first: GHOSTTY.first,
+    introText: GHOSTTY.intro,
+    footer: [
+      'Every Ghostty key and fact on this sheet was checked against ghostty-default-keys.txt, your Ghostty config, and the Ghostty 1.4.0 source and docs.',
+      'The "Remember" lines are memory aids made up for this page. Anything not tried on your own Ghostty and herdr setup is marked Untested.',
+    ],
+  }),
+};
+const SHEET_ORDER = ['nvim', 'herdr', 'ghostty'];
+const problems = SHEET_ORDER.flatMap(id => SHEETS[id].problems);
+
+// Map every section ID back to the sheet that owns it, so #h-git or #h-herdr-panes always routes cleanly.
+const SECTION_TO_SHEET = new Map([['grammar', 'nvim']]);
+for (const sid of SHEET_ORDER) {
+  const s = SHEETS[sid];
+  for (const [g] of s.groups.slice(1)) SECTION_TO_SHEET.set(s.sectionPrefix + g, sid);
+}
+const STORY_TO_SHEET = new Map();
+for (const sid of SHEET_ORDER) {
+  for (const id of Object.keys(SHEETS[sid].stories)) STORY_TO_SHEET.set(id, sid);
+}
+
+const $ = id => document.getElementById(id);
+const EMPTY_FILTERS = { q: '', group: 'all', week: false, noserver: false, story: false, section: '' };
+const FILTER_KEYS = ['q', 'group', 'week', 'noserver', 'story'];
+const hasFilters = s => FILTER_KEYS.some(k => s[k] !== EMPTY_FILTERS[k]);
+const isStoryOn = (id, sheetId) => STORY_TO_SHEET.get(id) === sheetId;
+const isSectionOn = (id, sheetId) => !!id && (SECTION_TO_SHEET.get(id) === sheetId || id === 'week-panel');
+let state = { sheet: 'nvim', ...EMPTY_FILTERS, open: '' };
+let notice = '';
+
+function curSheet(s = state) { return SHEETS[s.sheet]; }
+const wordsOf = q => q.toLowerCase().split(/\s+/).filter(Boolean);
+
+function el(tag, attrs, ...kids) {
+  const n = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) {
+    if (k === 'class') n.className = v; else n.setAttribute(k, v);
+  }
+  for (const kid of kids) if (kid != null) n.append(kid);
+  return n;
+}
+
+function linkIcon() {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('class', 'sec-icon');
+  svg.setAttribute('aria-hidden', 'true');
+  svg.setAttribute('focusable', 'false');
+  const use = document.createElementNS('http://www.w3.org/2000/svg', 'use');
+  use.setAttribute('href', '#fa-link');
+  svg.append(use);
+  return svg;
+}
+
+// Neovim key parser (unchanged): "<Ctrl-w>]" -> [Ctrl-w] []]
+function keyPartsNvim(keys) {
+  return keys.split(/(<[^<>]+>)/).filter(Boolean).map(p => {
+    if (/^<.+>$/.test(p) && p.length > 2) return { text: p.slice(1, -1), mod: true };
+    return { text: p, mod: false };
+  });
+}
+
+// Mac symbol formatter for herdr and Ghostty: consistent with prose (⌃B w, ⌃B z, ⇧⌘P, ⌘←, ⌥←).
+const MAC_MOD_ORDER = ['Ctrl', 'Option', 'Shift', 'Command'];
+const MAC_MOD_SYM = { Ctrl: '⌃', Option: '⌥', Shift: '⇧', Command: '⌘' };
+const MAC_KEY_SYM = { Left: '←', Right: '→', Up: '↑', Down: '↓', Backspace: '⌫', Enter: '↩', Esc: '⎋', Space: 'Space' };
+
+function formatMacChord(raw) {
+  // e.g. "<Ctrl-Option-w>" or "<Command-Shift-,>" or "<Command-=>"
+  const inner = raw.slice(1, -1);
+  // Split known modifier prefixes off the front, keeping the final key intact even if it is "-" or "=".
+  const mods = [];
+  let rest = inner;
+  while (true) {
+    const m = rest.match(/^(Ctrl|Option|Shift|Command)-(.+)$/);
+    if (!m) break;
+    mods.push(m[1]);
+    rest = m[2];
+  }
+  // Standard Mac menu order: ⌃ ⌥ ⇧ ⌘
+  const ordered = MAC_MOD_ORDER.filter(m => mods.includes(m)).map(m => MAC_MOD_SYM[m]).join('');
+  // If Shift + Command without Ctrl/Option, Mac convention puts ⇧⌘ (already in MAC_MOD_ORDER!)
+  let keyOut = MAC_KEY_SYM[rest] || rest;
+  if (/^[a-z]$/.test(keyOut) && ordered) keyOut = keyOut.toUpperCase();
+  return ordered + keyOut;
+}
+
+function keyPartsExtra(keys) {
+  const tokens = keys.trim().split(/\s+/).filter(Boolean);
+  return tokens.map((tok, i) => {
+    const isChord = /^<.+>$/.test(tok) && tok.length > 2;
+    const text = isChord ? formatMacChord(tok) : tok;
+    // In a 2-step sequence (like "<Ctrl-b> z" or "<Ctrl-Option-w> z"), first token is the prefix (.mod); direct 1-step chords are gold.
+    const mod = tokens.length > 1 && i === 0;
+    return { text, mod };
+  });
+}
+
+function renderKeys(keys, words, extra = false) {
+  const box = el('span', { class: 'keys' });
+  const parts = extra ? keyPartsExtra(keys) : keyPartsNvim(keys);
+  for (const part of parts) {
+    const k = el('kbd', { class: [extra && 'mac', part.mod && 'mod'].filter(Boolean).join(' ') });
+    highlight(k, part.text, words);
+    box.append(k);
+  }
+  return box;
+}
+
+function highlight(node, text, words) {
+  const lower = text.toLowerCase();
+  const hits = [];
+  for (const w of words) {
+    let at = lower.indexOf(w);
+    while (w && at !== -1) { hits.push([at, at + w.length]); at = lower.indexOf(w, at + w.length); }
+  }
+  hits.sort((a, b) => a[0] - b[0]);
+  let pos = 0;
+  for (const [s, e] of hits) {
+    if (s < pos) continue;
+    node.append(text.slice(pos, s), el('mark', {}, text.slice(s, e)));
+    pos = e;
+  }
+  node.append(text.slice(pos));
+}
+
+function haystack(r, sheet) {
+  const formatted = sheet.extra ? keyPartsExtra(r.keys).map(p => p.text).join(' ') : '';
+  return [
+    r.task, r.keys, formatted, r.vscode, r.remember, r.note, r.untested, r.words,
+    sheet.groupTitles[r.group], r.server ? 'server lsp' : '', r.lang,
+  ].filter(Boolean).join(' ').toLowerCase();
+}
+
+// The only search: null, or the row with the first word that was found in each part of its story.
+function matchRow(r, words, sheet, filters) {
+  if (filters.group !== 'all' && r.group !== filters.group) return null;
+  if (filters.week && !r.week) return null;
+  if (filters.noserver && r.server) return null;
+  if (filters.story && !sheet.stories[r.id]) return null;
+  if (!words.length) return { row: r, plainWord: '', untestedWord: '', storyOnly: false };
+  const hay = haystack(r, sheet);
+  const st = sheet.stories[r.id];
+  const plain = st ? st.plain.toLowerCase() : '';
+  const untested = st && st.untested ? st.untested.toLowerCase() : '';
+  let plainWord = '', untestedWord = '';
+  for (const w of words) {
+    if (hay.includes(w)) continue;
+    if (plain.includes(w)) { plainWord ||= w; continue; }
+    if (untested.includes(w)) { untestedWord ||= w; continue; }
+    return null;
+  }
+  return { row: r, plainWord, untestedWord, storyOnly: !!(plainWord || untestedWord) };
+}
+
+function snippet(text, word) {
+  const at = text.toLowerCase().indexOf(word);
+  let from = Math.max(0, at - 40), to = Math.min(text.length, at + word.length + 50);
+  if (from > 0) from = text.indexOf(' ', from) + 1 || from;
+  if (to < text.length) to = text.lastIndexOf(' ', to) > at ? text.lastIndexOf(' ', to) : to;
+  return (from > 0 ? '…' : '') + text.slice(from, to) + (to < text.length ? '…' : '');
+}
+
+function richText(node, text, words) {
+  text.split('`').forEach((part, i) => {
+    if (i % 2) { const k = el('kbd'); highlight(k, part, words); node.append(k); } else highlight(node, part, words);
+  });
+  return node;
+}
+
+function rowNode(hit, words, sheet) {
+  const r = hit.row;
+  const story = sheet.stories[r.id];
+  const open = state.open === r.id;
+  const task = el('th', { scope: 'row', tabindex: '-1' });
+  if (story) {
+    const btn = el('button', { type: 'button', class: 'story-btn', id: 'btn-' + r.id, 'aria-expanded': String(open), 'aria-controls': 'story-' + r.id });
+    highlight(btn.appendChild(el('span', { class: 'task' })), r.task, words);
+    btn.append(el('span', { class: 'cue' }, 'story'));
+    task.append(btn);
+  } else {
+    highlight(task, r.task, words);
+  }
+  const tags = el('span', { class: 'tags' });
+  if (r.week) tags.append(el('span', { class: 'tag week' }, 'this week'));
+  if (r.server) tags.append(el('span', { class: 'tag server' }, 'server: Lua, Clojure, Terraform, TypeScript'));
+  if (r.lang === 'clojure') tags.append(el('span', { class: 'tag clojure' }, 'Clojure only'));
+  if (r.mode && MODE_LABEL[r.mode]) tags.append(el('span', { class: 'tag mode' }, MODE_LABEL[r.mode]));
+  if (tags.childNodes.length) task.append(tags);
+
+  if (!open && hit.plainWord) {
+    task.append(richText(el('p', { class: 'story-hit' }, el('b', {}, 'In its story: ')), snippet(story.plain, hit.plainWord), words));
+  }
+  if (!open && hit.untestedWord) {
+    task.append(richText(el('p', { class: 'story-hit' }, el('b', {}, 'In its story: '), el('span', { class: 'untested-label' }, 'Untested')),
+      snippet(story.untested, hit.untestedWord), words));
+  }
+
+  let col3;
+  if (sheet.extra) {
+    col3 = el('td', { class: 'rem' });
+    if (r.remember) highlight(col3, r.remember, words);
+  } else {
+    col3 = el('td', { class: 'vs' + (r.vscode ? '' : ' blank') });
+    if (r.vscode) highlight(col3, r.vscode, words); else col3.append(el('span', { class: 'none' }, 'none'));
+  }
+
+  const note = el('td', { class: 'note' });
+  if (r.note) highlight(note, r.note, words);
+  if (r.untested) {
+    const u = el('p', { class: 'untested-note' }, el('span', { class: 'untested-label' }, 'Untested'));
+    highlight(u, r.untested, words);
+    note.append(u);
+  }
+
+  const cls = [story ? 'has-story' : '', open ? 'is-open' : ''].filter(Boolean).join(' ');
+  const tr = el('tr', { id: 'key-' + r.id, ...(cls ? { class: cls } : {}), ...(story ? { 'data-story': r.id } : {}) },
+    task, el('td', { class: 'k' }, renderKeys(r.keys, words, sheet.extra)), col3, note);
+  return open ? [tr, storyNode(r, story, words, sheet)] : [tr];
+}
+
+function shortWebLabel(url) {
+  try {
+    const u = new URL(url);
+    const tail = u.pathname.split('/').filter(Boolean).slice(-2).join('/');
+    return u.hostname.replace(/^www\./, '') + (tail ? '/' + tail : '');
+  } catch { return url; }
+}
+
+function sourceItem(src) {
+  if (src.help) return el('li', {}, el('code', {}, ':help ' + src.help), ' ', el('q', {}, src.quote));
+  if (src.config) return el('li', {}, 'This config, ', el('code', {}, src.config), ' ', el('q', {}, src.quote));
+  if (src.check) return el('li', {}, 'The key check on this config printed ', el('q', {}, src.quote));
+  if (src.herdrConfig) return el('li', {}, 'herdr config, ', el('code', {}, src.herdrConfig), ' ', el('q', {}, src.quote));
+  if (src.ghosttyKeys) return el('li', {}, 'Ghostty keys, ', el('code', {}, src.ghosttyKeys), ' ', el('q', {}, src.quote));
+  if (src.manual) return el('li', {}, 'Manual, ', el('code', {}, src.manual), ' ', el('q', {}, src.quote));
+  if (src.herdrDocs) {
+    const name = src.herdrDocs.split('/').pop().replace(/\.mdx$/, '');
+    return el('li', {}, el('a', { href: src.herdrDocs, target: '_blank', rel: 'noopener noreferrer' }, 'herdr docs: ' + name), ' ', el('q', {}, src.quote));
+  }
+  if (src.web) {
+    return el('li', {}, el('a', { href: src.web, target: '_blank', rel: 'noopener noreferrer' }, shortWebLabel(src.web)), ' ', el('q', {}, src.quote));
+  }
+  return el('li', {}, el('q', {}, src.quote));
+}
+
+function storyNode(r, story, words, sheet) {
+  const box = el('div', { class: 'story', id: 'story-' + r.id, role: 'region', 'aria-labelledby': 'btn-' + r.id });
+  box.append(richText(el('p', { class: 'story-text' }), story.text, words));
+  if (story.untested) {
+    const u = el('p', { class: 'untested-note' }, el('span', { class: 'untested-label' }, 'Untested'));
+    highlight(u, story.untested, words);
+    box.append(u);
+  }
+  const meta = el('div', { class: 'story-meta' });
+  const byId = Object.fromEntries(sheet.rows.map(x => [x.id, x]));
+  if (story.see.length) {
+    const list = el('ul', { class: 'see' });
+    for (const id of story.see) {
+      const other = byId[id];
+      const b = el('button', { type: 'button', class: 'see-btn', 'data-see': id }, renderKeys(other.keys, [], sheet.extra), other.task);
+      list.append(el('li', {}, b));
+    }
+    meta.append(el('div', {}, el('h3', {}, 'Goes with'), list));
+  }
+  meta.append(el('div', {}, el('h3', {}, story.sources.length > 1 ? 'Sources' : 'Source'), el('ul', { class: 'sources' }, ...story.sources.map(sourceItem))));
+  const close = el('button', { type: 'button', class: 'btn', 'data-close': r.id }, 'Close story');
+  meta.append(el('div', { class: 'story-foot' }, close, el('span', { class: 'small' }, 'or press Esc')));
+  box.append(meta);
+  return el('tr', { class: 'story-row' }, el('td', { colspan: '4' }, box));
+}
+
+function renderToc(groupCounts, sheet) {
+  const targets = [$('toc-list-desktop'), $('toc-list-mobile')];
+  for (const ul of targets) {
+    ul.replaceChildren();
+    let anyGroup = false;
+    for (const [g, label] of sheet.groups.slice(1)) {
+      const n = groupCounts[g] || 0;
+      if (!n) continue;
+      anyGroup = true;
+      const hid = sheet.sectionPrefix + g;
+      const a = el('a', { href: '#' + hid, 'data-jump': hid },
+        el('span', {}, label),
+        el('span', { class: 'toc-count' }, String(n)));
+      ul.append(el('li', {}, a));
+    }
+    if (anyGroup) ul.append(el('li', { class: 'toc-sep', 'aria-hidden': 'true' }));
+    if (!sheet.extra) {
+      ul.append(el('li', {}, el('a', { href: '#grammar', 'data-jump': 'grammar' }, el('span', {}, 'How keys combine'))));
+    }
+    ul.append(el('li', {}, el('a', { href: '#week-panel', 'data-jump': 'week-panel' }, el('span', {}, sheet.weekTitle))));
+  }
+  updateActiveToc();
+}
+
+function stickyHeight() {
+  const finder = $('finder');
+  if (!finder || getComputedStyle(finder).position !== 'sticky') return 0;
+  return Math.ceil(finder.getBoundingClientRect().height);
+}
+function syncStickyOffset() {
+  const h = stickyHeight();
+  document.documentElement.style.setProperty('--sticky-offset', (h > 0 ? h + 16 : 16) + 'px');
+}
+
+function updateActiveToc() {
+  const offset = Math.max(stickyHeight() + 36, window.innerHeight * 0.36); // the reader looks at the upper third
+  const sideEl = document.querySelector('.side');
+  const sideSticky = sideEl && getComputedStyle(sideEl).position === 'sticky';
+  const selector = sideSticky ? '#keys .group h2[id]' : '#keys .group h2[id], #grammar:not([hidden]), #week-panel';
+  const ids = [...document.querySelectorAll(selector)];
+  if (!ids.length) return;
+  let current = ids[0].id;
+  for (const node of ids) {
+    if (node.getBoundingClientRect().top <= offset) current = node.id;
+  }
+  for (const a of document.querySelectorAll('.toc-list a[data-jump]')) {
+    if (a.dataset.jump === current) a.setAttribute('aria-current', 'location');
+    else a.removeAttribute('aria-current');
+  }
+}
+
+function hashForState(s = state) {
+  const p = new URLSearchParams();
+  if (s.q) p.set('q', s.q);
+  if (s.group !== 'all') p.set('group', s.group);
+  if (s.week) p.set('week', '1');
+  if (s.noserver) p.set('noserver', '1');
+  if (s.story) p.set('story', '1');
+  if (s.open) p.set('open', s.open);
+  if (!p.toString() && isSectionOn(s.section, s.sheet) && (s.sheet === 'nvim' || s.section !== 'week-panel')) {
+    return '#' + s.section;
+  }
+  const full = new URLSearchParams();
+  if (s.sheet !== 'nvim') full.set('sheet', s.sheet);
+  for (const [k, v] of p.entries()) full.set(k, v);
+  if (s.section) full.set('section', s.section);
+  const qs = full.toString();
+  return qs ? '#' + qs : (s.section ? '#' + s.section : '');
+}
+
+function stateFromHash(raw, fallbackSheet = 'nvim') {
+  if (SECTION_TO_SHEET.has(raw) || raw === 'week-panel') {
+    return { sheet: SECTION_TO_SHEET.get(raw) || fallbackSheet || 'nvim', ...EMPTY_FILTERS, open: '', section: raw };
+  }
+  const p = new URLSearchParams(raw);
+  const open = p.get('open') || '', section = p.get('section') || '';
+  const sh = (SHEET_ORDER.includes(p.get('sheet')) && p.get('sheet'))
+    || (open && STORY_TO_SHEET.get(open)) || (section && SECTION_TO_SHEET.get(section)) || 'nvim';
+  return {
+    sheet: sh, q: p.get('q') || '', group: p.get('group') || 'all',
+    week: p.get('week') === '1', noserver: p.get('noserver') === '1', story: p.get('story') === '1',
+    open, section,
+  };
+}
+
+function normalize(s) {
+  const sheetId = SHEET_ORDER.includes(s.sheet) ? s.sheet : 'nvim', sheet = SHEETS[sheetId];
+  const next = {
+    sheet: sheetId, q: s.q || '',
+    group: sheet.groups.some(x => x[0] === s.group) ? s.group : 'all',
+    week: !!s.week, noserver: !sheet.extra && !!s.noserver, story: !!s.story,
+    open: isStoryOn(s.open, sheetId) ? s.open : '',
+    section: isSectionOn(s.section, sheetId) ? s.section : '',
+  };
+  if (next.open && !matchRow(sheet.rows.find(r => r.id === next.open), wordsOf(next.q), sheet, next)) next.open = '';
+  return next;
+}
+
+// Every action, the state after it, and whether Back can undo it.
+function reduce(prev, action) {
+  switch (action.type) {
+    case 'hash': return { state: stateFromHash(action.raw, prev.sheet), push: false };
+    case 'search': return { state: { ...prev, q: action.q, section: '' }, push: false };
+    case 'escapeSearch': return prev.q ? { state: { ...prev, q: '', section: '' }, push: true } : { state: prev, push: false };
+    case 'filter': return { state: { ...prev, [action.key]: action.value, section: '' }, push: true };
+    case 'clear': return { state: { ...prev, ...EMPTY_FILTERS }, push: true };
+    case 'section': return { state: { ...prev, section: action.id }, push: true };
+    case 'open': return { state: { ...prev, open: action.id, section: action.id ? '' : prev.section }, push: false };
+    case 'sheet': {
+      if (!SHEETS[action.sheet] || action.sheet === prev.sheet) return { state: prev, push: false };
+      const q = action.keepQuery === false ? '' : prev.q;
+      return {
+        state: { ...prev, sheet: action.sheet, q, group: 'all', open: '', section: '',
+          week: q ? false : prev.week, story: q ? false : prev.story },
+        push: true,
+      };
+    }
+    case 'goTo': {
+      const sheet = curSheet(prev), r = sheet.rows.find(x => x.id === action.id);
+      if (!r) return { state: prev, push: false };
+      const hidden = !matchRow(r, wordsOf(prev.q), sheet, prev);
+      const next = hidden ? { ...prev, ...EMPTY_FILTERS } : { ...prev, section: '' };
+      if (sheet.stories[action.id]) next.open = action.id;
+      return { state: next, push: hidden, notice: hidden ? `The search and filters were cleared to show “${r.task}”` : '' };
+    }
+    default: return { state: prev, push: false };
+  }
+}
+
+let chromeReady = false;
+// The only place that sets `state`. It draws the page, then writes the address.
+function dispatch(action) {
+  const prev = state, prevHash = hashForState(prev);
+  const { state: rawNext, push, notice: nextNotice = '' } = reduce(prev, action);
+  const next = normalize(rawNext), nextHash = hashForState(next);
+  const sheetChanged = !chromeReady || next.sheet !== prev.sheet;
+  state = next; notice = nextNotice;
+  if (sheetChanged) { syncSheetChrome(); chromeReady = true; }
+  syncControls();
+  render();
+  if (action.type !== 'hash') {
+    const url = nextHash || (location.pathname + location.search);
+    const cur = location.hash || (location.pathname + location.search);
+    if (push && nextHash !== prevHash && url !== cur) history.pushState(null, '', url);
+    else if (url !== cur) history.replaceState(null, '', url);
+  }
+}
+
+function rebuildGroupRadios() {
+  const sheet = curSheet();
+  const box = $('groups');
+  box.replaceChildren();
+  radios(box, 'group', sheet.groups, state.group, g => dispatch({ type: 'filter', key: 'group', value: g }), true);
+  box.dataset.all = String(state.group === 'all');
+}
+
+function syncSheetChrome() {
+  const sheet = curSheet();
+  document.body.dataset.sheet = sheet.id;
+  document.title = `${sheet.name}: keys by task`;
+  $('sheet-panel').setAttribute('aria-labelledby', 'tab-' + sheet.id);
+
+  for (const btn of document.querySelectorAll('.sheet-tab')) {
+    const active = btn.dataset.sheet === sheet.id;
+    btn.setAttribute('aria-selected', String(active));
+    btn.tabIndex = active ? 0 : -1;
+  }
+
+  const intro = $('sheet-intro');
+  if (sheet.introHtml) intro.innerHTML = sheet.introHtml;
+  else intro.textContent = sheet.introText;
+
+  $('grammar').hidden = sheet.extra;
+  $('grammar-jump').hidden = sheet.extra;
+  $('noserver-wrap').hidden = sheet.extra;
+
+  $('week-title-text').textContent = sheet.weekTitle;
+  const wl = $('week-list');
+  wl.replaceChildren();
+  const firstRows = sheet.first
+    ? sheet.first.map(id => sheet.rows.find(r => r.id === id)).filter(Boolean)
+    : sheet.rows.filter(r => r.week);
+  firstRows.forEach(r => wl.append(el('li', {}, renderKeys(r.keys, [], sheet.extra), ' ', r.task)));
+
+  const foot = $('foot-copy');
+  foot.replaceChildren(...sheet.footer.map((txt, i) => el('p', i === 0 ? { id: 'checked' } : {}, txt)));
+
+  rebuildGroupRadios();
+}
+
+function syncControls() {
+  // The state holds the search without outer spaces. Leave a space alone while the next word is being typed.
+  if (!state.q || $('q').value.trim() !== state.q) $('q').value = state.q;
+  const radio = document.querySelector(`input[name="group"][value="${state.group}"]`);
+  if (radio) radio.checked = true;
+  $('groups').dataset.all = String(state.group === 'all');
+  $('week').checked = state.week;
+  $('noserver').checked = state.noserver;
+  $('story').checked = state.story;
+}
+
+// The rows that a click on this tab would show. For the open tab: all its matches, without its filters.
+function sheetHits(sid, words) {
+  const s = SHEETS[sid];
+  const targetState = sid === state.sheet ? { ...state, ...EMPTY_FILTERS } : normalize(reduce(state, { type: 'sheet', sheet: sid }).state);
+  return s.rows.map(r => matchRow(r, words, s, targetState)).filter(Boolean);
+}
+
+function updateTabBadges(words) {
+  for (const sid of SHEET_ORDER) {
+    const btn = $('tab-' + sid);
+    const old = btn.querySelector('.tab-badge');
+    if (old) old.remove();
+    if (!words.length) continue;
+    const count = sheetHits(sid, words).length;
+    btn.append(el('span', { class: 'tab-badge' + (count ? '' : ' zero'), 'aria-label': `${count} matches` }, String(count)));
+  }
+}
+
+function render() {
+  const sheet = curSheet();
+  const words = wordsOf(state.q);
+  const shown = sheet.rows.map(r => matchRow(r, words, sheet, state)).filter(Boolean);
+
+  updateTabBadges(words);
+
+  const otherMatches = words.length
+    ? SHEET_ORDER.filter(id => id !== sheet.id).map(id => ({
+        sheet: SHEETS[id],
+        rows: sheetHits(id, words).map(h => h.row),
+      })).filter(x => x.rows.length > 0)
+    : [];
+
+  const otherBar = $('other-hits');
+  if (shown.length && otherMatches.length) {
+    otherBar.replaceChildren(
+      el('span', {}, 'Also matches on '),
+      ...otherMatches.map(({ sheet: s, rows }) =>
+        el('button', { type: 'button', class: 'other-hits-btn', 'data-switch-sheet': s.id }, `${s.name} (${rows.length})`)),
+    );
+    otherBar.hidden = false;
+  } else {
+    otherBar.hidden = true;
+    otherBar.replaceChildren();
+  }
+
+  const box = $('keys');
+  box.className = sheet.extra ? 'sheet-extra' : 'sheet-nvim';
+  box.replaceChildren();
+  const groupCounts = {};
+
+  if (!shown.length) {
+    const what = state.q ? `No key matches “${state.q}” on ${sheet.name}` : `No key matches these filters on ${sheet.name}`;
+    const emptyBox = el('div', { class: 'empty' });
+    if (otherMatches.length) {
+      const summary = otherMatches.map(x => `${x.rows.length} on ${x.sheet.name}`).join(' and ');
+      const cross = el('div', { class: 'cross-box' },
+        el('h2', {}, `${what}, but there ${otherMatches.length === 1 && otherMatches[0].rows.length === 1 ? 'is' : 'are'} ${summary}:`),
+        el('ul', { class: 'cross-list' }, ...otherMatches.flatMap(({ sheet: s, rows }) =>
+          rows.slice(0, 4).map(r => el('li', { class: 'cross-item' },
+            el('span', { class: 'cross-meta' },
+              el('span', { class: 'cross-sheet-tag' }, s.name),
+              renderKeys(r.keys, words, s.extra),
+              (() => { const sp = el('span'); highlight(sp, r.task, words); return sp; })()))))),
+        el('div', { class: 'cross-actions' }, ...otherMatches.map(({ sheet: s, rows }) =>
+          el('button', { type: 'button', class: 'btn btn-accent', 'data-switch-sheet': s.id },
+            `Show ${rows.length} ${rows.length === 1 ? 'match' : 'matches'} on ${s.name}`))));
+      emptyBox.append(cross);
+    }
+    const hintP = otherMatches.length ? '' : sheet.extra
+      ? el('p', {}, `${what}. Try a shorter word, or clear the search and filters.`)
+      : el('p', {}, `${what}. Try a shorter word, a VS Code key such as ⌘P, or press `, el('kbd', { class: 'mod' }, 'Space'), ' ', el('kbd', {}, 'sk'), ' in Neovim to search every key.');
+    const btn = el('button', { type: 'button', class: 'btn' }, 'Clear the search and filters');
+    btn.addEventListener('click', clearAll);
+    emptyBox.append(hintP, btn);
+    box.append(emptyBox);
+  }
+
+  for (const [g] of sheet.groups.slice(1)) {
+    const hits = shown.filter(h => h.row.group === g);
+    groupCounts[g] = hits.length;
+    if (!hits.length) continue;
+    const tbody = el('tbody');
+    hits.forEach(h => tbody.append(...rowNode(h, words, sheet)));
+    const col3Head = sheet.extra ? 'Remember' : 'VS Code';
+    const head = el('thead', {}, el('tr', {},
+      el('th', { scope: 'col' }, 'Task'), el('th', { scope: 'col' }, 'Key'),
+      el('th', { scope: 'col' }, col3Head), el('th', { scope: 'col' }, 'Note')));
+    const hid = sheet.sectionPrefix + g;
+    const secLink = el('a', {
+      class: 'sec-link',
+      href: '#' + hid,
+      'data-jump': hid,
+      'aria-label': `Link to ${sheet.groupTitles[g]}`,
+    }, linkIcon(), el('span', {}, sheet.groupTitles[g]));
+    box.append(el('section', { class: 'group', 'aria-labelledby': hid },
+      el('h2', { id: hid }, secLink), el('table', {}, head, tbody)));
+  }
+
+  renderToc(groupCounts, sheet);
+
+  const scope = [];
+  if (state.q) scope.push(`for “${state.q}”`);
+  if (state.group !== 'all') scope.push(`in ${sheet.groups.find(x => x[0] === state.group)[1]}`);
+  if (state.week) scope.push('to learn this week');
+  if (state.noserver) scope.push('without a server');
+  if (state.story) scope.push('with a story');
+  const viaStory = shown.filter(h => h.storyOnly).length;
+  const count = $('count');
+  count.replaceChildren(
+    el('strong', {}, `${shown.length} of ${sheet.rows.length}`),
+    ` keys${scope.length ? ' ' + scope.join(', ') : ''}`,
+    viaStory ? `, ${viaStory} found by words in their story` : '',
+    notice ? `. ${notice}` : '',
+  );
+  notice = '';
+  $('clear').disabled = !hasFilters(state);
+  $('groups').dataset.all = String(state.group === 'all');
+  syncStickyOffset();
+}
+
+function clearAll() {
+  dispatch({ type: 'clear' });
+  $('q').focus();
+}
+
+const motion = () => matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
+
+function scrollToSection(id, { focus = true } = {}) {
+  const target = $(id);
+  if (!target) return;
+  syncStickyOffset();
+  const drawer = $('toc-drawer');
+  if (drawer && drawer.open) drawer.open = false;
+  const top = target.getBoundingClientRect().top + window.scrollY - (stickyHeight() + 16);
+  window.scrollTo({ top: Math.max(0, top), behavior: motion() });
+  if (focus) {
+    const focusable = target.querySelector('.sec-link') || target;
+    if (focusable && focusable.focus) focusable.focus({ preventScroll: true });
+  }
+  requestAnimationFrame(updateActiveToc);
+}
+
+function setOpen(id, from) {
+  const before = $('btn-' + from) ? $('btn-' + from).getBoundingClientRect().top : null;
+  dispatch({ type: 'open', id });
+  const btn = $('btn-' + from);
+  if (!btn) return;
+  if (before !== null) window.scrollBy(0, btn.getBoundingClientRect().top - before);
+  btn.focus({ preventScroll: true });
+  ensureNotUnderSticky(btn);
+}
+const toggle = id => setOpen(state.open === id ? '' : id, id);
+
+function ensureNotUnderSticky(node) {
+  const sh = stickyHeight();
+  if (!sh || !node) return;
+  const r = node.getBoundingClientRect();
+  if (r.top < sh + 8) window.scrollBy(0, r.top - (sh + 16));
+}
+
+function goTo(id) {
+  dispatch({ type: 'goTo', id });
+  const sheet = curSheet();
+  const target = sheet.stories[id] ? $('btn-' + id) : document.querySelector(`#key-${id} th`);
+  if (!target) return;
+  target.focus({ preventScroll: true });
+  const tr = target.closest('tr');
+  const desiredTop = Math.max(stickyHeight() + 24, window.innerHeight * 0.35);
+  window.scrollBy({ top: tr.getBoundingClientRect().top - desiredTop, behavior: motion() });
+}
+
+function scrollAfterNav() {
+  if (state.section) scrollToSection(state.section, { focus: false });
+  else if (state.open) {
+    const tr = $('key-' + state.open);
+    if (tr) window.scrollTo({ top: Math.max(0, tr.getBoundingClientRect().top + window.scrollY - (stickyHeight() + 24)), behavior: 'auto' });
+  }
+}
+
+function radios(container, name, items, checked, onPick, markAll = false) {
+  items.forEach(([value, label], idx) => {
+    const input = el('input', { type: 'radio', name, value });
+    if (value === checked) input.checked = true;
+    input.addEventListener('change', () => onPick(value));
+    const cls = markAll && value === 'all' ? 'choice choice-all' : 'choice';
+    container.append(el('label', { class: cls }, input, el('span', {}, label)));
+    if (markAll && idx === 0) container.append(el('span', { class: 'choice-sep', 'aria-hidden': 'true' }));
+  });
+}
+
+function renderCombo() {
+  const v = GRAMMAR.verbs.find(x => x.key === document.querySelector('input[name="verb"]:checked').value);
+  const o = GRAMMAR.objects.find(x => x.key === document.querySelector('input[name="object"]:checked').value);
+  const extra = (v.key === 'gc' || v.key === '>') ? 'Comment and indent work on whole lines, so the object picks the lines.' : 'Then press . to do the same again somewhere else.';
+  $('combo').replaceChildren(
+    el('span', { class: 'big' }, v.key + o.key),
+    el('p', {}, `${v.say} ${o.say}.`),
+    el('span', { class: 'small' }, extra));
+}
+
+function start() {
+  if (problems.length) {
+    const box = $('error');
+    box.replaceChildren(el('strong', {}, `${problems.length} row(s) or stories were left out. Fix them in the data block:`),
+      el('ul', {}, ...problems.map(p => el('li', {}, p))));
+    box.hidden = false;
+  }
+  radios($('verbs'), 'verb', GRAMMAR.verbs.map(x => [x.key, x.key]), 'c', renderCombo);
+  radios($('objects'), 'object', GRAMMAR.objects.map(x => [x.key, x.key]), 'iw', renderCombo);
+  renderCombo();
+
+  const tabBtns = [...document.querySelectorAll('.sheet-tab')];
+  tabBtns.forEach((btn, idx) => {
+    btn.addEventListener('click', () => dispatch({ type: 'sheet', sheet: btn.dataset.sheet }));
+    btn.addEventListener('keydown', e => {
+      let next = -1;
+      if (e.key === 'ArrowRight') next = (idx + 1) % tabBtns.length;
+      else if (e.key === 'ArrowLeft') next = (idx - 1 + tabBtns.length) % tabBtns.length;
+      else if (e.key === 'Home') next = 0;
+      else if (e.key === 'End') next = tabBtns.length - 1;
+      if (next !== -1) {
+        e.preventDefault();
+        tabBtns[next].focus();
+        dispatch({ type: 'sheet', sheet: tabBtns[next].dataset.sheet });
+      }
+    });
+  });
+
+  document.addEventListener('click', e => {
+    const sw = e.target.closest('[data-switch-sheet]');
+    if (!sw) return;
+    dispatch({ type: 'sheet', sheet: sw.dataset.switchSheet });
+    window.scrollTo({ top: 0, behavior: motion() });
+  });
+
+  $('q').addEventListener('input', e => dispatch({ type: 'search', q: e.target.value.trim() }));
+  $('q').addEventListener('keydown', e => {
+    if (e.key !== 'Escape') return;
+    e.preventDefault();
+    dispatch({ type: 'escapeSearch' });
+  });
+  for (const key of ['week', 'noserver', 'story']) {
+    $(key).addEventListener('change', e => dispatch({ type: 'filter', key, value: e.target.checked }));
+  }
+
+  document.addEventListener('click', e => {
+    const jump = e.target.closest('a[data-jump]');
+    if (!jump) return;
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+    e.preventDefault();
+    dispatch({ type: 'section', id: jump.dataset.jump });
+    scrollToSection(jump.dataset.jump, { focus: true });
+  });
+
+  document.addEventListener('click', e => {
+    const drawer = $('toc-drawer');
+    if (drawer && drawer.open && !drawer.contains(e.target)) drawer.open = false;
+  });
+  document.addEventListener('keydown', e => {
+    const drawer = $('toc-drawer');
+    if (e.key === 'Escape' && drawer && drawer.open) {
+      e.preventDefault();
+      drawer.open = false;
+      drawer.querySelector('summary').focus();
+    }
+  });
+
+  $('keys').addEventListener('click', e => {
+    const see = e.target.closest('[data-see]');
+    if (see) { goTo(see.dataset.see); return; }
+    const close = e.target.closest('[data-close]');
+    if (close) { setOpen('', close.dataset.close); return; }
+    const tr = e.target.closest('tr.has-story');
+    if (!tr) return;
+    if (!e.target.closest('.story-btn')) {
+      if (e.target.closest('a, button, input')) return;
+      if (String(window.getSelection())) return;
+    }
+    toggle(tr.dataset.story);
+  });
+
+  document.addEventListener('keydown', e => {
+    if (e.key !== 'Escape' || !state.open || e.defaultPrevented) return;
+    const at = document.activeElement;
+    if (at !== document.body && !$('keys').contains(at)) return;
+    e.preventDefault();
+    setOpen('', state.open);
+  });
+
+  document.addEventListener('focusin', e => {
+    const finder = $('finder');
+    if (!finder || finder.contains(e.target)) return;
+    if ($('keys').contains(e.target) || $('grammar').contains(e.target) || $('week-panel').contains(e.target)) {
+      ensureNotUnderSticky(e.target);
+    }
+  });
+
+  $('clear').addEventListener('click', clearAll);
+  document.addEventListener('keydown', e => {
+    const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName) && document.activeElement.type !== 'radio' && document.activeElement.type !== 'checkbox';
+    if (e.key === '/' && !typing && !e.metaKey && !e.ctrlKey && !e.altKey) { e.preventDefault(); $('q').focus(); $('q').select(); }
+  });
+
+  const handleHistory = () => { dispatch({ type: 'hash', raw: location.hash.slice(1) }); scrollAfterNav(); };
+  window.addEventListener('hashchange', handleHistory);
+  window.addEventListener('popstate', handleHistory);
+
+  if (typeof ResizeObserver !== 'undefined') {
+    new ResizeObserver(syncStickyOffset).observe($('finder'));
+  }
+  window.addEventListener('resize', () => { syncStickyOffset(); updateActiveToc(); }, { passive: true });
+  let scrollRaf = 0;
+  window.addEventListener('scroll', () => {
+    if (scrollRaf) return;
+    scrollRaf = requestAnimationFrame(() => { scrollRaf = 0; updateActiveToc(); });
+  }, { passive: true });
+
+  handleHistory();
+}
+start();
+</script>
+</body>
+</html>

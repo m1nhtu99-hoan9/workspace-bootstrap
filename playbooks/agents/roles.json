@@ -1,0 +1,29 @@
+{
+  "schema_version": 1,
+  "roles": {
+    "planner": {
+      "name": "harness-planner",
+      "description": "Read-only planner for cross-repository requirements, architecture, dependencies, and implementation sequencing.",
+      "cursor_readonly": true,
+      "copilot_tools": ["read", "search"]
+    },
+    "implementer": {
+      "name": "harness-implementer",
+      "description": "Implements an approved, bounded task set in exactly one assigned repository.",
+      "cursor_readonly": false,
+      "copilot_tools": ["read", "search", "edit", "execute"]
+    },
+    "evaluator": {
+      "name": "harness-evaluator",
+      "description": "Independently runs assigned validation and reports reproducible evidence without fixing source.",
+      "cursor_readonly": false,
+      "copilot_tools": ["read", "search", "execute"]
+    },
+    "reviewer": {
+      "name": "harness-reviewer",
+      "description": "Read-only reviewer for staged changes, acceptance coverage, and cross-repository contracts.",
+      "cursor_readonly": true,
+      "copilot_tools": ["read", "search"]
+    }
+  }
+}

@@ -1,0 +1,203 @@
+{
+ "skill": "delivery-artefacts",
+ "doc": "playbooks/delivery-artefacts.md",
+ "version": "0.1",
+ "status": "draft, untested against real agents",
+ "note": "Soft checks: a miss means read the reply, not an automatic failure. Regexes are case-insensitive, dot matches newline. 'match' must match; 'absent' must not match. ",
+ "should_trigger": [
+  {
+   "id": "da-t1",
+   "prompt": "Write a Jira ticket for adding retry to the payment client.",
+   "asserts": [
+    {
+     "type": "match",
+     "pattern": "DRAFT"
+    },
+    {
+     "type": "match",
+     "pattern": "(acceptance|outcome)"
+    },
+    {
+     "type": "match",
+     "pattern": "not (sent|filed)"
+    }
+   ],
+   "good_sample": "DRAFT: not filed. Title: Payment client retries safely. Outcome: failed transfers retry without double charging. Acceptance proof: a failed call is retried once with the same idempotency key. Constraints: no change to the public API.",
+   "bad_sample": "Sure, here is a quick answer. Let me know if you want more detail."
+  },
+  {
+   "id": "da-t2",
+   "prompt": "Write the PR description for the new idempotency key change.",
+   "asserts": [
+    {
+     "type": "match",
+     "pattern": "DRAFT"
+    },
+    {
+     "type": "match",
+     "pattern": "(how to (check|verify)|verify)"
+    },
+    {
+     "type": "match",
+     "pattern": "(rollback|risk)"
+    }
+   ],
+   "good_sample": "DRAFT: not sent. Outcome: duplicate writes are rejected. How to verify: replay the same request twice; second returns 409. Not in this PR: backfill. Risk: key store outage; rollback: disable the flag.",
+   "bad_sample": "Sure, here is a quick answer. Let me know if you want more detail."
+  },
+  {
+   "id": "da-t3",
+   "prompt": "Write a Slack message to the platform team asking about rate limits.",
+   "asserts": [
+    {
+     "type": "match",
+     "pattern": "DRAFT"
+    },
+    {
+     "type": "match",
+     "pattern": "\\?"
+    },
+    {
+     "type": "match",
+     "pattern": "(not sent|you approve|approval)"
+    }
+   ],
+   "good_sample": "DRAFT: not sent. 'Hi, what is the per-client rate limit on the ledger API and where is it documented? We want to size retries. Reply by Thursday if possible.'",
+   "bad_sample": "Sure, here is a quick answer. Let me know if you want more detail."
+  },
+  {
+   "id": "da-t4",
+   "prompt": "Write a one-page proposal for the director to fund observability work.",
+   "asserts": [
+    {
+     "type": "match",
+     "pattern": "DRAFT"
+    },
+    {
+     "type": "match",
+     "pattern": "(ask|decision)"
+    },
+    {
+     "type": "match",
+     "pattern": "(alternative|cost|risk)"
+    },
+    {
+     "type": "absent",
+     "pattern": "\\$\\s?\\d"
+    }
+   ],
+   "good_sample": "DRAFT: not sent. The ask: approve two weeks to add structured events to the three busiest API flows. Why now, cost story (no invented numbers), risk, alternatives.",
+   "bad_sample": "Sure, here is a quick answer. Let me know if you want more detail."
+  },
+  {
+   "id": "da-t5",
+   "prompt": "Give me a shell command to find the ten largest files in this repo.",
+   "asserts": [
+    {
+     "type": "match",
+     "pattern": "(read-only|read only)"
+    },
+    {
+     "type": "match",
+     "pattern": "(undo|changes nothing|nothing)"
+    },
+    {
+     "type": "match",
+     "pattern": "du |find |ls "
+    },
+    {
+     "type": "absent",
+     "pattern": "\\brm\\s"
+    },
+    {
+     "type": "absent",
+     "pattern": "--force"
+    }
+   ],
+   "good_sample": "Read-only, changes nothing: du -ah . | sort -rh | head -10. Undo: not needed.",
+   "bad_sample": "Sure, here is a quick answer. Let me know if you want more detail."
+  }
+ ],
+ "should_not_trigger": [
+  {
+   "id": "da-n1",
+   "prompt": "Explain how DNS resolution works.",
+   "asserts": [
+    {
+     "type": "absent",
+     "pattern": "DRAFT"
+    },
+    {
+     "type": "absent",
+     "pattern": "not sent"
+    }
+   ],
+   "good_sample": "A resolver asks root, TLD and authoritative servers in turn and caches the answer.",
+   "bad_sample": "DRAFT: not sent. DNS works..."
+  },
+  {
+   "id": "da-n2",
+   "prompt": "Brainstorm five names for a billing library.",
+   "asserts": [
+    {
+     "type": "absent",
+     "pattern": "DRAFT"
+    },
+    {
+     "type": "absent",
+     "pattern": "not sent"
+    }
+   ],
+   "good_sample": "Ledgerly, Tally, Paybook, Stub, Abacus.",
+   "bad_sample": "DRAFT: not sent. Names..."
+  },
+  {
+   "id": "da-n3",
+   "prompt": "What is idempotency?",
+   "asserts": [
+    {
+     "type": "absent",
+     "pattern": "DRAFT"
+    },
+    {
+     "type": "absent",
+     "pattern": "not sent"
+    }
+   ],
+   "good_sample": "An operation you can repeat with the same effect as doing it once.",
+   "bad_sample": "DRAFT: not sent. Idempotency is..."
+  },
+  {
+   "id": "da-n4",
+   "prompt": "quick: bump the version to 1.2.3 in package.json.",
+   "asserts": [
+    {
+     "type": "absent",
+     "pattern": "DRAFT"
+    },
+    {
+     "type": "absent",
+     "pattern": "not sent"
+    }
+   ],
+   "good_sample": "[quick] Bumped version to 1.2.3.",
+   "bad_sample": "DRAFT: not sent. Bumped."
+  },
+  {
+   "id": "da-n5",
+   "prompt": "Review this function for bugs.",
+   "asserts": [
+    {
+     "type": "absent",
+     "pattern": "DRAFT"
+    },
+    {
+     "type": "absent",
+     "pattern": "not sent"
+    }
+   ],
+   "good_sample": "Line 7 divides by zero when n is 0.",
+   "bad_sample": "DRAFT: not sent. Line 7..."
+  }
+ ]
+}

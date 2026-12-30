@@ -1,0 +1,3 @@
+# Terms the team reads every day (the team readers, domain service work). One per line. Do not define these for the team.
+SIT
+JWT

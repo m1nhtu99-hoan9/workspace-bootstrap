@@ -1,0 +1,1232 @@
+[
+ {
+  "term": "Architecture quantum",
+  "section": "Ford, Richards, Sadalage, Dehghani: Software Architecture: The Hard Parts (O'Reilly 2021)",
+  "flag": "V",
+  "origin": "existing"
+ },
+ {
+  "term": "Static vs dynamic (quantum) coupling",
+  "section": "Ford, Richards, Sadalage, Dehghani: Software Architecture: The Hard Parts (O'Reilly 2021)",
+  "flag": "V",
+  "origin": "existing"
+ },
+ {
+  "term": "Granularity disintegrators / integrators",
+  "section": "Ford, Richards, Sadalage, Dehghani: Software Architecture: The Hard Parts (O'Reilly 2021)",
+  "flag": "V",
+  "origin": "existing"
+ },
+ {
+  "term": "Data ownership (single / common / joint)",
+  "section": "Ford, Richards, Sadalage, Dehghani: Software Architecture: The Hard Parts (O'Reilly 2021)",
+  "flag": "V",
+  "origin": "existing"
+ },
+ {
+  "term": "Transactional saga patterns",
+  "section": "Ford, Richards, Sadalage, Dehghani: Software Architecture: The Hard Parts (O'Reilly 2021)",
+  "flag": "V",
+  "origin": "existing"
+ },
+ {
+  "term": "Orchestration vs choreography",
+  "section": "Ford, Richards, Sadalage, Dehghani: Software Architecture: The Hard Parts (O'Reilly 2021)",
+  "flag": "V",
+  "origin": "existing"
+ },
+ {
+  "term": "Stamp coupling",
+  "section": "Ford, Richards, Sadalage, Dehghani: Software Architecture: The Hard Parts (O'Reilly 2021)",
+  "flag": "V",
+  "origin": "existing"
+ },
+ {
+  "term": "Trade-off analysis (MECE lists, out-of-context trap)",
+  "section": "Ford, Richards, Sadalage, Dehghani: Software Architecture: The Hard Parts (O'Reilly 2021)",
+  "flag": "V",
+  "origin": "existing"
+ },
+ {
+  "term": "'Prefer bottom line over overwhelming evidence'",
+  "section": "Ford, Richards, Sadalage, Dehghani: Software Architecture: The Hard Parts (O'Reilly 2021)",
+  "flag": "V",
+  "origin": "existing"
+ },
+ {
+  "term": "Architecture fitness function",
+  "section": "Ford, Richards, Sadalage, Dehghani: Software Architecture: The Hard Parts (O'Reilly 2021)",
+  "flag": "V",
+  "origin": "existing"
+ },
+ {
+  "term": "'It depends' discipline",
+  "section": "Ford, Richards, Sadalage, Dehghani: Software Architecture: The Hard Parts (O'Reilly 2021)",
+  "flag": "G",
+  "origin": "existing"
+ },
+ {
+  "term": "Tactical forking",
+  "section": "Ford, Richards, Sadalage, Dehghani: Software Architecture: The Hard Parts (O'Reilly 2021)",
+  "flag": "V",
+  "origin": "existing"
+ },
+ {
+  "term": "Architect Elevator (penthouse ↔ engine room)",
+  "section": "Hohpe: The Software Architect Elevator (O'Reilly 2020)",
+  "flag": "V",
+  "origin": "existing"
+ },
+ {
+  "term": "Architects connect levels",
+  "section": "Hohpe: The Software Architect Elevator (O'Reilly 2020)",
+  "flag": "V",
+  "origin": "existing"
+ },
+ {
+  "term": "Architects live in the first derivative",
+  "section": "Hohpe: The Software Architect Elevator (O'Reilly 2020)",
+  "flag": "V",
+  "origin": "existing"
+ },
+ {
+  "term": "An architect stands on three legs",
+  "section": "Hohpe: The Software Architect Elevator (O'Reilly 2020)",
+  "flag": "V",
+  "origin": "existing"
+ },
+ {
+  "term": "Model thinking / decision discipline",
+  "section": "Hohpe: The Software Architect Elevator (O'Reilly 2020)",
+  "flag": "V",
+  "origin": "existing"
+ },
+ {
+  "term": "Question everything / five whys",
+  "section": "Hohpe: The Software Architect Elevator (O'Reilly 2020)",
+  "flag": "V",
+  "origin": "existing"
+ },
+ {
+  "term": "Is this architecture? (non-trivial decisions)",
+  "section": "Hohpe: The Software Architect Elevator (O'Reilly 2020)",
+  "flag": "V",
+  "origin": "existing"
+ },
+ {
+  "term": "Architecture is selling options",
+  "section": "Hohpe: The Software Architect Elevator (O'Reilly 2020)",
+  "flag": "V",
+  "origin": "existing"
+ },
+ {
+  "term": "Gregor's Law",
+  "section": "Hohpe: The Software Architect Elevator (O'Reilly 2020)",
+  "flag": "V",
+  "origin": "existing"
+ },
+ {
+  "term": "Every system is perfect…",
+  "section": "Hohpe: The Software Architect Elevator (O'Reilly 2020)",
+  "flag": "V",
+  "origin": "existing"
+ },
+ {
+  "term": "Code fear not! (configuration is programming)",
+  "section": "Hohpe: The Software Architect Elevator (O'Reilly 2020)",
+  "flag": "V",
+  "origin": "existing"
+ },
+ {
+  "term": "If you never kill anything, you will live among zombies",
+  "section": "Hohpe: The Software Architect Elevator (O'Reilly 2020)",
+  "flag": "V",
+  "origin": "existing"
+ },
+ {
+  "term": "Never send a human to do a machine's job",
+  "section": "Hohpe: The Software Architect Elevator (O'Reilly 2020)",
+  "flag": "V",
+  "origin": "existing"
+ },
+ {
+  "term": "Your coffee shop doesn't use two-phase commit",
+  "section": "Hohpe: The Software Architect Elevator (O'Reilly 2020)",
+  "flag": "V",
+  "origin": "existing"
+ },
+ {
+  "term": "Build a ramp, not a cliff",
+  "section": "Hohpe: The Software Architect Elevator (O'Reilly 2020)",
+  "flag": "V",
+  "origin": "existing"
+ },
+ {
+  "term": "Show the kids the pirate ship",
+  "section": "Hohpe: The Software Architect Elevator (O'Reilly 2020)",
+  "flag": "V",
+  "origin": "existing"
+ },
+ {
+  "term": "Emphasis over completeness / five-second test",
+  "section": "Hohpe: The Software Architect Elevator (O'Reilly 2020)",
+  "flag": "V",
+  "origin": "existing"
+ },
+ {
+  "term": "Diagram-driven design",
+  "section": "Hohpe: The Software Architect Elevator (O'Reilly 2020)",
+  "flag": "V",
+  "origin": "existing"
+ },
+ {
+  "term": "Drawing the line",
+  "section": "Hohpe: The Software Architect Elevator (O'Reilly 2020)",
+  "flag": "V",
+  "origin": "existing"
+ },
+ {
+  "term": "Black markets are not efficient",
+  "section": "Hohpe: The Software Architect Elevator (O'Reilly 2020)",
+  "flag": "V",
+  "origin": "existing"
+ },
+ {
+  "term": "Who likes standing in line? (queues)",
+  "section": "Hohpe: The Software Architect Elevator (O'Reilly 2020)",
+  "flag": "V",
+  "origin": "existing"
+ },
+ {
+  "term": "Economies of speed",
+  "section": "Hohpe: The Software Architect Elevator (O'Reilly 2020)",
+  "flag": "V",
+  "origin": "existing"
+ },
+ {
+  "term": "Folding a complex space into one dimension",
+  "section": "Hohpe: The Software Architect Elevator (O'Reilly 2020)",
+  "flag": "V",
+  "origin": "existing"
+ },
+ {
+  "term": "Reversible vs irreversible decisions",
+  "section": "Hohpe: The Software Architect Elevator (O'Reilly 2020)",
+  "flag": "V",
+  "origin": "existing"
+ },
+ {
+  "term": "Seven as the cognitive limit (7±2)",
+  "section": "Seemann: Code That Fits in Your Head (Addison-Wesley 2021)",
+  "flag": "V",
+  "origin": "existing"
+ },
+ {
+  "term": "Cyclomatic complexity threshold (7)",
+  "section": "Seemann: Code That Fits in Your Head (Addison-Wesley 2021)",
+  "flag": "V",
+  "origin": "existing"
+ },
+ {
+  "term": "80/24 rule",
+  "section": "Seemann: Code That Fits in Your Head (Addison-Wesley 2021)",
+  "flag": "V",
+  "origin": "existing"
+ },
+ {
+  "term": "50/72 rule",
+  "section": "Seemann: Code That Fits in Your Head (Addison-Wesley 2021)",
+  "flag": "V",
+  "origin": "existing"
+ },
+ {
+  "term": "Hex flower",
+  "section": "Seemann: Code That Fits in Your Head (Addison-Wesley 2021)",
+  "flag": "V",
+  "origin": "existing"
+ },
+ {
+  "term": "Fractal architecture",
+  "section": "Seemann: Code That Fits in Your Head (Addison-Wesley 2021)",
+  "flag": "V",
+  "origin": "existing"
+ },
+ {
+  "term": "Count the variables",
+  "section": "Seemann: Code That Fits in Your Head (Addison-Wesley 2021)",
+  "flag": "V",
+  "origin": "existing"
+ },
+ {
+  "term": "Vertical slice / walking skeleton / outside-in",
+  "section": "Seemann: Code That Fits in Your Head (Addison-Wesley 2021)",
+  "flag": "V",
+  "origin": "existing"
+ },
+ {
+  "term": "Arrange-Act-Assert",
+  "section": "Seemann: Code That Fits in Your Head (Addison-Wesley 2021)",
+  "flag": "V",
+  "origin": "existing"
+ },
+ {
+  "term": "Red-green-refactor",
+  "section": "Seemann: Code That Fits in Your Head (Addison-Wesley 2021)",
+  "flag": "V",
+  "origin": "existing"
+ },
+ {
+  "term": "Devil's advocate",
+  "section": "Seemann: Code That Fits in Your Head (Addison-Wesley 2021)",
+  "flag": "V",
+  "origin": "existing"
+ },
+ {
+  "term": "Transformation Priority Premise",
+  "section": "Seemann: Code That Fits in Your Head (Addison-Wesley 2021)",
+  "flag": "V",
+  "origin": "existing"
+ },
+ {
+  "term": "Parse, don't validate",
+  "section": "Seemann: Code That Fits in Your Head (Addison-Wesley 2021)",
+  "flag": "V",
+  "origin": "existing"
+ },
+ {
+  "term": "Functional core, imperative shell",
+  "section": "Seemann: Code That Fits in Your Head (Addison-Wesley 2021)",
+  "flag": "V",
+  "origin": "existing"
+ },
+ {
+  "term": "Command Query Separation",
+  "section": "Seemann: Code That Fits in Your Head (Addison-Wesley 2021)",
+  "flag": "V",
+  "origin": "existing"
+ },
+ {
+  "term": "X out names",
+  "section": "Seemann: Code That Fits in Your Head (Addison-Wesley 2021)",
+  "flag": "V",
+  "origin": "existing"
+ },
+ {
+  "term": "Hierarchy of communication",
+  "section": "Seemann: Code That Fits in Your Head (Addison-Wesley 2021)",
+  "flag": "V",
+  "origin": "existing"
+ },
+ {
+  "term": "Strangler",
+  "section": "Seemann: Code That Fits in Your Head (Addison-Wesley 2021)",
+  "flag": "V",
+  "origin": "existing"
+ },
+ {
+  "term": "Checklists",
+  "section": "Seemann: Code That Fits in Your Head (Addison-Wesley 2021)",
+  "flag": "V",
+  "origin": "existing"
+ },
+ {
+  "term": "Separate refactoring of test and production code",
+  "section": "Seemann: Code That Fits in Your Head (Addison-Wesley 2021)",
+  "flag": "V",
+  "origin": "existing"
+ },
+ {
+  "term": "Reproduce defects as tests / bisection",
+  "section": "Seemann: Code That Fits in Your Head (Addison-Wesley 2021)",
+  "flag": "V",
+  "origin": "existing"
+ },
+ {
+  "term": "'Will I be okay maintaining this?'",
+  "section": "Seemann: Code That Fits in Your Head (Addison-Wesley 2021)",
+  "flag": "G",
+  "origin": "existing"
+ },
+ {
+  "term": "Zeigarnik effect",
+  "section": "Seemann: Code That Fits in Your Head (Addison-Wesley 2021)",
+  "flag": "G",
+  "origin": "existing"
+ },
+ {
+  "term": "Team delivery harness",
+  "section": "Workspace terms and agent research (added 2026-10-23)",
+  "flag": "G",
+  "origin": "added"
+ },
+ {
+  "term": "Agent tool",
+  "section": "Workspace terms and agent research (added 2026-10-23)",
+  "flag": "G",
+  "origin": "added"
+ },
+ {
+  "term": "Formal verification spec (Thomas's sense)",
+  "section": "Workspace terms and agent research (added 2026-10-23)",
+  "flag": "G",
+  "origin": "added"
+ },
+ {
+  "term": "Epistemic error (coding agents)",
+  "section": "Workspace terms and agent research (added 2026-10-23)",
+  "flag": "V",
+  "origin": "added"
+ },
+ {
+  "term": "Progressive disclosure (one level)",
+  "section": "Workspace terms and agent research (added 2026-10-23)",
+  "flag": "V",
+  "origin": "added"
+ },
+ {
+  "term": "Seam",
+  "section": "Other",
+  "flag": "G",
+  "origin": "existing"
+ },
+ {
+  "term": "Characterization test",
+  "section": "Other",
+  "flag": "G",
+  "origin": "existing"
+ },
+ {
+  "term": "Two hats (refactoring vs adding function)",
+  "section": "Other",
+  "flag": "G",
+  "origin": "existing"
+ },
+ {
+  "term": "Bounded context / anticorruption layer",
+  "section": "Other",
+  "flag": "G",
+  "origin": "existing"
+ },
+ {
+  "term": "Code health",
+  "section": "Other",
+  "flag": "G",
+  "origin": "existing"
+ },
+ {
+  "term": "Jitter (backoff with jitter)",
+  "section": "Other",
+  "flag": "G",
+  "origin": "existing"
+ },
+ {
+  "term": "Shuffle sharding",
+  "section": "Other",
+  "flag": "G",
+  "origin": "existing"
+ },
+ {
+  "term": "ADR (Architecture Decision Record)",
+  "section": "Other",
+  "flag": "V",
+  "origin": "existing"
+ },
+ {
+  "term": "C4 model (context, containers, components, code)",
+  "section": "Other",
+  "flag": "V",
+  "origin": "existing"
+ },
+ {
+  "term": "Hotspot",
+  "section": "Tornhill: Software Design X-Rays (Pragmatic 2018)",
+  "flag": "V",
+  "origin": "existing"
+ },
+ {
+  "term": "Complexity trend",
+  "section": "Tornhill: Software Design X-Rays (Pragmatic 2018)",
+  "flag": "V",
+  "origin": "existing"
+ },
+ {
+  "term": "Change coupling (coupling in time / temporal coupling)",
+  "section": "Tornhill: Software Design X-Rays (Pragmatic 2018)",
+  "flag": "V",
+  "origin": "existing"
+ },
+ {
+  "term": "Splinter pattern / principle of proximity",
+  "section": "Tornhill: Software Design X-Rays (Pragmatic 2018)",
+  "flag": "V",
+  "origin": "existing"
+ },
+ {
+  "term": "Code age",
+  "section": "Tornhill: Software Design X-Rays (Pragmatic 2018)",
+  "flag": "V",
+  "origin": "existing"
+ },
+ {
+  "term": "Knowledge map / social view of code",
+  "section": "Tornhill: Software Design X-Rays (Pragmatic 2018)",
+  "flag": "V",
+  "origin": "existing"
+ },
+ {
+  "term": "Conway's law",
+  "section": "Tornhill: Software Design X-Rays (Pragmatic 2018)",
+  "flag": "V",
+  "origin": "existing"
+ },
+ {
+  "term": "Behavioral code analysis",
+  "section": "Tornhill: Software Design X-Rays (Pragmatic 2018)",
+  "flag": "V",
+  "origin": "new"
+ },
+ {
+  "term": "Technical debt interest",
+  "section": "Tornhill: Software Design X-Rays (Pragmatic 2018)",
+  "flag": "V",
+  "origin": "new"
+ },
+ {
+  "term": "Code ownership and diffusion of responsibility",
+  "section": "Tornhill: Software Design X-Rays (Pragmatic 2018)",
+  "flag": "V",
+  "origin": "new"
+ },
+ {
+  "term": "Architectural hotspot",
+  "section": "Tornhill: Software Design X-Rays (Pragmatic 2018)",
+  "flag": "V",
+  "origin": "new"
+ },
+ {
+  "term": "Commit messages as eyewitness accounts",
+  "section": "Tornhill: Software Design X-Rays (Pragmatic 2018)",
+  "flag": "V",
+  "origin": "new"
+ },
+ {
+  "term": "Code Maat",
+  "section": "Tornhill: Software Design X-Rays (Pragmatic 2018)",
+  "flag": "V",
+  "origin": "new"
+ },
+ {
+  "term": "Staff archetypes: Tech Lead, Architect, Solver, Right Hand",
+  "section": "Larson: Staff Engineer (2021) / staffeng.com",
+  "flag": "V",
+  "origin": "existing"
+ },
+ {
+  "term": "Snacking / preening / chasing ghosts",
+  "section": "Larson: Staff Engineer (2021) / staffeng.com",
+  "flag": "V",
+  "origin": "existing"
+ },
+ {
+  "term": "Edit / finish things / what only you can",
+  "section": "Larson: Staff Engineer (2021) / staffeng.com",
+  "flag": "V",
+  "origin": "existing"
+ },
+ {
+  "term": "Glue work",
+  "section": "Reilly: The Staff Engineer's Path (O'Reilly 2022)",
+  "flag": "V",
+  "origin": "existing"
+ },
+ {
+  "term": "Three maps (locator, topographical, treasure)",
+  "section": "Reilly: The Staff Engineer's Path (O'Reilly 2022)",
+  "flag": "V",
+  "origin": "existing"
+ },
+ {
+  "term": "Scope, shape, primary focus",
+  "section": "Reilly: The Staff Engineer's Path (O'Reilly 2022)",
+  "flag": "V",
+  "origin": "existing"
+ },
+ {
+  "term": "You set technical direction",
+  "section": "Reilly: The Staff Engineer's Path (O'Reilly 2022)",
+  "flag": "V",
+  "origin": "existing"
+ },
+ {
+  "term": "Why have we stopped? (blocked by a decision, by unassigned work…)",
+  "section": "Reilly: The Staff Engineer's Path (O'Reilly 2022)",
+  "flag": "V",
+  "origin": "existing"
+ },
+ {
+  "term": "Optimize for maintenance, not creation / create calm",
+  "section": "Reilly: The Staff Engineer's Path (O'Reilly 2022)",
+  "flag": "V",
+  "origin": "existing"
+ },
+ {
+  "term": "Advice, teaching, guardrails, opportunity",
+  "section": "Reilly: The Staff Engineer's Path (O'Reilly 2022)",
+  "flag": "V",
+  "origin": "existing"
+ },
+ {
+  "term": "Stables and Volatiles",
+  "section": "Lopp: Rands in Repose / Managing Humans",
+  "flag": "V",
+  "origin": "existing"
+ },
+ {
+  "term": "The Rands Test",
+  "section": "Lopp: Rands in Repose / Managing Humans",
+  "flag": "V",
+  "origin": "existing"
+ },
+ {
+  "term": "The Nerd Handbook",
+  "section": "Lopp: Rands in Repose / Managing Humans",
+  "flag": "G",
+  "origin": "existing"
+ },
+ {
+  "term": "The Update, the Vent, and the Disaster",
+  "section": "Lopp: Rands in Repose / Managing Humans",
+  "flag": "V",
+  "origin": "existing"
+ },
+ {
+  "term": "Timeout budget propagation",
+  "section": "Newman: Building Resilient Distributed Systems (O'Reilly 2026)",
+  "flag": "V",
+  "origin": "existing"
+ },
+ {
+  "term": "Client idempotency key",
+  "section": "Newman: Building Resilient Distributed Systems (O'Reilly 2026)",
+  "flag": "V",
+  "origin": "existing"
+ },
+ {
+  "term": "Thundering herd (four kinds)",
+  "section": "Newman: Building Resilient Distributed Systems (O'Reilly 2026)",
+  "flag": "V",
+  "origin": "newman-book"
+ },
+ {
+  "term": "Load shedding / backpressure",
+  "section": "Newman: Building Resilient Distributed Systems (O'Reilly 2026)",
+  "flag": "V",
+  "origin": "existing"
+ },
+ {
+  "term": "Graceful degradation / cell-based architecture / progressive collapse",
+  "section": "Newman: Building Resilient Distributed Systems (O'Reilly 2026)",
+  "flag": "V",
+  "origin": "existing"
+ },
+ {
+  "term": "Transactional outbox / dead letter channel",
+  "section": "Newman: Building Resilient Distributed Systems (O'Reilly 2026)",
+  "flag": "V",
+  "origin": "existing"
+ },
+ {
+  "term": "Four concepts for resilience (Woods)",
+  "section": "Newman: Building Resilient Distributed Systems (O'Reilly 2026)",
+  "flag": "V",
+  "origin": "newman-book"
+ },
+ {
+  "term": "Three rules of distributed systems",
+  "section": "Newman: Building Resilient Distributed Systems (O'Reilly 2026)",
+  "flag": "V",
+  "origin": "newman-book"
+ },
+ {
+  "term": "Resilience paradox",
+  "section": "Newman: Building Resilient Distributed Systems (O'Reilly 2026)",
+  "flag": "V",
+  "origin": "newman-book"
+ },
+ {
+  "term": "Fail open / fail closed",
+  "section": "Newman: Building Resilient Distributed Systems (O'Reilly 2026)",
+  "flag": "V",
+  "origin": "newman-book"
+ },
+ {
+  "term": "Idempotent operation",
+  "section": "Newman: Building Resilient Distributed Systems (O'Reilly 2026)",
+  "flag": "V",
+  "origin": "newman-book"
+ },
+ {
+  "term": "Idempotency key vs server-side fingerprint",
+  "section": "Newman: Building Resilient Distributed Systems (O'Reilly 2026)",
+  "flag": "V",
+  "origin": "newman-book"
+ },
+ {
+  "term": "Retry storm",
+  "section": "Newman: Building Resilient Distributed Systems (O'Reilly 2026)",
+  "flag": "V",
+  "origin": "newman-book"
+ },
+ {
+  "term": "Cache collapse",
+  "section": "Newman: Building Resilient Distributed Systems (O'Reilly 2026)",
+  "flag": "V",
+  "origin": "newman-book"
+ },
+ {
+  "term": "Leaky bucket / token bucket rate limiting",
+  "section": "Newman: Building Resilient Distributed Systems (O'Reilly 2026)",
+  "flag": "V",
+  "origin": "newman-book"
+ },
+ {
+  "term": "Observability as a property",
+  "section": "Newman: Building Resilient Distributed Systems (O'Reilly 2026)",
+  "flag": "V",
+  "origin": "newman-book"
+ },
+ {
+  "term": "SLA vs SLO vs SLI",
+  "section": "Newman: Building Resilient Distributed Systems (O'Reilly 2026)",
+  "flag": "V",
+  "origin": "newman-book"
+ },
+ {
+  "term": "Guaranteed delivery vs guaranteed processing",
+  "section": "Newman: Building Resilient Distributed Systems (O'Reilly 2026)",
+  "flag": "G",
+  "origin": "newman-book"
+ },
+ {
+  "term": "Hexagonal model for sociotechnical systems",
+  "section": "Newman: Building Resilient Distributed Systems (O'Reilly 2026)",
+  "flag": "V",
+  "origin": "newman-book"
+ },
+ {
+  "term": "Cognitive debt",
+  "section": "Newman: Building Resilient Distributed Systems (O'Reilly 2026)",
+  "flag": "V",
+  "origin": "newman-book"
+ },
+ {
+  "term": "Cognitive surrender",
+  "section": "Newman: Building Resilient Distributed Systems (O'Reilly 2026)",
+  "flag": "G",
+  "origin": "newman-book"
+ },
+ {
+  "term": "Game day",
+  "section": "Newman: Building Resilient Distributed Systems (O'Reilly 2026)",
+  "flag": "V",
+  "origin": "newman-book"
+ },
+ {
+  "term": "Circuit breaker",
+  "section": "Nygard: Release It! 2nd ed. (Pragmatic 2018)",
+  "flag": "V",
+  "origin": "existing"
+ },
+ {
+  "term": "Bulkhead",
+  "section": "Nygard: Release It! 2nd ed. (Pragmatic 2018)",
+  "flag": "V",
+  "origin": "existing"
+ },
+ {
+  "term": "Integration points / cascading failures / chain reactions",
+  "section": "Nygard: Release It! 2nd ed. (Pragmatic 2018)",
+  "flag": "V",
+  "origin": "existing"
+ },
+ {
+  "term": "Steady state / fail fast / unbounded result sets",
+  "section": "Nygard: Release It! 2nd ed. (Pragmatic 2018)",
+  "flag": "V",
+  "origin": "existing"
+ },
+ {
+  "term": "SLO / error budget",
+  "section": "Google: Site Reliability Engineering (2016), sre.google",
+  "flag": "V",
+  "origin": "existing"
+ },
+ {
+  "term": "'Hope is not a strategy'",
+  "section": "Google: Site Reliability Engineering (2016), sre.google",
+  "flag": "V",
+  "origin": "existing"
+ },
+ {
+  "term": "Blameless postmortem",
+  "section": "Google: Site Reliability Engineering (2016), sre.google",
+  "flag": "G",
+  "origin": "existing"
+ },
+ {
+  "term": "Four golden signals",
+  "section": "Google: Site Reliability Engineering (2016), sre.google",
+  "flag": "V",
+  "origin": "new"
+ },
+ {
+  "term": "Tail latency (worry about your tail)",
+  "section": "Google: Site Reliability Engineering (2016), sre.google",
+  "flag": "V",
+  "origin": "new"
+ },
+ {
+  "term": "Symptoms vs causes (what vs why)",
+  "section": "Google: Site Reliability Engineering (2016), sre.google",
+  "flag": "V",
+  "origin": "new"
+ },
+ {
+  "term": "Black-box vs white-box monitoring",
+  "section": "Google: Site Reliability Engineering (2016), sre.google",
+  "flag": "V",
+  "origin": "new"
+ },
+ {
+  "term": "High cardinality / high dimensionality",
+  "section": "Majors / Honeycomb (Observability Engineering authors)",
+  "flag": "V",
+  "origin": "existing"
+ },
+ {
+  "term": "Known-unknowns vs unknown-unknowns",
+  "section": "Majors / Honeycomb (Observability Engineering authors)",
+  "flag": "V",
+  "origin": "existing"
+ },
+ {
+  "term": "'What question can't you answer?'",
+  "section": "Majors / Honeycomb (Observability Engineering authors)",
+  "flag": "G",
+  "origin": "existing"
+ },
+ {
+  "term": "Structured events",
+  "section": "Majors / Honeycomb (Observability Engineering authors)",
+  "flag": "V",
+  "origin": "new"
+ },
+ {
+  "term": "Core analysis loop",
+  "section": "Majors / Honeycomb (Observability Engineering authors)",
+  "flag": "V",
+  "origin": "new"
+ },
+ {
+  "term": "Immutable server / disposable things / avoid snowflakes",
+  "section": "Morris: Infrastructure as Code, 3rd ed. (O'Reilly 2025)",
+  "flag": "V",
+  "origin": "existing"
+ },
+ {
+  "term": "Expand and contract",
+  "section": "Morris: Infrastructure as Code, 3rd ed. (O'Reilly 2025)",
+  "flag": "V",
+  "origin": "existing"
+ },
+ {
+  "term": "Build once, deploy many",
+  "section": "Morris: Infrastructure as Code, 3rd ed. (O'Reilly 2025)",
+  "flag": "G",
+  "origin": "existing"
+ },
+ {
+  "term": "Compliance as code / shift left",
+  "section": "Morris: Infrastructure as Code, 3rd ed. (O'Reilly 2025)",
+  "flag": "V",
+  "origin": "existing"
+ },
+ {
+  "term": "Define everything as code",
+  "section": "Morris: Infrastructure as Code, 3rd ed. (O'Reilly 2025)",
+  "flag": "V",
+  "origin": "new"
+ },
+ {
+  "term": "Configuration drift",
+  "section": "Morris: Infrastructure as Code, 3rd ed. (O'Reilly 2025)",
+  "flag": "V",
+  "origin": "new"
+ },
+ {
+  "term": "Feature toggle (for safe change)",
+  "section": "Morris: Infrastructure as Code, 3rd ed. (O'Reilly 2025)",
+  "flag": "V",
+  "origin": "new"
+ },
+ {
+  "term": "Postel's law (robustness principle)",
+  "section": "Postel, King, Yablonski, RFC 9413: robustness and boundary parsing",
+  "flag": "V",
+  "origin": "postel-rule"
+ },
+ {
+  "term": "Virtuous intolerance",
+  "section": "Postel, King, Yablonski, RFC 9413: robustness and boundary parsing",
+  "flag": "V",
+  "origin": "postel-rule"
+ },
+ {
+  "term": "Protocol decay / bug-for-bug compatibility",
+  "section": "Postel, King, Yablonski, RFC 9413: robustness and boundary parsing",
+  "flag": "V",
+  "origin": "postel-rule"
+ },
+ {
+  "term": "Shotgun parsing",
+  "section": "Postel, King, Yablonski, RFC 9413: robustness and boundary parsing",
+  "flag": "V",
+  "origin": "postel-rule"
+ },
+ {
+  "term": "Make illegal states unrepresentable",
+  "section": "Postel, King, Yablonski, RFC 9413: robustness and boundary parsing",
+  "flag": "V",
+  "origin": "postel-rule"
+ },
+ {
+  "term": "Tagged (discriminated) union",
+  "section": "Postel, King, Yablonski, RFC 9413: robustness and boundary parsing",
+  "flag": "V",
+  "origin": "postel-rule"
+ },
+ {
+  "term": "Silent default / silent fallback",
+  "section": "Postel, King, Yablonski, RFC 9413: robustness and boundary parsing",
+  "flag": "G",
+  "origin": "postel-rule"
+ },
+ {
+  "term": "Miller's magical number seven (7 ± 2)",
+  "section": "Cognitive limits: Miller (1956), Cowan (2001)",
+  "flag": "V",
+  "origin": "postel-rule"
+ },
+ {
+  "term": "Cowan's magical number 4",
+  "section": "Cognitive limits: Miller (1956), Cowan (2001)",
+  "flag": "V",
+  "origin": "postel-rule"
+ },
+ {
+  "term": "Chunk",
+  "section": "Cognitive limits: Miller (1956), Cowan (2001)",
+  "flag": "V",
+  "origin": "postel-rule"
+ },
+ {
+  "term": "Tell, don't ask",
+  "section": "Aniche: Simple Object-Oriented Design (Manning 2024)",
+  "flag": "V",
+  "origin": "new"
+ },
+ {
+  "term": "Consistent objects (encapsulate whole actions)",
+  "section": "Aniche: Simple Object-Oriented Design (Manning 2024)",
+  "flag": "V",
+  "origin": "new"
+ },
+ {
+  "term": "Explicit preconditions / validation components",
+  "section": "Aniche: Simple Object-Oriented Design (Manning 2024)",
+  "flag": "V",
+  "origin": "new"
+ },
+ {
+  "term": "Aggregate / aggregate root",
+  "section": "Aniche: Simple Object-Oriented Design (Manning 2024)",
+  "flag": "V",
+  "origin": "new"
+ },
+ {
+  "term": "Interface discovery / stable code",
+  "section": "Aniche: Simple Object-Oriented Design (Manning 2024)",
+  "flag": "V",
+  "origin": "new"
+ },
+ {
+  "term": "Only require or return classes you own",
+  "section": "Aniche: Simple Object-Oriented Design (Manning 2024)",
+  "flag": "V",
+  "origin": "new"
+ },
+ {
+  "term": "Dependency injection (inject collaborators)",
+  "section": "Aniche: Simple Object-Oriented Design (Manning 2024)",
+  "flag": "V",
+  "origin": "new"
+ },
+ {
+  "term": "Extension point",
+  "section": "Aniche: Simple Object-Oriented Design (Manning 2024)",
+  "flag": "V",
+  "origin": "new"
+ },
+ {
+  "term": "Chain of Responsibility",
+  "section": "Aniche: Simple Object-Oriented Design (Manning 2024)",
+  "flag": "V",
+  "origin": "new"
+ },
+ {
+  "term": "Encapsulate infrastructure errors into domain errors",
+  "section": "Aniche: Simple Object-Oriented Design (Manning 2024)",
+  "flag": "V",
+  "origin": "new"
+ },
+ {
+  "term": "Deep module",
+  "section": "Aniche: Simple Object-Oriented Design (Manning 2024)",
+  "flag": "V",
+  "origin": "new"
+ },
+ {
+  "term": "No intimacy between modules",
+  "section": "Aniche: Simple Object-Oriented Design (Manning 2024)",
+  "flag": "V",
+  "origin": "new"
+ },
+ {
+  "term": "Complexity as personal hygiene",
+  "section": "Aniche: Simple Object-Oriented Design (Manning 2024)",
+  "flag": "V",
+  "origin": "new"
+ },
+ {
+  "term": "Good-enough design",
+  "section": "Aniche: Simple Object-Oriented Design (Manning 2024)",
+  "flag": "V",
+  "origin": "new"
+ },
+ {
+  "term": "Functional Declarative Design (FDD)",
+  "section": "Granin: Functional Design and Architecture (Manning 2024)",
+  "flag": "V",
+  "origin": "new"
+ },
+ {
+  "term": "Essential vs accidental complexity",
+  "section": "Granin: Functional Design and Architecture (Manning 2024)",
+  "flag": "V",
+  "origin": "new"
+ },
+ {
+  "term": "Service Handle pattern",
+  "section": "Granin: Functional Design and Architecture (Manning 2024)",
+  "flag": "V",
+  "origin": "new"
+ },
+ {
+  "term": "Embedded DSL (eDSL) with algebraic data types",
+  "section": "Granin: Functional Design and Architecture (Manning 2024)",
+  "flag": "V",
+  "origin": "new"
+ },
+ {
+  "term": "Free monad (separate computation from interpretation)",
+  "section": "Granin: Functional Design and Architecture (Manning 2024)",
+  "flag": "V",
+  "origin": "new"
+ },
+ {
+  "term": "Hierarchical free monads",
+  "section": "Granin: Functional Design and Architecture (Manning 2024)",
+  "flag": "V",
+  "origin": "new"
+ },
+ {
+  "term": "State handling: argument-passing, state monad, impure mutable",
+  "section": "Granin: Functional Design and Architecture (Manning 2024)",
+  "flag": "V",
+  "origin": "new"
+ },
+ {
+  "term": "Actor model",
+  "section": "Granin: Functional Design and Architecture (Manning 2024)",
+  "flag": "V",
+  "origin": "new"
+ },
+ {
+  "term": "Software transactional memory (STM)",
+  "section": "Granin: Functional Design and Architecture (Manning 2024)",
+  "flag": "V",
+  "origin": "new"
+ },
+ {
+  "term": "Structured logging",
+  "section": "Granin: Functional Design and Architecture (Manning 2024)",
+  "flag": "V",
+  "origin": "new"
+ },
+ {
+  "term": "Bracket pattern / RAII",
+  "section": "Granin: Functional Design and Architecture (Manning 2024)",
+  "flag": "V",
+  "origin": "new"
+ },
+ {
+  "term": "Type-safe persistence / Higher-Kinded Data (HKD)",
+  "section": "Granin: Functional Design and Architecture (Manning 2024)",
+  "flag": "V",
+  "origin": "new"
+ },
+ {
+  "term": "Error domain",
+  "section": "Granin: Functional Design and Architecture (Manning 2024)",
+  "flag": "V",
+  "origin": "new"
+ },
+ {
+  "term": "Dependency-inversion encodings (Service Handle, ReaderT, free monad, GADT, final tagless)",
+  "section": "Granin: Functional Design and Architecture (Manning 2024)",
+  "flag": "V",
+  "origin": "new"
+ },
+ {
+  "term": "Test-driven development (TDD)",
+  "section": "Testing inspirations (lens only, not rules)",
+  "flag": "V",
+  "origin": "new"
+ },
+ {
+  "term": "Mutation testing",
+  "section": "Testing inspirations (lens only, not rules)",
+  "flag": "V",
+  "origin": "new"
+ },
+ {
+  "term": "Coupling effect (testing)",
+  "section": "Testing inspirations (lens only, not rules)",
+  "flag": "V",
+  "origin": "new"
+ },
+ {
+  "term": "Property-based testing",
+  "section": "Testing inspirations (lens only, not rules)",
+  "flag": "V",
+  "origin": "new"
+ },
+ {
+  "term": "Swiss cheese testing model / progressive testing",
+  "section": "Testing inspirations (lens only, not rules)",
+  "flag": "V",
+  "origin": "new"
+ },
+ {
+  "term": "USE Method",
+  "section": "Gregg: Systems Performance, 2nd ed. (Addison-Wesley 2020), brendangregg.com",
+  "flag": "V",
+  "origin": "new"
+ },
+ {
+  "term": "Saturation",
+  "section": "Gregg: Systems Performance, 2nd ed. (Addison-Wesley 2020), brendangregg.com",
+  "flag": "V",
+  "origin": "new"
+ },
+ {
+  "term": "Workload characterization / drill-down analysis",
+  "section": "Gregg: Systems Performance, 2nd ed. (Addison-Wesley 2020), brendangregg.com",
+  "flag": "V",
+  "origin": "new"
+ },
+ {
+  "term": "Well-Architected pillars",
+  "section": "Cloud: AWS Well-Architected Framework",
+  "flag": "V",
+  "origin": "new"
+ },
+ {
+  "term": "Strangler Fig (gradual modernisation)",
+  "section": "Migration techniques (refactoring-partner.md)",
+  "flag": "V",
+  "origin": "new"
+ },
+ {
+  "term": "Branch by Abstraction",
+  "section": "Migration techniques (refactoring-partner.md)",
+  "flag": "V",
+  "origin": "new"
+ },
+ {
+  "term": "Parallel run",
+  "section": "Migration techniques (refactoring-partner.md)",
+  "flag": "G",
+  "origin": "new"
+ },
+ {
+  "term": "Minto / Pyramid Principle",
+  "section": "Communication (Thomas named these; working usage)",
+  "flag": "G",
+  "origin": "added"
+ },
+ {
+  "term": "ASD-STE100 (Simplified Technical English)",
+  "section": "Communication (Thomas named these; working usage)",
+  "flag": "G",
+  "origin": "added"
+ },
+ {
+  "term": "Humanizer",
+  "section": "Communication (Thomas named these; working usage)",
+  "flag": "G",
+  "origin": "added"
+ },
+ {
+  "term": "Harness (agent harness)",
+  "section": "Chris Ford: Agentic Engineering at Scale (O'Reilly Early Release, due 2027) and Böckeler: harness engineering",
+  "flag": "V",
+  "origin": "added"
+ },
+ {
+  "term": "Computational vs inferential",
+  "section": "Chris Ford: Agentic Engineering at Scale (O'Reilly Early Release, due 2027) and Böckeler: harness engineering",
+  "flag": "V",
+  "origin": "added"
+ },
+ {
+  "term": "Guide",
+  "section": "Chris Ford: Agentic Engineering at Scale (O'Reilly Early Release, due 2027) and Böckeler: harness engineering",
+  "flag": "G",
+  "origin": "added"
+ },
+ {
+  "term": "Guard",
+  "section": "Chris Ford: Agentic Engineering at Scale (O'Reilly Early Release, due 2027) and Böckeler: harness engineering",
+  "flag": "G",
+  "origin": "added"
+ },
+ {
+  "term": "Sensor",
+  "section": "Chris Ford: Agentic Engineering at Scale (O'Reilly Early Release, due 2027) and Böckeler: harness engineering",
+  "flag": "G",
+  "origin": "added"
+ },
+ {
+  "term": "Check",
+  "section": "Chris Ford: Agentic Engineering at Scale (O'Reilly Early Release, due 2027) and Böckeler: harness engineering",
+  "flag": "G",
+  "origin": "added"
+ },
+ {
+  "term": "Specification (Ford's sense)",
+  "section": "Chris Ford: Agentic Engineering at Scale (O'Reilly Early Release, due 2027) and Böckeler: harness engineering",
+  "flag": "G",
+  "origin": "added"
+ }
+]

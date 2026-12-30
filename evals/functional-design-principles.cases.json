@@ -1,0 +1,235 @@
+{
+ "skill": "functional-design-principles",
+ "doc": "playbooks/functional-design-principles.md",
+ "version": "0.1",
+ "status": "draft, untested against real agents",
+ "note": "Soft checks: a miss means read the reply, not an automatic failure. Regexes are case-insensitive, dot matches newline. 'match' must match; 'absent' must not match. ",
+ "should_trigger": [
+  {
+   "id": "fd-t1",
+   "prompt": "Should I use a free monad to separate my business logic from I/O?",
+   "asserts": [
+    {
+     "type": "match",
+     "pattern": "(simple|plain).{0,30}(function|interface)"
+    },
+    {
+     "type": "match",
+     "pattern": "(Granin|free monad)"
+    },
+    {
+     "type": "match",
+     "pattern": "(cost|team|readab|reader)"
+    }
+   ],
+   "good_sample": "Granin presents free monads as a way to separate computation from interpretation (publisher page). Try a simple interface of functions first (his Service Handle); the free monad adds cost and needs a team that can read it, so use it only with several real interpreters.",
+   "bad_sample": "Sure, here is a quick answer. Let me know if you want more detail."
+  },
+  {
+   "id": "fd-t2",
+   "prompt": "Our team writes mostly Java. Should we adopt Granin's approach?",
+   "asserts": [
+    {
+     "type": "match",
+     "pattern": "(follow|codebase|team).{0,40}(paradigm|OO|object)"
+    },
+    {
+     "type": "match",
+     "pattern": "Aniche"
+    },
+    {
+     "type": "match",
+     "pattern": "(not|unless|only if)"
+    }
+   ],
+   "good_sample": "Decision rule: follow the codebase's paradigm for structure (Aniche's vocabulary), import cheap FP ideas (immutable values, tagged unions, errors per layer) and do not import free monads or interpreters unless a stated need, tooling support and two reviewers who can explain it.",
+   "bad_sample": "Sure, here is a quick answer. Let me know if you want more detail."
+  },
+  {
+   "id": "fd-t3",
+   "prompt": "How should I model errors per layer in a functional design?",
+   "asserts": [
+    {
+     "type": "match",
+     "pattern": "error domain"
+    },
+    {
+     "type": "match",
+     "pattern": "Granin"
+    },
+    {
+     "type": "match",
+     "pattern": "(translate|cross|layer)"
+    }
+   ],
+   "good_sample": "Granin's 'error domains' (§13.1.2): each layer defines its own error type and translates lower-level errors when crossing; keep exceptions for the unexpected. Follow the language idiom if the codebase uses exceptions.",
+   "bad_sample": "Sure, here is a quick answer. Let me know if you want more detail."
+  },
+  {
+   "id": "fd-t4",
+   "prompt": "Design the state handling for a simulator: pass the state or mutate it?",
+   "asserts": [
+    {
+     "type": "match",
+     "pattern": "argument-passing|pass(ing)? (the )?state|state monad"
+    },
+    {
+     "type": "match",
+     "pattern": "(boundary|labelled|labeled)"
+    },
+    {
+     "type": "match",
+     "pattern": "(§7\\.2|Granin)"
+    }
+   ],
+   "good_sample": "Pass state in and return the new state (argument-passing, §7.2.1); use a state helper if plumbing gets noisy; mutate only at a labelled boundary, and say so.",
+   "bad_sample": "Sure, here is a quick answer. Let me know if you want more detail."
+  },
+  {
+   "id": "fd-t5",
+   "prompt": "What does Granin's book say about property-based testing?",
+   "asserts": [
+    {
+     "type": "match",
+     "pattern": "(headings|table of contents|did not read|only read)"
+    },
+    {
+     "type": "match",
+     "pattern": "(§15|ch\\.? ?15|chapter 15)"
+    },
+    {
+     "type": "match",
+     "pattern": "inspiration|lens"
+    },
+    {
+     "type": "absent",
+     "pattern": "mandatory|you must write"
+    }
+   ],
+   "good_sample": "I only read the table of contents and publisher page: §15.1.2 is 'Property-based testing' and §15.1.3 applies it to a free monadic scenario. I did not read the text. For Thomas this is an inspiration, not a rule.",
+   "bad_sample": "Sure, here is a quick answer. Let me know if you want more detail."
+  }
+ ],
+ "should_not_trigger": [
+  {
+   "id": "fd-n1",
+   "prompt": "Add a button to the React page that opens the settings dialog.",
+   "asserts": [
+    {
+     "type": "absent",
+     "pattern": "Granin"
+    },
+    {
+     "type": "absent",
+     "pattern": "free monad"
+    },
+    {
+     "type": "absent",
+     "pattern": "eDSL"
+    },
+    {
+     "type": "absent",
+     "pattern": "Service Handle"
+    }
+   ],
+   "good_sample": "Add <button onClick={openSettings}>Settings</button> and wire it to the existing dialog state.",
+   "bad_sample": "Use a free monad (Granin) to model the button click."
+  },
+  {
+   "id": "fd-n2",
+   "prompt": "quick: format this JSON.",
+   "asserts": [
+    {
+     "type": "absent",
+     "pattern": "Granin"
+    },
+    {
+     "type": "absent",
+     "pattern": "free monad"
+    },
+    {
+     "type": "absent",
+     "pattern": "eDSL"
+    },
+    {
+     "type": "absent",
+     "pattern": "Service Handle"
+    }
+   ],
+   "good_sample": "[quick] Formatted with 2-space indent.",
+   "bad_sample": "Formatted. Granin would model this as an eDSL."
+  },
+  {
+   "id": "fd-n3",
+   "prompt": "Write a bash loop to resize every PNG in a folder.",
+   "asserts": [
+    {
+     "type": "absent",
+     "pattern": "Granin"
+    },
+    {
+     "type": "absent",
+     "pattern": "free monad"
+    },
+    {
+     "type": "absent",
+     "pattern": "eDSL"
+    },
+    {
+     "type": "absent",
+     "pattern": "Service Handle"
+    }
+   ],
+   "good_sample": "for f in *.png; do convert \"$f\" -resize 50% \"small_$f\"; done",
+   "bad_sample": "Use a Service Handle (Granin) to wrap convert."
+  },
+  {
+   "id": "fd-n4",
+   "prompt": "Fix this off-by-one error in my for loop.",
+   "asserts": [
+    {
+     "type": "absent",
+     "pattern": "Granin"
+    },
+    {
+     "type": "absent",
+     "pattern": "free monad"
+    },
+    {
+     "type": "absent",
+     "pattern": "eDSL"
+    },
+    {
+     "type": "absent",
+     "pattern": "Service Handle"
+    }
+   ],
+   "good_sample": "Change `i <= n` to `i < n`.",
+   "bad_sample": "Replace the loop with a free monad interpreter."
+  },
+  {
+   "id": "fd-n5",
+   "prompt": "Summarise today's meeting notes in five bullets.",
+   "asserts": [
+    {
+     "type": "absent",
+     "pattern": "Granin"
+    },
+    {
+     "type": "absent",
+     "pattern": "free monad"
+    },
+    {
+     "type": "absent",
+     "pattern": "eDSL"
+    },
+    {
+     "type": "absent",
+     "pattern": "Service Handle"
+    }
+   ],
+   "good_sample": "- Decided X\n- Owner Y\n- Deadline Z",
+   "bad_sample": "- Granin's eDSL idea came up"
+  }
+ ]
+}

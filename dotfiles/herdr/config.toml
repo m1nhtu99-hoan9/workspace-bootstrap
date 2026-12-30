@@ -1,0 +1,14 @@
+onboarding = false
+
+[theme]
+name = "dracula"
+auto_switch = false
+
+[ui.sound]
+enabled = false
+
+[ui.toast]
+delivery = "herdr"
+
+[ui]
+status_indicators = "symbols"
