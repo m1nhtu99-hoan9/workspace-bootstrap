@@ -1,8 +1,14 @@
 #!/usr/bin/env python3
 """Read-only behavioural code analysis over `git log`. Runs only `git log` / `git ls-files`.
 Usage: xray_readonly.py REPO {hotspots|coupling|ownership|age} [--since YYYY-MM-DD] [--exclude REGEX]
-Heuristic defaults mirror Code Maat's documented defaults (min revs 5, min shared revs 5, min coupling 30%,
-max changeset 30). They are starting points, not truths. Output is data for a question, not a verdict."""
+
+Inspired by Adam Tornhill's *Your Code as a Crime Scene* and `code-maat` (the book's demonstrative companion
+tool; the full commercial tool is CodeScene). Heuristic defaults mirror `code-maat` (min revs 5, min shared
+revs 5, min coupling 30%, max changeset 30): starting points, not truths; output is data, not a verdict.
+
+Uses stdlib Python instead of `code-maat` for zero JVM/uberjar/`cloc` dependencies, a single read-only command
+with no temp files, and easy auditing — trading off rename tracking (`-M`), language-aware `cloc` LOC, and
+deeper analyses (churn, fractal figures, communication graphs)."""
 import argparse, re, subprocess, sys
 from collections import Counter, defaultdict
 from itertools import combinations
