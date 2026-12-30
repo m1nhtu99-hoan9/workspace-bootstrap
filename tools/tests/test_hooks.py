@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Hold the secret hooks to one table, tests/secret_cases.json.
 
-Run: python3 -I tools/test_hooks.py   (standard library only)
+Run: python3 -I tools/tests/test_hooks.py   (standard library only)
 The Cursor and Copilot hook is run as they run it, with their documented payloads. The omp side runs the real omp against a local model that records
 every request, in a temporary home folder; it is skipped where omp is not installed.
 """
@@ -9,7 +9,7 @@ import json, os, shutil, subprocess, sys, tempfile, threading, time, unittest
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent
+ROOT = Path(__file__).resolve().parent.parent.parent
 TABLE = json.loads((ROOT / "tests/secret_cases.json").read_text())
 CURSOR = ROOT / "dotfiles/cursor/hooks/outbound-secrets.py"
 OMP_FILES = ROOT / "dotfiles/omp"

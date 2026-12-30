@@ -197,6 +197,7 @@ c.lua([[
     reset = function()
       if Snacks and Snacks.picker then for _, p in ipairs(Snacks.picker.get()) do p:close() end end
       for _, w in ipairs(A.nvim_list_wins()) do if A.nvim_win_get_config(w).relative ~= '' then pcall(A.nvim_win_close, w, true) end end
+      vim.v.errmsg = ''
       vim.cmd('silent! only'); F.chdir(shop); vim.cmd('edit! ' .. shop .. '/src/a.lua')
     end,
   }
@@ -426,14 +427,17 @@ case('git-diff+blink+format+lsp', function()
   c.input('i<Esc>')
   c.need("(function() vim.api.nvim_exec_autocmds('InsertEnter',{}); return not vim.tbl_isempty(vim.fn.maparg('<C-y>','i',false,true)) end)()", 'blink loaded')
   c.lua('_T.go(11)')
-  press('oxylophone_', "require('blink.cmp').is_visible() and #require('blink.cmp.completion.list').items >= 2", 'blink menu')
+  press('o', "vim.fn.mode() == 'i'", 'blink open 1')
+  press('xylophone_', "require('blink.cmp').is_visible() and #require('blink.cmp.completion.list').items >= 2", 'blink menu')
   press('<CR>', "not require('blink.cmp').is_visible() and _T.line(12):find('xylophone_', 1, true) ~= nil and vim.trim(_T.line(12)) ~= 'xylophone_'", 'blink CR')
-  c.input('<Esc>')
-  press('oxylophone_', "require('blink.cmp').is_visible()", 'blink reopen')
+  press('<Esc>', "vim.fn.mode() == 'n'", 'blink esc 1')
+  press('o', "vim.fn.mode() == 'i'", 'blink open 2')
+  press('xylophone_', "require('blink.cmp').is_visible()", 'blink reopen')
   press('<C-n>', "require('blink.cmp.completion.list').selected_item_idx == 2 or not require('blink.cmp').is_visible()", 'blink C-n')
   press('<C-y>', "not require('blink.cmp').is_visible() and _T.line(13):find('xylophone_', 1, true) ~= nil and vim.trim(_T.line(13)) ~= 'xylophone_'", 'blink C-y')
-  c.input('<Esc>')
-  press('oxylophone_', "require('blink.cmp').is_visible()", 'blink reopen 2')
+  press('<Esc>', "vim.fn.mode() == 'n'", 'blink esc 2')
+  press('o', "vim.fn.mode() == 'i'", 'blink open 3')
+  press('xylophone_', "require('blink.cmp').is_visible()", 'blink reopen 2')
   local n0 = c.lua('return vim.api.nvim_buf_line_count(0)')
   press('<C-e>', "not require('blink.cmp').is_visible()", 'blink C-e')
   press('<CR>', ('vim.api.nvim_buf_line_count(0) > %d'):format(n0), 'blink CR newline')

@@ -2875,14 +2875,14 @@ function clearAll() {
 
 const motion = () => matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
 
-function scrollToSection(id, { focus = true } = {}) {
+function scrollToSection(id, { focus = true, instant = false } = {}) {
   const target = $(id);
   if (!target) return;
   syncStickyOffset();
   const drawer = $('toc-drawer');
   if (drawer && drawer.open) drawer.open = false;
   const top = target.getBoundingClientRect().top + window.scrollY - (stickyHeight() + 16);
-  window.scrollTo({ top: Math.max(0, top), behavior: motion() });
+  window.scrollTo({ top: Math.max(0, top), behavior: instant ? 'auto' : motion() });
   if (focus) {
     const focusable = target.querySelector('.sec-link') || target;
     if (focusable && focusable.focus) focusable.focus({ preventScroll: true });
@@ -2919,8 +2919,8 @@ function goTo(id) {
   window.scrollBy({ top: tr.getBoundingClientRect().top - desiredTop, behavior: motion() });
 }
 
-function scrollAfterNav() {
-  if (state.section) scrollToSection(state.section, { focus: false });
+function scrollAfterNav({ instant = false } = {}) {
+  if (state.section) scrollToSection(state.section, { focus: false, instant });
   else if (state.open) {
     const tr = $('key-' + state.open);
     if (tr) window.scrollTo({ top: Math.max(0, tr.getBoundingClientRect().top + window.scrollY - (stickyHeight() + 24)), behavior: 'auto' });
@@ -3065,7 +3065,11 @@ function start() {
     scrollRaf = requestAnimationFrame(() => { scrollRaf = 0; updateActiveToc(); });
   }, { passive: true });
 
-  handleHistory();
+  dispatch({ type: 'hash', raw: location.hash.slice(1) });
+  scrollAfterNav({ instant: true });
+  window.addEventListener('load', () => {
+    if (state.section || state.open) requestAnimationFrame(() => scrollAfterNav({ instant: true }));
+  }, { once: true });
 }
 start();
 </script>

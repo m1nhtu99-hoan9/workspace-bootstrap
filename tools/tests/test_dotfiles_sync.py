@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 """Run dotfiles-sync.py in a temporary home folder and repository.
 
-Run: python3 -I tools/test_dotfiles_sync.py   (standard library only)
+Run: python3 -I tools/tests/test_dotfiles_sync.py   (standard library only)
 """
 import os, shutil, subprocess, sys, tempfile, unittest
 from pathlib import Path
 
-SCRIPT = Path(__file__).resolve().parent / "dotfiles-sync.py"
+SCRIPT = Path(__file__).resolve().parent.parent / "dotfiles-sync.py"
 TOKEN = "gh" + "p_" + "notarealtoken" * 2  # in parts, so that a secret scanner does not stop on this file
 
 class TestDotfilesSync(unittest.TestCase):

@@ -209,8 +209,8 @@ def main() -> int:
         py = [sys.executable, "-I"]
         suites = {
             "static": suite_static,
-            "sync": lambda: run([*py, str(ROOT / "tools/test_dotfiles_sync.py")], ROOT, env),
-            "hooks": lambda: run([*py, str(ROOT / "tools/test_hooks.py")], ROOT, env),
+            "sync": lambda: run([*py, str(ROOT / "tools/tests/test_dotfiles_sync.py")], ROOT, env),
+            "hooks": lambda: run([*py, str(ROOT / "tools/tests/test_hooks.py")], ROOT, env),
             "dotfiles": check_dotfiles,
             "nvim": lambda: run(["nvim", "-l", str(ROOT / "tests/nvim_spec.lua")], ROOT, env | OFFLINE),
             "cheatsheet": lambda: run([node, "--test", str(ROOT / "tests/cheatsheet.test.mjs")], ROOT, env),
