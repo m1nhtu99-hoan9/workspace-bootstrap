@@ -1,14 +1,13 @@
 # 0001: Run coding agents in a box without a network
 
 - Status: Proposed, 2026-12-31, revised 2027-01-01. I have decided to retire the Python prototype. The replacement is a design only, and none of it is built
-- On hold: which agent runs first, and how the agents log in. I am comparing omp, pi, opencode and plain API keys. Where the text below names omp, it describes the current candidate
 - Scope: running omp and Claude Code on my Mac for work on code I do not fully trust. Copilot comes later.
 
 ## Decision
 
 Run each agent in a small Linux virtual machine (VM) from Apple's [`container`](https://github.com/apple/container) 1.8.0, started with `--network none`. I call this VM the box. One Unix socket leads out of it, to a small program on the Mac.
 
-- **Logins** stay on the Mac, in the auth broker and auth gateway that [omp](https://github.com/can1357/oh-my-pi) already has. The box gets a fake key.
+- **Logins** stay on the Mac, behind a gateway that sends the model requests. The first gateway is the one in [omp](https://github.com/can1357/oh-my-pi), and another one can replace it. The box gets a fake key.
 - **Work** goes in and comes out as Git bundles. I review it as a separate ref before I use it.
 - **Only the commits on the current branch come back.** If files are not committed when I leave, or another branch has commits of its own, the start script asks me before it deletes the box.
 - **Custom code** is limited to a Rust program called `box-guard` and three short shell scripts.
@@ -22,7 +21,7 @@ No `box-guard` code gets written before I have reviewed what Rust adds to [`THRE
 - **The attacker** controls everything inside the box, as root. The attacker can be an agent that followed hidden instructions, or a package that the agent started.
 - **The attacker wants** my secrets, my logins, a way to the network, or code that runs on my Mac later.
 - **The attacker can send bytes** through four openings: the screen, the Unix socket, the Git bundle, and its answers to the start script.
-- I trust macOS and Apple's `container`, which keep the VM closed.
+- I trust macOS and Apple's `container`, which keep the VM closed. I also trust omp on the Mac, at a version I choose. I already use it there for trusted work, and it holds the logins.
 - The attacker model leaves out a program that already runs on my Mac as me. The program can read my files and use my logins without any box.
 
 ## Context
@@ -73,7 +72,8 @@ I reject the four tools marked "never run" because, from what I read, they do no
 |---|---|---|
 | Box | Apple `container` 1.8.0 with `--network none`, one Unix socket, image pinned by digest | The prototype's network isolation tests pass, and the `localhost` test below is proven |
 | `box-guard` | One Rust program with `tty` and `broker`. No `unsafe` code in the broker | omp and Claude Code are usable through the filter. The broker refuses hostile requests within its size limits, and stops a session at its request limit and at its byte limit |
-| Logins | omp auth broker and auth gateway on the Mac | One login refresh works, and no real login is found in the box |
+| Logins | omp auth broker and auth gateway on the Mac, with a limited token for `box-guard`. Claude uses a paid API key | One login refresh works, no real login is found in the box, and the gateway refuses a model that is not on the token's list |
+| Memory | omp in the box runs with `memory.backend: off`, and no memory folder or service of the Mac is reachable | A session in the box adds nothing to the memory on the Mac |
 | Work coming back | The Git import script, with the corrections listed below | The script imports small commits, refuses oversized ones, and no failure deletes committed work |
 | Leaving a session | A question before a box with uncommitted changes, or with commits on other branches, is deleted | Closing the terminal, or killing the start script, deletes neither |
 | Several boxes | One socket, one broker and one Git ref for each session | Two sessions run side by side, and neither can use the other's socket |
@@ -92,7 +92,7 @@ Until both hold, the box gets no real login and no untrusted code.
 | Item | Why it waits |
 |---|---|
 | `--allow-pkg-get`, a proxy that downloads packages during a session | The proxy opens a way out of the box. First I want to know how often the package folder is not enough |
-| The standalone Copilot CLI | The CLI needs its own connection to GitHub, past the login gateway. Whether Copilot works through omp is not tested yet |
+| The standalone Copilot CLI | With its own model provider, the CLI should fit the gateway contract below: `COPILOT_OFFLINE=true`, and `COPILOT_PROVIDER_BASE_URL` set to the address in the box. Not tested. Only the login of a GitHub Copilot seat needs a separate way out, through `HTTPS_PROXY` |
 | Rust projects in the box | Cargo writes to its own folder, so it needs a separate copy of the packages |
 | Touch ID | Touch ID protected a stored key from other programs on the Mac, and those are out of scope |
 
@@ -109,7 +109,7 @@ flowchart LR
   tty <-->|"container exec"| agent["Agent in the box"]
   agent -->|"model request to its own loopback"| socat["socat in the box"]
   socat -->|"the only Unix socket"| broker["box-guard broker"]
-  broker -->|"checked request with the gateway token"| gateway["omp auth-gateway"]
+  broker -->|"checked request with a limited token"| gateway["Gateway, first omp auth-gateway"]
   gateway -->|"request with my login"| provider["Model provider"]
   agent -->|"Git bundle, at the end"| import["Import script"]
   import -->|"new ref to review"| repo["My repository"]
@@ -127,6 +127,26 @@ Not shown: the bundle that brings the project in, the omp auth broker that refre
 Two programs here are called a broker. The omp auth broker stores and refreshes my logins. The `box-guard` broker only checks what comes out of the box.
 
 The four libraries used by `box-guard` are `vte`, `libc`, `httparse` and `serde_json`. The gateway makes the connection to the provider, so `box-guard` has no encryption code.
+
+### Upstream gateway contract
+
+The `box-guard` broker does not depend on omp. The OpenTelemetry Collector works in a similar way: programs send one standard format, and the configuration decides which backend receives it. The broker needs a gateway that offers:
+
+- HTTP/1.1 on the Mac's loopback, with a Bearer token.
+- `/v1/messages` in the Anthropic format, and `/v1/responses` and `/v1/chat/completions` in the OpenAI format.
+- `/v1/pi/stream`, only when omp is the gateway. It carries omp's own format.
+
+| Gateway | When | State |
+|---|---|---|
+| omp auth-gateway | First choice, on a machine where omp is allowed | Documentation read, not set up |
+| [agentgateway](https://agentgateway.dev/docs/standalone/latest/documentation/llm/about/), a Rust program from the Linux Foundation | omp is blocked, and API keys are allowed | Documentation read. **Never run** |
+| A company's own model gateway | A client's laptop with strict rules | Must offer the paths above |
+
+If IT blocks omp, I change the gateway's address, its token and the model names. Apple's `container`, `box-guard` and `lib/git-quarantine-pull.sh` stay the same. No second gateway has been tested yet.
+
+The broker's list of allowed paths matters for every gateway. By its documentation, agentgateway passes an unknown path on to the provider instead of refusing it.
+
+**Claude uses a paid API key.** [Anthropic's terms](https://code.claude.com/docs/en/legal-and-compliance) reserve subscription logins for its own apps, and say that developers may not "collect, store, or intermediate" them. So I do not put my Claude subscription behind any gateway. The API key stays on the Mac, like the other logins.
 
 ### The screen
 
@@ -201,7 +221,9 @@ An outside review looked at what Rust and two long-running login services add to
 | Risk | Rule |
 |---|---|
 | A web page or a program without the token uses my logins | Never start the services with `--no-auth` or `--trust-proxy-headers`. Listen on the Mac's loopback only |
-| A fault in `box-guard` exposes the logins themselves | `box-guard` gets the gateway's token, which allows model requests. `box-guard` never gets the auth broker's token, which can read the live access tokens |
+| A fault in `box-guard` exposes the logins themselves | `box-guard` gets its own limited token from `omp auth-gateway serve --clients`, which names the allowed models. `box-guard` never gets the gateway's main token, or the auth broker's token, which can read the live access tokens |
+| The gateway uses my Claude subscription by accident | Never add a Claude subscription to the auth broker. A pool file also hides Claude subscription logins from the gateway and leaves only the API key |
+| A hostile project writes false facts into my agents' long-term memory | Set `memory.backend: off` in the box. Never mount the Mac's memory databases, and never pass requests on to a memory service |
 | The agent opens a channel that `box-guard` cannot check | Block `/v1/tunnel`, and refuse every request to switch to a WebSocket |
 | Stopping the auth broker during a refresh makes a login unusable | Give it at least 130 seconds to stop. By its documentation, it waits up to 125 seconds for a refresh |
 
@@ -219,6 +241,8 @@ An outside review looked at what Rust and two long-running login services add to
 - **Boxes can pile up.** A box without an answer stays on the disk until I decide.
 - **New packages need a step on the Mac first.** The agent cannot download one.
 - **The gateway accepts any program that has its token.** The attacker model leaves out programs that already run on my Mac as me, and those can read the token.
+- **Claude in the box costs extra.** Its requests are billed to the API key, not to my subscription.
+- **An agent in the box starts without memory.** It does not know what my agents learned on the Mac, and I must add new lessons myself.
 - **The model provider still sees everything** that the agent reads.
 - **Harmful code can still arrive in a commit.** It runs if I check it out and start it.
 - **I drop Touch ID.** Touch ID guarded a stored key against other programs on my Mac, and those are out of scope. Against an attacker in the box, Touch ID added nothing, because the key never entered the box.
@@ -227,7 +251,7 @@ An outside review looked at what Rust and two long-running login services add to
 ## How to undo it
 
 - **Today:** delete this file. Nothing is installed.
-- **After it is built:** remove the scripts, `box-guard` and the image, stop the two omp services, and delete the gateway token. The removal takes minutes, because the box changes neither my repositories nor macOS settings.
+- **After it is built:** remove the scripts, `box-guard` and the image, stop the gateway services, and delete their tokens. The removal takes minutes, because the box changes neither my repositories nor macOS settings.
 - **The expensive part** is the habit. Once I rely on the box for untrusted code, I need a replacement before I remove it.
 
 The prototype stays available as a private backup. The prototype's tests describe what a box must not do, and most of them can test the replacement too.
@@ -237,7 +261,6 @@ The prototype stays available as a private backup. The prototype's tests describ
 | Question | Who answers |
 |---|---|
 | Is Rust acceptable in my threat model, with the controls above? | Me. The outside review is done |
-| May I use my own Claude subscription through a private gateway? [Anthropic's terms](https://code.claude.com/docs/en/legal-and-compliance) reserve subscription logins for its own apps, and say that developers may not "collect, store, or intermediate" them | Anthropic. Until then, Claude uses a paid API key. The key stays on the Mac like the other logins |
 | Does the screen of each agent work through the filter? | A test, before the rest is built |
 
 ## Revisit when
