@@ -156,6 +156,8 @@ def run_nvim_suite(env: dict[str, str], domain: str | None) -> tuple[int, str]:
         for name, rc, dt, out in pool.map(one, files):
             line = f"nvim {name}: {dt:5.2f}s"
             line += " WARN: slow domain" if dt > slow else ""
+            warns = [l.strip() for l in out.splitlines() if l.strip().startswith("WARN")]
+            line += f"  ({'; '.join(warns)})" if warns else ""
             line += " ok" if rc == 0 else " FAIL"
             print(line, flush=True)
             lines.append(line)

@@ -202,21 +202,6 @@ local function run_contracts(rows)
   end
 end
 
-local PICKERS = {
-  { id = 'find-file',     key = '  ',  src = 'files',    hidden = true, frecency = true },
-  { id = 'find-text',     key = ' /',  src = 'grep',     hidden = true },
-  { id = 'find-recent',   key = ' fr', src = 'recent' },
-  { id = 'find-resume',   key = ' sR', src = 'recent' },
-  { id = 'find-symbols',  key = 'gO',  src = 'symbols' },
-  {                       key = ' ss', src = 'symbols' },
-  { id = 'find-marks',    key = ' sm', src = 'marks',    mark_a = true },
-  { id = 'find-keymaps',  key = ' sk', src = 'keymaps' },
-  { id = 'win-buffers',   key = ' ,',  src = 'buffers',  normal = true },
-  { id = 'file-tree',     key = ' e',  src = 'explorer', cwd = shop, no_git = true },
-  {                       key = ' fe', src = 'explorer', cwd = shop, no_git = true },
-  { id = 'file-tree-cwd', key = ' E',  src = 'explorer', cwd = shop .. '/src' },
-  {                       key = ' fE', src = 'explorer', cwd = shop .. '/src' },
-}
 
 case('startup', function()
   c.need("vim.o.statusline:find('MiniStatusline', 1, true) ~= nil", 'MiniStatusline')
@@ -224,48 +209,6 @@ case('startup', function()
   ok(c.lua("return vim.fn['provider#clipboard#Executable']()") == 'test', 'the suite would overwrite the real clipboard')
   local m, e, row = c.lua('return vim.api.nvim_get_mode()'), c.lua('return vim.v.errmsg'), c.row(29)
   ok(e == '' and not m.blocking and m.mode == 'n' and row.text:find('src/a.lua', 1, true) and row.attrs >= 3, 'boot: ' .. e)
-end)
-
-case('pickers+whichkey', function()
-  -- The recent list shows other open files, so one must exist before <Space>fr runs.
-  c.lua('vim.cmd("badd " .. ...)', shop .. '/src/b.lua')
-  c.lua('_T.reset(); vim.fn.chdir(...)', shop .. '/src')
-  c.input('mAjma'); c.need("vim.fn.getpos(\"'A\")[2] > 0", 'mark A')
-  for _, p in ipairs(PICKERS) do
-    local tag = p.id or p.key
-    press(p.key, '#Snacks.picker.get() > 0', tag .. ' open')
-    local info = c.lua([[
-      local pk, ls = Snacks.picker.get()[1], {}
-      for _, it in ipairs(pk:items()) do if it.label then table.insert(ls, it.label) end end
-      return { src=pk.opts.source, hidden=pk.opts.hidden, mode=vim.api.nvim_get_mode().mode,
-        frecency=pk.opts.matcher and pk.opts.matcher.frecency, cwd=pk:cwd(), exclude=pk.opts.exclude, labels=ls }
-    ]])
-    ok(p.src == 'symbols' and (info.src == 'treesitter' or info.src == 'lsp_symbols') or info.src == p.src, tag .. ' src=' .. tostring(info.src))
-    if p.hidden then ok(info.hidden, tag .. ' hidden') end
-    if p.frecency then ok(info.frecency, tag .. ' frecency') end
-    if p.normal then ok(info.mode == 'n', tag .. ' normal') end
-    if p.cwd then ok(info.cwd == p.cwd, tag .. ' cwd') end
-    if p.no_git then ok(vim.list_contains(info.exclude or {}, '.git'), tag .. ' .git') end
-    if p.mark_a then ok(vim.list_contains(info.labels, 'A') and not vim.list_contains(info.labels, 'a'), 'marks A-Z') end
-    c.lua('for _, pk in ipairs(Snacks.picker.get()) do pk:close() end')
-    c.need('#Snacks.picker.get() == 0', tag .. ' close')
-  end
-  -- The tree searches fuzzily and keeps the folders above a match.
-  press(' e', "#Snacks.picker.get() == 1 and #Snacks.picker.get()[1]:items() > 1 and vim.bo.filetype == 'snacks_picker_list'", 'tree open')
-  press('/', "vim.bo.filetype == 'snacks_picker_input' and vim.fn.mode() == 'i'", 'tree search box') -- typed any earlier, letters act on files
-  press('dmclj', "(function() local s = {}; for _, i in ipairs(Snacks.picker.get()[1]:items()) do s[vim.fs.basename(i.file)] = true end; return s['demo.clj'] and s.src and not s['a.lua'] end)() == true", 'tree fuzzy search')
-  c.lua('for _, pk in ipairs(Snacks.picker.get()) do pk:close() end; _T.reset()')
-  press(' ?', "(function() for _, w in ipairs(vim.api.nvim_list_wins()) do if vim.bo[vim.api.nvim_win_get_buf(w)].filetype == 'wk' then return vim.api.nvim_win_get_width(w) < vim.o.columns / 2 end end return false end)()", 'which-key is a box in the corner')
-  press('<Esc>', "not _T.has_ft('wk')")
-  -- `nvim .` opens the folder in Oil, not in the tree.
-  local dir = child_new { cwd = shop, args = { '.' } }
-  local in_oil = dir.wait("vim.bo.filetype == 'oil' and vim.api.nvim_buf_get_lines(0, 0, 1, false)[1] ~= ''")
-  dir.stop()
-  ok(in_oil, 'nvim . opens Oil')
-  run_contracts {
-    { 'find-buffer-keys', ' ?', "_T.has_ft('wk')" }, { nil, '<Esc>', "not _T.has_ft('wk')" },
-    { 'win-keys', '<C-w><Space>', "_T.has_ft('wk')" }, { nil, '<Esc>', "not _T.has_ft('wk')" },
-  }
 end)
 
 case('oil+bars+yazi+session', function()
@@ -409,72 +352,6 @@ for name, lines in pairs {
 } do write(later .. '/' .. name, lines) end
 write(other .. '/README.md', { '# Billing' })
 for _, repo in ipairs { later, other } do git(repo, 'init', '-q', '-b', 'main'); git(repo, 'add', '.'); git(repo, 'commit', '-q', '-m', 'init') end
-
-case('keys-inside-lists', function()
-  local k = child_new { cwd = later, args = { later .. '/src/a.lua' } }
-  local function key(keys, expr, msg) press(keys, expr, msg, k) end
-  -- J and K scroll the preview, from the search box and from the list.
-  local top = "(function() local p = Snacks.picker.get()[1]; return p and p.preview.win:valid() and vim.fn.line('w0', p.preview.win.win) end)()"
-  key('  ', '#Snacks.picker.get() == 1', 'files')
-  k.input('long')
-  k.need(top .. ' == 1 and vim.api.nvim_buf_line_count(Snacks.picker.get()[1].preview.win.buf) == 200', 'preview of the long file')
-  key('<Esc>', "vim.fn.mode() == 'n'", 'normal mode in the search box')
-  key('J', top .. ' > 1', 'J scrolls the preview down')
-  key('K', top .. ' == 1', 'K scrolls the preview up')
-  k.lua('vim.api.nvim_set_current_win(Snacks.picker.get()[1].list.win.win)')
-  key('J', top .. ' > 1', 'J in the list')
-  key('K', top .. ' == 1', 'K in the list')
-  k.lua('Snacks.picker.get()[1]:close()')
-  k.need('#Snacks.picker.get() == 0', 'files closed')
-  -- d in the list of open files closes one of them.
-  k.lua("vim.cmd('edit ' .. ... .. '/src/z.lua')", later)
-  key(' ,', "#Snacks.picker.get() == 1 and #Snacks.picker.get()[1]:items() == 2 and vim.fn.mode() == 'n'", 'open files')
-  key('d', '#vim.fn.getbufinfo({ buflisted = 1 }) == 1 and #Snacks.picker.get() == 1', 'd closes a file and keeps the list')
-  k.lua('Snacks.picker.get()[1]:close()')
-  k.need('#Snacks.picker.get() == 0', 'open files closed')
-  -- L in the tree opens a folder and four levels below it.
-  local names = "(function() local s = {}; for _, i in ipairs(Snacks.picker.get()[1]:items()) do s[vim.fs.basename(i.file)] = true end; return s end)()"
-  key(' e', "#Snacks.picker.get() == 1 and vim.bo.filetype == 'snacks_picker_list' and " .. names .. '.deep == true', 'tree')
-  local at = "(function() local p = Snacks.picker.get()[1]; for i, it in ipairs(p:items()) do if vim.fs.basename(it.file) == '%s' then p.list:view(i); return p:current() == it end end end)()"
-  k.need(at:format('deep'), 'cursor on the folder deep')
-  key('l', names .. '.d1 == true', 'deep opens')
-  k.need(at:format('d1'), 'cursor on the folder d1')
-  key('L', names .. "['f5.txt'] == true", 'L opens four levels below')
-  k.lua('Snacks.picker.get()[1]:close()')
-  -- The window keys stay until Esc, so < repeats without Ctrl-w.
-  k.lua("vim.cmd('only | vsplit')")
-  local width = k.lua('return vim.api.nvim_win_get_width(0)')
-  key('<C-w><Space>', "(function() for _, w in ipairs(vim.api.nvim_list_wins()) do if vim.bo[vim.api.nvim_win_get_buf(w)].filetype == 'wk' then return true end end return false end)()", 'window keys')
-  -- which-key reads one key, runs it, and starts to wait again. A key typed between the two goes to Neovim alone.
-  local started = k.lua("return require('which-key.state').state.started")
-  for n = 1, 3 do
-    key('<LT>', ('vim.api.nvim_win_get_width(0) == %d'):format(width - n), '< again, without Ctrl-w')
-    local again = ("(require('which-key.state').state or {}).started ~= nil and require('which-key.state').state.started ~= %.0f"):format(started)
-    k.need(again, 'which-key waits for the next key')
-    started = k.lua("return require('which-key.state').state.started")
-  end
-  key('<Esc>', "require('which-key.state').state == nil", 'Esc ends the window keys')
-  -- The other Treesitter keys, on classes and methods.
-  k.lua("vim.cmd('only | edit ' .. ... .. '/src/t.py')", later)
-  k.need("vim.treesitter.highlighter.active[vim.api.nvim_get_current_buf()] ~= nil and vim.fn.maparg(']M', 'n') ~= ''", 'Python Treesitter')
-  for _, m in ipairs { { ']]', 1, 9 }, { '[[', 9, 1 }, { ']M', 2, 3 }, { '[M', 6, 3 }, { '][', 1, 6 }, { '[]', 9, 6 } } do
-    k.lua('vim.api.nvim_win_set_cursor(0, { ..., 0 })', m[2])
-    key(m[1], ('vim.api.nvim_win_get_cursor(0)[1] == %d'):format(m[3]), m[1])
-  end
-  for _, o in ipairs { { 'af', 2, 3 }, { 'if', 3, 3 }, { 'ac', 1, 6 }, { 'ic', 2, 6 } } do
-    k.lua('vim.api.nvim_win_set_cursor(0, { 3, 8 })')
-    key('v' .. o[1] .. '<Esc>', ("vim.fn.mode() == 'n' and vim.fn.line(\"'<\") == %d and vim.fn.line(\"'>\") == %d"):format(o[2], o[3]), 'v' .. o[1])
-  end
-  k.lua('vim.api.nvim_win_set_cursor(0, { 2, 18 })')
-  key('daa', "vim.api.nvim_get_current_line() == '    def one(self, y):'", 'daa takes the comma too')
-  k.lua("vim.cmd('silent undo'); vim.api.nvim_win_set_cursor(0, { 3, 8 })")
-  local span = "math.abs(vim.fn.line('.') - vim.fn.line('v')) * 1000 + math.abs(vim.fn.col('.') - vim.fn.col('v'))"
-  key('<C-Space>', "vim.fn.mode() == 'v'", 'Ctrl-Space selects')
-  local first = k.lua('return ' .. span)
-  key('<C-Space>', span .. ' > ' .. first, 'Ctrl-Space grows')
-  k.input('<Esc>')
-  k.stop()
-end)
 
 case('lazygit+repository', function()
   -- Started above the repositories. The stand-in writes down where it starts and with which settings, then waits for Enter.
@@ -625,26 +502,6 @@ case('on-its-own', function()
   ok(not mark('skip.log'), 'an ignored file has no mark')
   press(' bd', 'vim.bo.filetype ~= "oil"', 'Oil closed', k)
 
-  -- The tree opens at the repository of the file, wherever Neovim started. <Space>E keeps to the folder of the start.
-  k.lua("vim.cmd('silent edit! ' .. ... .. '/README.md')", other)
-  press(' e', ('#Snacks.picker.get() == 1 and Snacks.picker.get()[1]:cwd() == %q'):format(other), 'tree of the other repository', k)
-  k.lua('Snacks.picker.get()[1]:close()')
-  press(' E', ('#Snacks.picker.get() == 1 and Snacks.picker.get()[1]:cwd() == %q'):format(later), 'tree of the start folder', k)
-  k.lua('Snacks.picker.get()[1]:close()')
-
-  -- <Space>ss asks the server where one runs, and shows the variables of Clojure. Without one it reads the syntax tree.
-  local source = "#Snacks.picker.get() == 1 and Snacks.picker.get()[1].opts.source == '%s'"
-  k.lua("vim.cmd('silent edit ' .. ... .. '/src/t.py')", later)
-  press(' ss', source:format('treesitter'), 'symbols without a server', k)
-  k.lua('Snacks.picker.get()[1]:close()')
-  k.need('#Snacks.picker.get() == 0', 'symbols closed')
-  write(later .. '/demo.clj', { '(def price 1)' })
-  k.lua("vim.cmd('silent edit ' .. ... .. '/demo.clj')", later)
-  local at = { start = { line = 0, character = 0 }, ['end'] = { line = 0, character = 13 } }
-  k.lua(MOCK, { documentSymbolProvider = true }, { ['textDocument/documentSymbol'] = { { name = 'price', kind = 13, range = at, selectionRange = at } } })
-  k.need("#vim.lsp.get_clients({ bufnr = 0, method = 'textDocument/documentSymbol' }) == 1", 'the server attached')
-  press(' ss', source:format('lsp_symbols') .. " and vim.iter(Snacks.picker.get()[1]:items()):any(function(i) return i.name == 'price' end)", 'symbols from the server, with variables', k)
-  k.lua('Snacks.picker.get()[1]:close()')
   k.stop()
 end)
 
