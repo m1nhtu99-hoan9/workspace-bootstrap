@@ -1,6 +1,6 @@
 # Dotfiles
 
-Five configs that I want on every machine. They are copies: a small script moves them, and I say which way.
+Nine configs that I want on every machine. They are copies: a small script moves them, and I say which way.
 
 | Repository path | Live path | Scope |
 |---|---|---|
@@ -9,6 +9,8 @@ Five configs that I want on every machine. They are copies: a small script moves
 | `dotfiles/ghostty/config.ghostty` | `~/Library/Application Support/com.mitchellh.ghostty/config.ghostty` | This file only; no backups |
 | `dotfiles/zsh/.zshrc` | `~/.zshrc` | This file only |
 | `dotfiles/mise/config.toml` | `~/.config/mise/config.toml` | This file only: the tools that every folder gets |
+| `dotfiles/omp/`, `dotfiles/cursor/`, `dotfiles/copilot/` | `~/.omp/agent/`, `~/.cursor/`, `~/.copilot/` | Only these files: the agent hooks. Nothing else there is deleted |
+| `dotfiles/tokeneconomizer/config.json` | `~/.tokeneconomizer/config.json` | This file only: facts-only defaults; learned state and clone stay untouched |
 
 ## Sync changes
 
@@ -20,9 +22,46 @@ tools/dotfiles-sync.py pull nvim    # machine -> repository, then read `git diff
 tools/dotfiles-sync.py push nvim    # repository -> machine
 ```
 
-On a new Mac, `push nvim herdr ghostty zsh mise` sets up everything. Run `xcode-select --install` first: it brings Git and the Python that the script needs.
+On a new Mac, `push nvim herdr ghostty zsh mise omp cursor copilot tokeneconomizer` sets up everything. Run `xcode-select --install` first: it brings Git and the Python that the script needs.
 
 Both commands make an exact copy, so they also delete files. Nothing is lost: after a `pull`, git has the old version, and before a `push`, the live files go to `~/.local/state/dotfiles-backup/`. If both sides changed, `pull` first and use `git diff` to put back what you still want from the repository.
+
+## TokenEconomizer
+
+TokenEconomizer records recurring environment traps in a repository and delivers those facts to later sessions. This setup shares one facts-only settings file (`dotfiles/tokeneconomizer/config.json`) so `loopguard`, `toolprune`, `feedback` and `history_import` stay off across every harness, keeping TokenEconomizer's own model calls at zero.
+
+This setup requires a reviewed local build at `~/.tokeneconomizer/src` that is not published yet. A new Mac cannot install that build from this README alone until a reviewed build is published.
+
+| Harness | State | How it was tested | Limits |
+|---|---|---|---|
+| `omp` | Supported | Hook tests (`tools/tests/test_hooks.py`) and real sessions: a learned fact reached a later session | Token savings unmeasured; requires the reviewed local build at `~/.tokeneconomizer/src` |
+| Claude Code | Supported | Real sessions: a learned fact reached a later session | Project `.claude/settings.json` `TE_*` env vars can override global settings; keeps its own copy of the code |
+| Antigravity (`agy`) | Supported | Real sessions: a learned fact reached a later session | Learns from a session only after ten quiet minutes; keeps its own copy of the code |
+| GitHub Copilot (CLI and Visual Studio Code) | Alpha | Not tested in this setup | Nobody has run Copilot with this config on this machine |
+
+Always sync the facts-only settings **before** enabling any harness plugin so the first session never runs with upstream defaults:
+
+```sh
+tools/dotfiles-sync.py push tokeneconomizer
+```
+
+Then enable the harnesses you use from your reviewed local clone at `~/.tokeneconomizer/src`:
+
+- For `omp`, run `tools/dotfiles-sync.py push omp` and restart open `omp` sessions. Check with `/te status`. Remove by deleting `~/.omp/agent/hooks/pre/tokeneconomizer.ts`.
+- For Claude Code, add the local clone as a plugin marketplace (`claude plugin marketplace add ~/.tokeneconomizer/src` and `claude plugin install tokeneconomizer`). Check with `/tokeneconomizer:status`. Remove with `claude plugin uninstall tokeneconomizer` and `claude plugin marketplace remove tokeneconomizer`.
+- For Antigravity (`agy`), run the commands below. They build the plugin outside the clone. Check with `~/.tokeneconomizer/bin/te --host antigravity status`, run in a repository. Remove with `agy plugin uninstall tokeneconomizer`.
+- For GitHub Copilot (alpha, untested here), sync `tokeneconomizer` settings first, then follow upstream's `plugin/README.md` for Copilot CLI or Visual Studio Code pointing at the reviewed local clone. Check with `~/.tokeneconomizer/bin/te --host copilot status` and remove through Copilot's plugin uninstall command.
+
+```sh
+bundle=$(mktemp -d)
+git -C ~/.tokeneconomizer/src archive HEAD | tar -xf - -C "$bundle"
+(cd "$bundle" && python3 scripts/build_plugin.py --out market)
+agy plugin install "$bundle/market/tokeneconomizer"
+```
+
+After a change in the local clone, uninstall the Claude Code and Antigravity plugins and install them again.
+
+To remove TokenEconomizer completely after uninstalling harness plugins, delete `~/.tokeneconomizer`.
 
 Use the config's name in the commit: `feat(nvim):`, `feat(herdr):`, `feat(ghostty):`, `feat(zsh):` or `feat(mise):`. Small things such as a theme need no story.
 

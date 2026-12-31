@@ -1,0 +1,7 @@
+{
+  "feedback": "off",
+  "history_import": false,
+  "loopguard": "off",
+  "microskills": "envfacts",
+  "toolprune": "off"
+}

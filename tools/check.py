@@ -112,6 +112,7 @@ def check_zsh(rc_file: Path) -> list[str]:
 def check_dotfiles() -> tuple[int, str]:
     fails, skips = [], []
     tomllib.loads((ROOT / "dotfiles/herdr/config.toml").read_text())  # herdr ignores a file that does not parse
+    json.loads((ROOT / "dotfiles/tokeneconomizer/config.json").read_text())  # and TokenEconomizer would use its defaults
     mise = tomllib.loads((ROOT / "dotfiles/mise/config.toml").read_text()).get("tools", {})
     fails += [f"mise: missing {t}" for t in MISE_TOOLS if t not in mise]
 

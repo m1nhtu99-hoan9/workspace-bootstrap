@@ -117,6 +117,22 @@ class TestDotfilesSync(unittest.TestCase):
         self.assertEqual(self.zsh.read_text(), "alias a=b\n")
         self.assertTrue((self.nvim / "lua/old.lua").exists())
 
+    def test_push_puts_the_tokeneconomizer_settings_beside_its_state(self):
+        repo = self.root / "dotfiles/tokeneconomizer/config.json"
+        repo.parent.mkdir()
+        shutil.copy(SCRIPT.parent.parent / "dotfiles/tokeneconomizer/config.json", repo)
+        self.commit()
+        state = self.home / ".tokeneconomizer"
+        facts = state / "repos/key/facts.json"
+        facts.parent.mkdir(parents=True)
+        facts.write_text("learned\n")
+        self.assertEqual(self.sync("push", "tokeneconomizer").returncode, 0)
+        self.assertEqual((state / "config.json").read_bytes(), repo.read_bytes())
+        self.assertEqual(facts.read_text(), "learned\n")
+        self.env["TOKENECONOMIZER_HOME"] = str(self.home / "elsewhere")
+        self.assertEqual(self.sync("push", "tokeneconomizer").returncode, 0)
+        self.assertEqual((self.home / "elsewhere/config.json").read_bytes(), repo.read_bytes())
+
     def test_push_refuses_on_a_branch_without_the_config(self):
         self.git("rm", "-r", "--quiet", "--cached", "dotfiles/nvim")
         self.git("commit", "--quiet", "-m", "x")  # the files stay, and the branch no longer has them
