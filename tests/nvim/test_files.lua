@@ -84,10 +84,13 @@ T['the same file shows the same names wherever Neovim started, and each split na
   local billing = h.repo('billing', { ['README.md'] = { '# Billing' } })
   local function rows(cwd)
     local k = h.new_child { cwd = cwd, args = { orders .. '/src/a.lua' } }
+    -- A language server adds its mark to the status bar when it is ready, which is a different moment in each child.
+    k.lua "vim.lsp.enable({ 'lua_ls', 'clojure_lsp', 'terraformls', 'tsc' }, false); vim.lsp.stop_client(vim.lsp.get_clients(), true)"
+    k.need('#vim.lsp.get_clients() == 0', 'real language servers stopped')
     local text = "(function() vim.cmd.redraw(); local t = ''; for col = 1, vim.o.columns do t = t .. vim.fn.screenstring(%d, col) end; return t end)()"
     k.need(text:format(1) .. ":find('a.lua', 1, true) ~= nil", 'breadcrumb')
     k.need(text:format(29) .. ":find(' main ', 1, true) ~= nil", 'branch in the status bar')
-    k.need("(MiniDiff.get_buf_data(0) or {}).ref_text ~= nil", 'mini.diff read the index') -- it adds to the status bar
+    k.need('vim.b.minidiff_summary_string ~= nil', 'the change count of mini.diff, which the status bar shows')
     return k, row(k, 1), row(k, 29)
   end
   local k1, top1, bar1 = rows(orders .. '/src')
