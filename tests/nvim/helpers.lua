@@ -46,6 +46,8 @@ function M.new_child(o)
   assert(uv.fs_symlink(repo .. '/dotfiles/nvim', config))
   for _, part in ipairs { 'lazy', 'site' } do assert(uv.fs_symlink(data_home .. '/nvim/' .. part, data .. '/nvim/' .. part)) end
   local env = { XDG_CONFIG_HOME = dir .. '/config', XDG_DATA_HOME = data, XDG_STATE_HOME = state, XDG_CACHE_HOME = dir .. '/cache' }
+  -- A test never downloads: the config's installers meet a closed port, also when the plugins are the ones in use.
+  for _, k in ipairs { 'http_proxy', 'https_proxy', 'all_proxy', 'HTTPS_PROXY', 'ALL_PROXY' } do env[k] = 'http://127.0.0.1:9' end
   env = vim.tbl_extend('force', env, o.env or {})
 
   local child = MiniTest.new_child_neovim()

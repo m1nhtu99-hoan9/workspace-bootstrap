@@ -162,9 +162,10 @@ def run_nvim_suite(env: dict[str, str], domain: str | None) -> tuple[int, str]:
                 kill_tree(p.pid)
                 out, _ = p.communicate()
                 out = f"{out or ''}\nTIMEOUT after 60 s: killed {f.name} with all its Neovim children\n"
-            return f.name, p.returncode, time.monotonic() - ts, out or ""
+            out = re.sub(r"\x1b\[[0-9;]*m", "", out or "")  # the colours of mini.test hide words from a search
+            return f.name, p.returncode, time.monotonic() - ts, out
 
-    slow = 8.0 if os.environ.get("CI") else 5.0
+    slow = 8.0 if os.environ.get("CI") == "true" else 5.0
     lines, failed = [], 0
     with concurrent.futures.ThreadPoolExecutor(max_workers=min(4, os.cpu_count() or 2)) as pool:
         for name, rc, dt, out in pool.map(one, files):
