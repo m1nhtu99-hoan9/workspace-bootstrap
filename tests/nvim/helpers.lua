@@ -49,9 +49,9 @@ local FAKE_CLIPBOARD = table.concat({
   "vim.g.clipboard = { name = 'test', copy = { ['+'] = copy '+', ['*'] = copy '*' }, paste = { ['+'] = paste '+', ['*'] = paste '*' } }",
 }, ' ')
 
--- One child per file: a file that starts a second one prints a warning, because a restart belongs in
+-- One child per file: a file that starts a second one warns once, because a restart belongs in
 -- test_boot.lua, and a file should reuse its child with `_T.reset()` between cases.
-local children = 0
+local children, warned = 0, false
 
 ---Starts a child Neovim with Thomas's config, alone in a sandbox under CHECK_SANDBOX.
 ---@param o? {cwd?: string, args?: string[], env?: table<string,string>, state?: string, data?: string}
@@ -62,9 +62,12 @@ function M.new_child(o)
   for _, s in ipairs { 'config', 'state', 'cache' } do fn.mkdir(dir .. '/' .. s, 'p') end
   assert(uv.fs_symlink(cfg, dir .. '/config/nvim'))
   -- A data folder of its own: the installed plugins and parsers, but none of the pickers' history.
+  -- A restart can pass the same folder twice, so the links are made only when they are missing.
   local data = o.data or dir .. '/data'
   fn.mkdir(data .. '/nvim/snacks', 'p')
-  for _, part in ipairs { 'lazy', 'site' } do assert(uv.fs_symlink(data_home .. '/nvim/' .. part, data .. '/nvim/' .. part)) end
+  if not uv.fs_stat(data .. '/nvim/lazy') then
+    for _, part in ipairs { 'lazy', 'site' } do assert(uv.fs_symlink(data_home .. '/nvim/' .. part, data .. '/nvim/' .. part)) end
+  end
   local config = dir .. '/config/nvim'
   local args = {
     '-u', config .. '/init.lua',
@@ -89,8 +92,9 @@ function M.new_child(o)
   local child = MiniTest.new_child_neovim()
   child.start(args, { connection_timeout = WAIT })
   children = children + 1
-  if children > 1 and not vim.endswith(vim.env.CHECK_SPEC or '', 'test_boot.lua') then
-    io.stdout:write(('\nWARN  child Neovim number %d: a restart belongs in test_boot.lua\n'):format(children))
+  if children > 1 and not warned and not vim.endswith(vim.env.CHECK_SPEC or '', 'test_boot.lua') then
+    warned = true
+    io.stdout:write('\nWARN  this file started a second child Neovim; a restart belongs in test_boot.lua\n')
     io.stdout:flush()
   end
   -- As in a terminal: the plugins that wait for the screen load now.
@@ -108,6 +112,10 @@ function M.new_child(o)
     if child.wait(expr) then return end
     error(('%s\n  waited %d s for: %s\n  saw: %s'):format(what, WAIT / 1000, expr, child.lua(SEEN)), 2)
   end
+
+  ---Types keys without waiting, as a person pressing them does.
+  ---@param keys string
+  function child.input(keys) return child.api.nvim_input(keys) end
 
   ---The text on one screen row, or on the part of it that one window covers, with the count of its colours.
   ---@param r integer row
@@ -155,6 +163,16 @@ end
 ---@param msg? string
 function M.ok(cond, msg)
   if not cond then error(msg or 'failed', 2) end
+end
+
+---Presses the rows of the old contract list: {name?, keys, expr, setup?}.
+---@param child table
+---@param rows table[] {name: string|string[]?, keys: string, expr: string, setup?: string}
+function M.contracts(child, rows)
+  for _, r in ipairs(rows) do
+    if r[4] then child.lua(r[4]) end
+    M.press(child, r[2], r[3], (type(r[1]) == 'table' and r[1][1] or r[1] or r[2]) .. ' (' .. r[2] .. ')')
+  end
 end
 
 -- Git that answers to no user config, so it behaves the same on every machine.
