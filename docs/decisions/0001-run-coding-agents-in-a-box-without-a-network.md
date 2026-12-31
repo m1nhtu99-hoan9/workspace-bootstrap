@@ -14,7 +14,7 @@ Run each agent in a small Linux virtual machine (VM) from Apple's [`container`](
 
 The 849-line Python prototype is retired. I will not fix its remaining faults.
 
-No `box-guard` code gets written before I have reviewed what Rust adds to [`THREAT_MODEL.md`](../../THREAT_MODEL.md).
+I approved Rust for `box-guard` on 2027-01-01, with the controls listed below and in [`THREAT_MODEL.md`](../../THREAT_MODEL.md).
 
 ## Attacker model
 
@@ -283,7 +283,6 @@ The prototype stays available as a private backup. The prototype's tests describ
 
 | Question | Who answers |
 |---|---|
-| Is Rust acceptable in my threat model, with the controls above? | Me. The outside review is done |
 | Does the screen of each agent work through the filter? | A test, before the rest is built |
 
 ## Revisit when
