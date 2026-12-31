@@ -5,7 +5,7 @@
 
 ## Decision
 
-Run each agent in a small Linux virtual machine (VM) from Apple's [`container`](https://github.com/apple/container) 1.8.0, started with `--network none`. I call this VM the box. One Unix socket leads out of it, to a small program on the Mac.
+Run each agent in a small Linux virtual machine (VM) from Apple's [`container`](https://github.com/apple/container), started with `--network none`. I call this VM the box. One Unix socket leads out of it, to a small program on the Mac.
 
 - **Logins** stay on the Mac, behind a gateway that sends the model requests. The first gateway is the one in [omp](https://github.com/can1357/oh-my-pi), and another one can replace it. The box gets a fake key.
 - **Work** goes in and comes out as Git bundles. I review it as a separate ref before I use it.
@@ -62,7 +62,7 @@ The last three come from one promise: never lose anything the agent leaves behin
 | [Buildkite Cleanroom](https://github.com/buildkite/cleanroom) | MIT licence. Blocks the network by default | Made for repeatable builds more than for a live agent session, and needs a second tool, SporeVM | README read. **Never run** |
 | The Python prototype | Built. 52 of 53 test cases passed | Loses work, has an unsafe rescue path, works with a paid API key only | Tested and reviewed |
 
-I reject the four tools marked "never run" because, from what I read, they do not match my conditions. A rejection from reading is weaker than a test. If the design below fails, Docker Sandboxes and Matchlock are the first two to try.
+I reject the four tools marked "never run" because, from what I read, they do not match my conditions. A rejection from reading is weaker than a test. If the design below fails, Docker Sandboxes is the first to try. Matchlock is an option only on a personal machine, because it is experimental.
 
 ## Scope of the first version
 
@@ -70,15 +70,15 @@ I reject the four tools marked "never run" because, from what I read, they do no
 
 | Part | Included | Done when |
 |---|---|---|
-| Box | Apple `container` 1.8.0 with `--network none`, one Unix socket, image pinned by digest | The prototype's network isolation tests pass, and the `localhost` test below is proven |
-| `box-guard` | One Rust program with `tty` and `broker`. No `unsafe` code in the broker | omp and Claude Code are usable through the filter. The broker refuses hostile requests within its size limits, and stops a session at its request limit and at its byte limit |
+| Box | Apple `container` with `--network none`, one Unix socket, image pinned by digest | The prototype's network isolation tests pass, and the `localhost` test below is proven |
+| `box-guard` | One Rust program with `tty` and `broker`. No `unsafe` code in the broker | omp and Claude Code are usable through the filter. The broker refuses hostile requests within its size limits, refuses every tool that runs at the provider, and stops a session at its request limit and at its byte limit |
 | Logins | omp auth broker and auth gateway on the Mac, with a limited token for `box-guard`. Claude uses a paid API key | One login refresh works, no real login is found in the box, and the gateway refuses a model that is not on the token's list |
 | Memory | omp in the box runs with `memory.backend: off`, and no memory folder or service of the Mac is reachable | A session in the box adds nothing to the memory on the Mac |
 | Work coming back | The Git import script, with the corrections listed below | The script imports small commits, refuses oversized ones, and no failure deletes committed work |
-| Leaving a session | A question before a box with uncommitted changes, or with commits on other branches, is deleted | Closing the terminal, or killing the start script, deletes neither |
+| Leaving a session | A question before a box with uncommitted changes, or with commits on other branches, is deleted. The shell for commits runs behind `box-guard tty` | Closing the terminal, or killing the start script, deletes neither. A clipboard write planted in `/etc/profile` does not reach my terminal |
 | Several boxes | One socket, one broker and one Git ref for each session | Two sessions run side by side, and neither can use the other's socket |
-| Packages | A read-only folder with public npm, Bun and Python packages | A project installs from the folder, the box cannot write to it, and filling it ran no project code on the Mac |
-| Checks | `tools/check.py` limits the libraries, `build.rs` files and `unsafe` blocks | A forbidden library makes the check fail |
+| Packages | A read-only folder with public npm, Bun and Python packages | A project installs from the folder, the box cannot write to it, and filling it ran no project code on the Mac. A lockfile with another download address is refused |
+| Checks | `tools/check.py` for the lockfile and `unsafe` blocks, and a separate check with the Rust tools for `build.rs` and procedural macros | A forbidden library makes a check fail |
 
 **The `localhost` test blocks the first version.** In the prototype, neither the box nor an ordinary Apple container with a network reached the Mac's `localhost`, so nothing showed that the probe works. The new test needs both halves:
 
@@ -119,7 +119,7 @@ Not shown: the bundle that brings the project in, the omp auth broker that refre
 
 | Part | Job | Size, estimated |
 |---|---|---|
-| `box-guard broker` | Accepts four API paths, limits sizes, refuses tools that make the provider fetch web pages, writes a new request | about 200 lines of Rust, no `unsafe` |
+| `box-guard broker` | Accepts three API paths and a fixed list of headers, limits sizes, refuses tools that run at the provider, writes a new request | about 200 lines of Rust, no `unsafe` |
 | `box-guard tty` | Passes on only known screen codes, so the box cannot write my clipboard | about 220 lines of Rust |
 | Shell scripts | Start the box, import the work, run `socat` | about 105 lines |
 | Image and model settings | Fixed versions of the agents and tools | about 35 lines |
@@ -132,9 +132,12 @@ The four libraries used by `box-guard` are `vte`, `libc`, `httparse` and `serde_
 
 The `box-guard` broker does not depend on omp. The OpenTelemetry Collector, a program that receives monitoring data, works in a similar way: programs send it data in one standard format, and its configuration decides which backend receives it. The broker needs a gateway that offers:
 
-- HTTP/1.1 on the Mac's loopback, with a Bearer token.
+- HTTP/1.1 on the Mac's loopback, with a token.
 - The Anthropic format at `/v1/messages`, and the OpenAI format at `/v1/responses` and `/v1/chat/completions`.
-- Only when omp is the gateway: omp's own format at `/v1/pi/stream`.
+
+The broker does not accept omp's own format, `/v1/pi/stream`. That format would need a second parser at the security boundary, and by its documentation omp can use the standard formats instead. Not tested yet.
+
+Agents send their key in different headers. Claude Code can use `x-api-key`, and others use `Authorization: Bearer`. The broker accepts the fake key in both, removes it, and adds the real token in the header that the gateway expects.
 
 | Gateway | When | State |
 |---|---|---|
@@ -148,7 +151,17 @@ The broker's list of allowed paths matters for every gateway. By its documentati
 
 **Claude uses a paid API key.** [Anthropic's terms](https://code.claude.com/docs/en/legal-and-compliance) reserve subscription logins for its own apps, and say that developers may not "collect, store, or intermediate" them. So I do not put my Claude subscription behind any gateway.
 
+### Requests that make the provider go online
+
+The box has no network, but the model provider has one. A request can ask the provider to open an address that the attacker chose, and the address can carry stolen text. So the broker passes on only what it knows:
+
+- **Tools:** only tools that the agent runs itself. The broker refuses `web_fetch`, `web_search`, remote MCP servers (`mcp_servers` and `type: "mcp"`), and every other tool that runs at the provider.
+- **Images and files:** only their content. The broker refuses a web address in their place.
+- **Headers:** only those on a fixed list. The broker drops the rest, and also each unknown value in `anthropic-beta`, because such values can switch on new features at the provider.
+
 ### The screen
+
+Every interactive shell in the box runs behind `box-guard tty`, not only the agent. This includes the shell for commits at the end of a session. Otherwise an attacker could change `/etc/profile` or the `git` program in the box, and send codes to my terminal when I open that shell.
 
 `box-guard tty` reads the agent's output with the state machine of the `vte` library and passes on only the codes on its list. The filter drops terminal queries, clipboard writes (`OSC 52`), links (`OSC 8`), device control strings (DCS), application program commands (APC), and the 8-bit control set (C1). DCS and APC codes can carry a command for the terminal. The Kitty keyboard codes stay, because the agents use them for shortcuts. I have read this draft but not run it.
 
@@ -168,11 +181,13 @@ Uncommitted changes detected. Drop into a shell in the box to commit, or destroy
 
 If other branches have commits of their own, I get the same choice, with the number of commits.
 
-- **The shell opens inside the box.** I commit or merge there, and the work leaves in the Git bundle as usual.
+- **The shell opens inside the box, behind `box-guard tty`.** I commit or merge there, and the work leaves in the Git bundle as usual.
 - **No answer means no deletion.** If the terminal closes or the start script crashes, the box stays, and the next start names it. If the agent stops at a rate limit, I get the question.
 - **The box can send a false or endless answer.** For both questions, the start script reads a few kilobytes at most, stops waiting after a few seconds, and never prints the answer unfiltered. No usable answer counts as uncommitted changes.
 
 ### Work coming back
+
+The start script counts the bytes of the bundle while they arrive, and stops at a fixed limit. Without that limit, the box could fill the Mac's disk before any check runs. A bundle over the limit counts as no bundle, so the box stays.
 
 The import script, `lib/git-quarantine-pull.sh`, first fetches the bundle into a temporary repository, made with `git clone --bare --shared`. The import script turns hooks off with `core.hooksPath=/dev/null`, limits the size of each written file with `ulimit -f`, and checks every object with `fsckObjects=true`. For each symlink and submodule it prints a line that starts with `AUDIT:`.
 
@@ -183,6 +198,12 @@ I ran the draft on 2027-01-01. The draft ran no planted hook, refused a commit t
 Packages come from `~/.cache/agent-box`, a folder on the Mac that the box can only read. The folder holds downloaded packages and nothing else. My normal package folders stay out, because they can contain logins.
 
 Filling the folder must never run code from the project on my Mac. A second, disposable container does the download. The container has a network, but no login, no socket and no source code: it gets only the package list and the lockfile. Install scripts and source builds stay off there too (`--ignore-scripts` for npm and Bun, `--only-binary=:all:` for pip).
+
+The package list and the lockfile come from the project, so they can be hostile. They could make the container call an attacker's server or a system inside a company network, or put a bad package into the folder that all boxes share. Before the container starts, a script on the Mac checks both files:
+
+- **Addresses:** it refuses every download address outside the official public registries, every `git+` source and every direct link to an archive.
+- **Registry:** the container gets the official registry as a fixed setting, because some lockfiles, such as Bun's, name no address for normal packages.
+- **Private networks:** the container must not reach private or link-local addresses. How to block them is still open: in the prototype's tests, an ordinary Apple container reached the router and the Mac's network services.
 
 On the Mac, `--ignore-scripts` and `--only-binary=:all:` alone are not enough. GitHub [warns](https://github.blog/changelog/2026-02-18-npm-bulk-trusted-publishing-config-and-script-security-now-generally-available) that a package installed from Git can still run code with `--ignore-scripts`.
 
@@ -211,7 +232,7 @@ An outside review looked at what Rust and two long-running login services add to
 | Risk | Rule |
 |---|---|
 | A library runs code on my Mac while it compiles, through its `build.rs` | Pin the exact compiler in `rust-toolchain.toml` with the `minimal` profile. Commit `Cargo.lock` and build with `--locked` |
-| An update adds more such code without notice | `tools/check.py` allows no procedural macros, limits the number of libraries, and accepts a `build.rs` only from a fixed list |
+| An update adds more such code without notice | `tools/check.py` stays fast and needs only Python. It limits the number of libraries in `Cargo.lock`, accepts only the public registry as their source, and counts `unsafe` blocks. `Cargo.lock` does not show procedural macros or `build.rs` files, so `cargo metadata` checks those in the build script and in a CI job that runs only for `box-guard` changes |
 | A memory error in the part that reads hostile requests | `broker.rs` starts with `#![forbid(unsafe_code)]`. Calls to the operating system stay in `tty.rs`, in a limited number of `unsafe` blocks |
 | I fix a fault and keep running the old program | Never commit a compiled program. The start script compares a hash of the source with the hash from the last build, and stops if they differ |
 | A crash leaves my terminal unusable | The start script always resets the terminal when it ends |
@@ -224,7 +245,7 @@ An outside review looked at what Rust and two long-running login services add to
 | A fault in `box-guard` exposes the logins themselves | `box-guard` gets its own limited token from `omp auth-gateway serve --clients`, which names the allowed models. `box-guard` never gets the gateway's main token, or the auth broker's token, which can read the live access tokens |
 | The gateway uses my Claude subscription by accident | Never add a Claude subscription to the auth broker. A pool file also hides Claude subscription logins from the gateway and leaves only the API key |
 | A hostile project writes false facts into my agents' long-term memory | Set `memory.backend: off` in the box. Never mount the Mac's memory databases, and never pass requests on to a memory service |
-| The agent opens a channel that `box-guard` cannot check | Block `/v1/tunnel`, and refuse every request to switch to a WebSocket |
+| The agent opens a channel that `box-guard` cannot check | Accept only the three standard paths, and refuse every request to switch to a WebSocket |
 | Stopping the auth broker during a refresh makes a login unusable | Give it at least 130 seconds to stop. By its documentation, it waits up to 125 seconds for a refresh |
 
 **Filling the box**
@@ -234,6 +255,7 @@ An outside review looked at what Rust and two long-running login services add to
 | A changed base image or agent package brings hostile code into every session | Pin the base image by its SHA-256 digest, and each agent by version. Rebuild only when I decide to |
 | The package folder leaks a login or a private package | Fill it only with public package files. Refuse npm, Cargo and other login files |
 | Filling the package folder runs a project's code on my Mac | Download in a disposable container that has a network and nothing of mine |
+| A hostile lockfile makes that container call other servers, or puts a bad package into the shared folder | Accept only the official registries, and block private networks |
 
 ## Consequences
 
