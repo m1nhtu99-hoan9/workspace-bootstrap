@@ -61,8 +61,6 @@ def xdg_env(work: Path, data: Path) -> dict[str, str]:
     return os.environ | {"XDG_CONFIG_HOME": str(cfg), "XDG_DATA_HOME": str(data), "XDG_STATE_HOME": str(work / "st"), "XDG_CACHE_HOME": str(work / "ch")}
 
 
-
-
 def check_cache_dir() -> Path:
     return Path(os.environ.get("CHECK_CACHE_DIR", Path(os.environ.get("XDG_CACHE_HOME", tempfile.gettempdir())) / "dotfiles-check-data"))
 

@@ -145,8 +145,23 @@ test('Back undoes a filter and a sheet change, and reload keeps my view', async 
   });
 });
 
+test('Back undoes a filter and leaves the focus on it', async ({ page }) => {
+  const git = page.getByTestId(T.groupChoice('git')).locator('input');
+  for (const control of [git, page.getByTestId(T.filterWeek), page.getByTestId(T.filterNoServer), page.getByTestId(T.filterStory)]) {
+    await test.step(`When I turn on ${control} and go Back, then it is off and still has the focus`, async () => {
+      await page.goto(url());
+      await control.focus();
+      await page.keyboard.press('Space');
+      await expect.soft(control).toBeChecked();
+      await page.goBack();
+      await expect.soft(control).not.toBeChecked();
+      await expect.soft(control).toBeFocused();
+    });
+  }
+});
+
 test('a bookmarked story opens on its sheet and in view', async ({ page }) => {
-  for (const size of [{ width: 1440, height: 900 }, { width: 720, height: 900 }, { width: 390, height: 844 }]) {
+  for (const size of [{ width: 1440, height: 900 }, { width: 720, height: 900 }, { width: 720, height: 500 }, { width: 390, height: 844 }]) {
     await test.step(`Given a ${size.width}x${size.height} window`, () => page.setViewportSize(size));
     await test.step('When I open a lazygit story bookmark', () => page.goto(url('#open=lg-rec-fix-last')));
     await test.step('Then lazygit shows it on screen', async () => {
@@ -157,7 +172,7 @@ test('a bookmarked story opens on its sheet and in view', async ({ page }) => {
 });
 
 test('a contents link puts the heading below the search bar and marks where I am', async ({ page }) => {
-  for (const size of [{ width: 1440, height: 900 }, { width: 720, height: 900 }, { width: 390, height: 844 }]) {
+  for (const size of [{ width: 1440, height: 900 }, { width: 720, height: 900 }, { width: 720, height: 500 }, { width: 390, height: 844 }]) {
     await test.step(`Given a ${size.width}x${size.height} window`, () => page.setViewportSize(size));
     await test.step('When I pick Git in the contents', async () => {
       await page.goto(url());
