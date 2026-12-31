@@ -1,6 +1,7 @@
 # 0001: Run coding agents in a box without a network
 
-- Status: Proposed, 2026-12-31. I have decided to retire the Python prototype. The replacement is a design only, and none of it is built
+- Status: Proposed, 2026-12-31, revised 2027-01-01. I have decided to retire the Python prototype. The replacement is a design only, and none of it is built
+- On hold: which agent runs first, and how the agents log in. I am comparing omp, pi, opencode and plain API keys. Where the text below names omp, it describes the current candidate
 - Scope: running omp and Claude Code on my Mac for work on code I do not fully trust. Copilot comes later.
 
 ## Decision
@@ -9,12 +10,20 @@ Run each agent in a small Linux virtual machine (VM) from Apple's [`container`](
 
 - **Logins** stay on the Mac, in the auth broker and auth gateway that [omp](https://github.com/can1357/oh-my-pi) already has. The box gets a fake key.
 - **Work** goes in and comes out as Git bundles. I review it as a separate ref before I use it.
-- **Whatever is not committed is lost.** The box is deleted as soon as the committed work is on the Mac.
+- **Only the commits on the current branch come back.** If files are not committed when I leave, or another branch has commits of its own, the start script asks me before it deletes the box.
 - **Custom code** is limited to a Rust program called `box-guard` and three short shell scripts.
 
 The 849-line Python prototype is retired. I will not fix its remaining faults.
 
 No `box-guard` code gets written before I have reviewed what Rust adds to [`THREAT_MODEL.md`](../../THREAT_MODEL.md).
+
+## Attacker model
+
+- **The attacker** controls everything inside the box, as root. The attacker can be an agent that followed hidden instructions, or a package that the agent started.
+- **The attacker wants** my secrets, my logins, a way to the network, or code that runs on my Mac later.
+- **The attacker can send bytes** through four openings: the screen, the Unix socket, the Git bundle, and its answers to the start script.
+- I trust macOS and Apple's `container`, which keep the VM closed.
+- The attacker model leaves out a program that already runs on my Mac as me. The program can read my files and use my logins without any box.
 
 ## Context
 
@@ -32,7 +41,7 @@ The prototype showed which parts work. All tests used a fake key and an imitatio
 | Question | Result |
 |---|---|
 | Can the box reach the internet, the router or the Mac's network services? | No. An ordinary container could |
-| Can the box reach the Mac's `localhost`? | Not proven. An ordinary container could not reach it either |
+| Can the box reach the Mac's `localhost`? | Not proven. An ordinary Apple container with a network could not reach it either |
 | Does a planted Git hook or setting come back in a bundle? | No. All six planted items ran with a shared folder |
 | Does Claude Code work through one socket? | Yes, with its normal screen |
 | Does the tool keep work that the agent left behind? | Not reliably. A review of the final version reproduced five ways to lose it |
@@ -62,12 +71,21 @@ I reject the four tools marked "never run" because, from what I read, they do no
 
 | Part | Included | Done when |
 |---|---|---|
-| Box | Apple `container` 1.8.0 with `--network none`, one Unix socket, image pinned by digest | The prototype's network isolation tests pass |
-| `box-guard` | One Rust program with `tty` and `broker`. No `unsafe` code in the broker | omp and Claude Code are usable through the filter, and the broker refuses hostile requests within its size limits |
+| Box | Apple `container` 1.8.0 with `--network none`, one Unix socket, image pinned by digest | The prototype's network isolation tests pass, and the `localhost` test below is proven |
+| `box-guard` | One Rust program with `tty` and `broker`. No `unsafe` code in the broker | omp and Claude Code are usable through the filter. The broker refuses hostile requests within its size limits, and stops a session at its request limit and at its byte limit |
 | Logins | omp auth broker and auth gateway on the Mac | One login refresh works, and no real login is found in the box |
 | Work coming back | The Git import script, with the corrections listed below | The script imports small commits, refuses oversized ones, and no failure deletes committed work |
-| Packages | A read-only folder with public npm, Bun and Python packages | A project installs from the folder, and the box cannot write to it |
+| Leaving a session | A question before a box with uncommitted changes, or with commits on other branches, is deleted | Closing the terminal, or killing the start script, deletes neither |
+| Several boxes | One socket, one broker and one Git ref for each session | Two sessions run side by side, and neither can use the other's socket |
+| Packages | A read-only folder with public npm, Bun and Python packages | A project installs from the folder, the box cannot write to it, and filling it ran no project code on the Mac |
 | Checks | `tools/check.py` limits the libraries, `build.rs` files and `unsafe` blocks | A forbidden library makes the check fail |
+
+**The `localhost` test blocks the first version.** In the prototype, neither the box nor an ordinary Apple container with a network reached the Mac's `localhost`, so nothing showed that the probe works. The new test needs both halves:
+
+1. A listener on the Mac's `localhost` logs every connection. The probe reaches it from a Colima VM, which reached the Mac's `localhost` in the earlier test.
+2. The same probe, run as root in the box, leaves no entry in that log.
+
+Until both hold, the box gets no real login and no untrusted code.
 
 **Later, only when I miss it:**
 
@@ -76,9 +94,9 @@ I reject the four tools marked "never run" because, from what I read, they do no
 | `--allow-pkg-get`, a proxy that downloads packages during a session | The proxy opens a way out of the box. First I want to know how often the package folder is not enough |
 | The standalone Copilot CLI | The CLI needs its own connection to GitHub, past the login gateway. Whether Copilot works through omp is not tested yet |
 | Rust projects in the box | Cargo writes to its own folder, so it needs a separate copy of the packages |
-| Touch ID | It protected a paid key in the prototype |
+| Touch ID | Touch ID protected a stored key from other programs on the Mac, and those are out of scope |
 
-**Not planned:** searching for work that was not committed, and keeping a box to rescue such work. A box is kept only when committed work could not be brought back.
+**Not planned:** copying uncommitted files to the Mac, and searching the box for stashes, ignored files or commits that no branch holds.
 
 ## Design
 
@@ -110,32 +128,71 @@ Two programs here are called a broker. The omp auth broker stores and refreshes 
 
 The four libraries used by `box-guard` are `vte`, `libc`, `httparse` and `serde_json`. The gateway makes the connection to the provider, so `box-guard` has no encryption code.
 
-Packages come from a folder on the Mac that the box can only read. It holds downloaded packages and nothing else. My normal package folders stay out, because they can contain logins.
+### The screen
+
+`box-guard tty` reads the agent's output with the state machine of the `vte` library and passes on only the codes on its list. The filter drops terminal queries, clipboard writes (`OSC 52`), links (`OSC 8`), device control strings (DCS), application program commands (APC), and the 8-bit control set (C1). DCS and APC codes can carry a command for the terminal. The Kitty keyboard codes stay, because the agents use them for shortcuts. I have read this draft but not run it.
+
+### Limits for each session
+
+The broker counts the requests and bytes of each session. At either limit it refuses further requests and says why, so an agent stuck in a loop cannot use up my plan or my budget. I set both limits after measuring a few normal sessions.
+
+Each session has its own socket, `/tmp/abx.<id>/b.sock`, in a folder that only I can open (`0700`). Each session also has its own broker and its own ref, `refs/sandboxes/<name>`, so several boxes can run at the same time.
+
+### Leaving a session
+
+When the agent ends, the start script asks the box two things: its `git status`, and how many commits on other branches are missing from the current one (`git rev-list --count --branches --not HEAD`). If something is not committed, I see:
+
+```text
+Uncommitted changes detected. Drop into a shell in the box to commit, or destroy the box?
+```
+
+If other branches have commits of their own, I get the same choice, with the number of commits.
+
+- **The shell opens inside the box.** I commit or merge there, and the work leaves in the Git bundle as usual.
+- **No answer means no deletion.** If the terminal closes or the start script crashes, the box stays, and the next start names it. If the agent stops at a rate limit, I get the question.
+- **The box can send a false or endless answer.** For both questions, the start script reads a few kilobytes at most, stops waiting after a few seconds, and never prints the answer unfiltered. No usable answer counts as uncommitted changes.
+
+### Work coming back
+
+The import script, `lib/git-quarantine-pull.sh`, first fetches the bundle into a temporary repository, made with `git clone --bare --shared`. The import script turns hooks off with `core.hooksPath=/dev/null`, limits the size of each written file with `ulimit -f`, and checks every object with `fsckObjects=true`. For each symlink and submodule it prints a line that starts with `AUDIT:`.
+
+I ran the draft on 2027-01-01. The draft ran no planted hook, refused a commit that contained a `.git` folder, and reported the symlink and the submodule. Without these settings, Git ran the hook and accepted the commit.
+
+### Packages
+
+Packages come from `~/.cache/agent-box`, a folder on the Mac that the box can only read. The folder holds downloaded packages and nothing else. My normal package folders stay out, because they can contain logins.
+
+Filling the folder must never run code from the project on my Mac. A second, disposable container does the download. The container has a network, but no login, no socket and no source code: it gets only the package list and the lockfile. Install scripts and source builds stay off there too (`--ignore-scripts` for npm and Bun, `--only-binary=:all:` for pip).
+
+On the Mac, `--ignore-scripts` and `--only-binary=:all:` alone are not enough. GitHub [warns](https://github.blog/changelog/2026-02-18-npm-bulk-trusted-publishing-config-and-script-security-now-generally-available) that a package installed from Git can still run code with `--ignore-scripts`.
 
 ## What must change before this is built
 
-I had the draft checked on 2026-12-31. These points are requirements for the first version:
+I had the draft checked on 2026-12-31 and 2027-01-01.
 
 | Finding | Status | Needed |
 |---|---|---|
 | The export command names a commit and no branch, so Git refuses to make the bundle | Tested, fails | Export `HEAD` |
 | The size check adds up object IDs. It let 600 MB of zeros through, and refused five tiny files in 22 of 90 tries | Tested, fails | Add `--no-object-names` to `git rev-list`. With it, the script imported the tiny files in 60 of 60 tries and refused the zeros |
 | A failed export or import ends the script, and the clean-up deletes the box and the commits | Read in the draft | Delete the box only after the import has worked. If the import fails, keep the bundle file and delete the box. If there is no bundle, stop the box, keep it and say so |
+| `ulimit -f` does not stop a small bundle that unpacks to a huge file. `ulimit -f` let 100 MB of zeros through | Tested | Keep the check of the total unpacked size. The check refused the zeros |
+| The script warns about uncommitted changes and deletes the box anyway | Read in the draft | Ask first, as "Leaving a session" describes |
+| The script limits the box's `git status` answer to five lines, but not in bytes. In a separate test on the Mac, an endless line passed 878 MB in two seconds | Tested without a box | Limit the answer in bytes and in time |
 | The list of files to review misses hooks folders, `package.json`, `mise.toml`, `Makefile`, CI files and `AGENTS.md` | Tested, they come through without a remark | Show every changed file |
-| The omp auth broker and gateway exist in 19.8.14 | Commands present. Not set up here | Set up both, and test one login refresh |
-| Claude Code's tool search fails through the gateway | [Open bug](https://github.com/can1357/oh-my-pi/issues/23827) | Test with `ENABLE_TOOL_SEARCH=false` |
+| The omp auth broker and gateway exist | Commands present. Not set up here | Set up both, and test one login refresh |
+| Claude Code's tool search fails through the gateway | [Open bug](https://github.com/can1357/oh-my-pi/issues/23827) | Test with tool search switched off |
 
 ## Controls for Rust and the login gateway
 
-An outside review looked at what Rust and two long-running login services add to my threat model. These rules belong to the first version, and move into `THREAT_MODEL.md` when `box-guard` is built. None of them exists yet.
+An outside review looked at what Rust and two long-running login services add to my threat model. The rules in the tables below belong to the first version, and none of them exists yet. The exact versions, library names and limits are in [`THREAT_MODEL.md`](../../THREAT_MODEL.md#planned-controls-for-the-agent-box).
 
 **Building `box-guard`**
 
 | Risk | Rule |
 |---|---|
 | A library runs code on my Mac while it compiles, through its `build.rs` | Pin the exact compiler in `rust-toolchain.toml` with the `minimal` profile. Commit `Cargo.lock` and build with `--locked` |
-| An update adds more such code without notice | `tools/check.py` allows no procedural macros, at most 12 libraries, and a `build.rs` only in `libc`, `httparse`, `serde_json`, `serde_core` and `zmij` |
-| A memory error in the part that reads hostile requests | `broker.rs` starts with `#![forbid(unsafe_code)]`. Calls to the operating system stay in `tty.rs`, in at most 12 `unsafe` blocks |
+| An update adds more such code without notice | `tools/check.py` allows no procedural macros, limits the number of libraries, and accepts a `build.rs` only from a fixed list |
+| A memory error in the part that reads hostile requests | `broker.rs` starts with `#![forbid(unsafe_code)]`. Calls to the operating system stay in `tty.rs`, in a limited number of `unsafe` blocks |
 | I fix a fault and keep running the old program | Never commit a compiled program. The start script compares a hash of the source with the hash from the last build, and stops if they differ |
 | A crash leaves my terminal unusable | The start script always resets the terminal when it ends |
 
@@ -154,17 +211,17 @@ An outside review looked at what Rust and two long-running login services add to
 |---|---|
 | A changed base image or agent package brings hostile code into every session | Pin the base image by its SHA-256 digest, and each agent by version. Rebuild only when I decide to |
 | The package folder leaks a login or a private package | Fill it only with public package files. Refuse npm, Cargo and other login files |
-
-The review's list of libraries with a `build.rs` left out `httparse`. Version 1.10.1 has a `build.rs`, so I added it.
+| Filling the package folder runs a project's code on my Mac | Download in a disposable container that has a network and nothing of mine |
 
 ## Consequences
 
-- **I must commit before I leave a session.** Uncommitted files, stashes and anything outside the project are deleted. I accept this, because the search for leftover work caused the worst faults.
+- **I must commit before I destroy a box.** The start script asks about uncommitted changes and about commits on other branches. Stashes, ignored files, commits that no branch holds and anything outside the project are deleted without a question. I accept this, because the search for leftover work caused the worst faults.
+- **Boxes can pile up.** A box without an answer stays on the disk until I decide.
 - **New packages need a step on the Mac first.** The agent cannot download one.
-- **The gateway accepts any program that has its token.** A program that already runs on my Mac as me can read the token and use my logins.
+- **The gateway accepts any program that has its token.** The attacker model leaves out programs that already run on my Mac as me, and those can read the token.
 - **The model provider still sees everything** that the agent reads.
 - **Harmful code can still arrive in a commit.** It runs if I check it out and start it.
-- **I drop Touch ID.** It guarded one paid key on disk. The logins in the omp broker do not have that lock.
+- **I drop Touch ID.** Touch ID guarded a stored key against other programs on my Mac, and those are out of scope. Against an attacker in the box, Touch ID added nothing, because the key never entered the box.
 - **Rust is new here.** The pinned libraries can still run their own code on my Mac when I build. Each update needs a look at the changes.
 
 ## How to undo it
@@ -186,6 +243,6 @@ The prototype stays available as a private backup. The prototype's tests describ
 ## Revisit when
 
 - A maintained open-source tool runs several agents in a VM and refreshes their logins on the Mac.
-- Custom code passes 600 lines, counted over all files. Then stop and compare tools again.
-- I lose committed work once, or lose uncommitted work more than twice.
+- Custom code passes 1,200 lines, counted over all files without tests. Then stop and compare tools again. The estimate is about 560 lines, and the earlier limit of 600 left only 7% for surprises.
+- I lose a commit that a branch still held, even once, or lose uncommitted work more than twice.
 - Apple's `container` changes how `--network none` or socket mounts work.

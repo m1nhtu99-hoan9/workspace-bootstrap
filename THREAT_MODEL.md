@@ -1,7 +1,7 @@
 ---
 status: needs-re-review # agent-draft | needs-re-review | reviewed
 reviewed_at: 2026-12-30 # date set by Thomas only
-scope: dotfiles, tools, skills, proposed-ci
+scope: dotfiles, tools, skills, proposed-ci, proposed-agent-box
 review_triggers:
   - new download, plugin build hook, or symlink
   - CI gains secrets, write scope, or deploy
@@ -60,6 +60,18 @@ Rows cover Spoofing, Tampering, Repudiation, Information Disclosure, Denial of S
 
 The Application Security Verification Standard (ASVS) targets web services, not local dotfiles. Supply-chain Levels for Software Artifacts (SLSA) provenance does not apply without published artifacts, while dependency checksums and lockfiles still apply.
 
+## Planned controls for the agent box
+
+[Decision 0001](docs/decisions/0001-run-coding-agents-in-a-box-without-a-network.md) proposes a box without a network for coding agents. Nothing here is built, so no row above relies on it. This section holds the exact versions and limits, because they change more often than the decision. The login rows wait for the choice of login service.
+
+| Item | Planned value | State |
+|---|---|---|
+| Libraries in `box-guard` | At most 12 in total, no procedural macros | **Not built** |
+| Libraries that may run a `build.rs` | `libc`, `httparse`, `serde_json`, `serde_core`, `zmij`. The outside review left out `httparse`, but version 1.10.1 has one | **Not built** |
+| `unsafe` code | None in `broker.rs`. At most 12 blocks in `tty.rs` | **Not built** |
+| Login service | omp 19.8.14 has the `auth-broker` and `auth-gateway` commands | **On hold** |
+| Claude Code through the gateway | Start with `ENABLE_TOOL_SEARCH=false`, because of an [open bug](https://github.com/can1357/oh-my-pi/issues/23827) | **On hold**, not tested |
+
 ## Verification commands
 
 Run from the repository root:
@@ -77,3 +89,4 @@ python3 -I tools/leak-scan.py
 | 2026-12-30 | agent | Initial draft for dotfiles, `tools/check.py`, and proposed CI. |
 | 2026-12-30 | Thomas | Signed off `Proposed: accept` items as `Accepted`, renamed the check script to `tools/check.py`, enabled merge-only CI workflow with Markdown link check. |
 | 2026-12-31 | agent | Added multi-harness TokenEconomizer (`omp`, Claude Code, Antigravity) to `mac-supply-chain` and the nono trial result to `agent-permissions`. |
+| 2027-01-01 | agent | Added planned versions and limits for the proposed agent box, moved from decision 0001. |
