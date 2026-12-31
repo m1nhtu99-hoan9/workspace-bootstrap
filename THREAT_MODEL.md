@@ -72,7 +72,7 @@ omp on the Mac is part of the trusted base: it is already installed for trusted 
 | Libraries that may run a `build.rs` | `libc`, `httparse`, `serde_json`, `serde_core`, `zmij`. The outside review left out `httparse`, but version 1.10.1 has one | **Not built** |
 | `unsafe` code | None in `broker.rs`. At most 12 blocks in `tty.rs` | **Not built** |
 | Login service | omp 19.8.14, `auth-broker` and `auth-gateway`, started on the Mac's loopback only | **Not set up** |
-| Token for `box-guard` | A client entry in the file for `omp auth-gateway serve --clients`, with `models` set. Never `auth-gateway.token` or `auth-broker.token`. No `accounts` entry, because with one omp never uses a stored API key for that client | **Not set up** |
+| Token for `box-guard` | A client entry in the file for `omp auth-gateway serve --clients`, with `models` set. Never `auth-gateway.token` or `auth-broker.token`. The entry must not contain `accounts`: a client with an `accounts` list can never use a stored API key | **Not set up** |
 | Claude login | A paid API key. The file in `OMP_AUTH_BROKER_ACCOUNT_POOL_FILE` holds `"anthropic": {"accounts": [], "apiKeys": true}`, so the gateway cannot see a Claude subscription | **Not set up** |
 | Memory in the box | `memory.backend: off`. No mount of, and no route to, the Mac's Mnemopi, Hindsight or local memory | **Not built** |
 | omp's WebSocket tunnel | `providers.deltaTunnel: false` in the box. The broker refuses `/v1/tunnel` anyway | **Not built** |

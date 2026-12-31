@@ -92,7 +92,7 @@ Until both hold, the box gets no real login and no untrusted code.
 | Item | Why it waits |
 |---|---|
 | `--allow-pkg-get`, a proxy that downloads packages during a session | The proxy opens a way out of the box. First I want to know how often the package folder is not enough |
-| The standalone Copilot CLI | With its own model provider, the CLI should fit the gateway contract below: `COPILOT_OFFLINE=true`, and `COPILOT_PROVIDER_BASE_URL` set to the address in the box. Not tested. Only the login of a GitHub Copilot seat needs a separate way out, through `HTTPS_PROXY` |
+| The standalone Copilot CLI | With its own model provider, the CLI should fit the upstream gateway contract: `COPILOT_OFFLINE=true`, and `COPILOT_PROVIDER_BASE_URL` set to the address in the box. Not tested. Only the login of a GitHub Copilot seat needs a separate way out, through `HTTPS_PROXY` |
 | Rust projects in the box | Cargo writes to its own folder, so it needs a separate copy of the packages |
 | Touch ID | Touch ID protected a stored key from other programs on the Mac, and those are out of scope |
 
@@ -130,11 +130,11 @@ The four libraries used by `box-guard` are `vte`, `libc`, `httparse` and `serde_
 
 ### Upstream gateway contract
 
-The `box-guard` broker does not depend on omp. The OpenTelemetry Collector works in a similar way: programs send one standard format, and the configuration decides which backend receives it. The broker needs a gateway that offers:
+The `box-guard` broker does not depend on omp. The OpenTelemetry Collector, a program that receives monitoring data, works in a similar way: programs send it data in one standard format, and its configuration decides which backend receives it. The broker needs a gateway that offers:
 
 - HTTP/1.1 on the Mac's loopback, with a Bearer token.
-- `/v1/messages` in the Anthropic format, and `/v1/responses` and `/v1/chat/completions` in the OpenAI format.
-- `/v1/pi/stream`, only when omp is the gateway. It carries omp's own format.
+- The Anthropic format at `/v1/messages`, and the OpenAI format at `/v1/responses` and `/v1/chat/completions`.
+- Only when omp is the gateway: omp's own format at `/v1/pi/stream`.
 
 | Gateway | When | State |
 |---|---|---|
@@ -142,11 +142,11 @@ The `box-guard` broker does not depend on omp. The OpenTelemetry Collector works
 | [agentgateway](https://agentgateway.dev/docs/standalone/latest/documentation/llm/about/), a Rust program from the Linux Foundation | omp is blocked, and API keys are allowed | Documentation read. **Never run** |
 | A company's own model gateway | A client's laptop with strict rules | Must offer the paths above |
 
-If IT blocks omp, I change the gateway's address, its token and the model names. Apple's `container`, `box-guard` and `lib/git-quarantine-pull.sh` stay the same. No second gateway has been tested yet.
+If a company does not allow omp, I change the gateway's address, its token and the model names. Apple's `container`, `box-guard` and `lib/git-quarantine-pull.sh` stay the same. No second gateway has been tested yet.
 
 The broker's list of allowed paths matters for every gateway. By its documentation, agentgateway passes an unknown path on to the provider instead of refusing it.
 
-**Claude uses a paid API key.** [Anthropic's terms](https://code.claude.com/docs/en/legal-and-compliance) reserve subscription logins for its own apps, and say that developers may not "collect, store, or intermediate" them. So I do not put my Claude subscription behind any gateway. The API key stays on the Mac, like the other logins.
+**Claude uses a paid API key.** [Anthropic's terms](https://code.claude.com/docs/en/legal-and-compliance) reserve subscription logins for its own apps, and say that developers may not "collect, store, or intermediate" them. So I do not put my Claude subscription behind any gateway.
 
 ### The screen
 
@@ -188,7 +188,7 @@ On the Mac, `--ignore-scripts` and `--only-binary=:all:` alone are not enough. G
 
 ## What must change before this is built
 
-I had the draft checked on 2026-12-31 and 2027-01-01.
+I had the draft checked on 2026-12-31 and 2027-01-01. These points are requirements for the first version:
 
 | Finding | Status | Needed |
 |---|---|---|
@@ -220,7 +220,7 @@ An outside review looked at what Rust and two long-running login services add to
 
 | Risk | Rule |
 |---|---|
-| A web page or a program without the token uses my logins | Never start the services with `--no-auth` or `--trust-proxy-headers`. Listen on the Mac's loopback only |
+| A web page or a program without a token uses my logins | Never start the services with `--no-auth` or `--trust-proxy-headers`. Listen on the Mac's loopback only |
 | A fault in `box-guard` exposes the logins themselves | `box-guard` gets its own limited token from `omp auth-gateway serve --clients`, which names the allowed models. `box-guard` never gets the gateway's main token, or the auth broker's token, which can read the live access tokens |
 | The gateway uses my Claude subscription by accident | Never add a Claude subscription to the auth broker. A pool file also hides Claude subscription logins from the gateway and leaves only the API key |
 | A hostile project writes false facts into my agents' long-term memory | Set `memory.backend: off` in the box. Never mount the Mac's memory databases, and never pass requests on to a memory service |
@@ -240,7 +240,7 @@ An outside review looked at what Rust and two long-running login services add to
 - **I must commit before I destroy a box.** The start script asks about uncommitted changes and about commits on other branches. Stashes, ignored files, commits that no branch holds and anything outside the project are deleted without a question. I accept this, because the search for leftover work caused the worst faults.
 - **Boxes can pile up.** A box without an answer stays on the disk until I decide.
 - **New packages need a step on the Mac first.** The agent cannot download one.
-- **The gateway accepts any program that has its token.** The attacker model leaves out programs that already run on my Mac as me, and those can read the token.
+- **The gateway accepts any program that has one of its tokens.** The attacker model leaves out programs that already run on my Mac as me, and those can read the tokens.
 - **Claude in the box costs extra.** Its requests are billed to the API key, not to my subscription.
 - **An agent in the box starts without memory.** It does not know what my agents learned on the Mac, and I must add new lessons myself.
 - **The model provider still sees everything** that the agent reads.
