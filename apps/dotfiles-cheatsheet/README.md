@@ -5,6 +5,23 @@ The key cheatsheet as typed data and small modules, built into one offline HTML 
 **The live page is still `dotfiles/nvim/docs/cheatsheet.html`.** It stays live until a later change retires it.
 Until then, change a key in both places: the parity tests fail on any difference.
 
+## Install and bookmark
+
+```sh
+bun run install-page
+```
+
+It builds, then puts the page at `~/.local/share/dotfiles-cheatsheet/index.html` and prints the `file://`
+address. Bookmark that address once; the bookmark keeps working when you run the command again after a
+change. A browser does not expand `$HOME`, so to see the address again, print the real path:
+
+```sh
+echo "file://$HOME/.local/share/dotfiles-cheatsheet/index.html"
+```
+
+The page lives outside `~/.config/nvim` on purpose: `tools/dotfiles-sync.py push nvim` deletes what the
+repository does not have, and a built file is not in the repository.
+
 ## Run, build, test
 
 Bun 1.4.4. Node 24 for the type checker and the browser tests.
