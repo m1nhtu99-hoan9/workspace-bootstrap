@@ -140,12 +140,19 @@ function M.new_child(o)
 
   local base_stop = child.stop
 
-  ---Stops the child even when a prompt or a server holds it open, so no Neovim stays behind.
+  ---Quits the child with :qall!, so it writes what the next start reads. A child that shows a prompt
+  ---answers no request, so it is killed instead.
   function child.stop()
     local job = child.job
-    pcall(child.api.nvim_exec_lua, 'vim.lsp.stop_client(vim.lsp.get_clients(), true)', {})
+    if not job then return end
+    if child.api.nvim_get_mode().blocking then
+      fn.jobstop(job.id)
+    else
+      pcall(child.api.nvim_exec_lua, 'vim.lsp.stop_client(vim.lsp.get_clients(), true)', {})
+      pcall(child.api.nvim_command, 'silent! qall!')
+      if fn.jobwait({ job.id }, WAIT)[1] == -1 then fn.jobstop(job.id) end
+    end
     base_stop()
-    if job and fn.jobwait({ job.id }, 100)[1] == -1 then pcall(fn.jobstop, job.id) end
   end
 
   return child

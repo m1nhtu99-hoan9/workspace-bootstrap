@@ -283,22 +283,13 @@ def main() -> int:
             rc, out = run(["nvim", "-l", "scripts/check-types.lua"], NVIM, env)
             return (rc, f"[check-types]\n{out}") if rc else (0, "\n".join(skips) or "ok")
 
-        def suite_nvim(env: dict[str, str], dom: str | None) -> tuple[int, str]:
-            """The old single file runs beside the new ones until every case has moved to tests/nvim/."""
-            legacy, parts, failed = ROOT / "tests/nvim_spec.lua", [], 0
-            if legacy.is_file():
-                rc, out = run(["nvim", "-l", str(legacy)], ROOT, env | OFFLINE)
-                failed, parts = failed | rc, parts + [out]
-            rc, out = run_nvim_suite(env, dom)
-            return failed | rc, "\n".join(parts + [out])
-
         py = [sys.executable, "-I"]
         suites = {
             "static": suite_static,
             "sync": lambda: run([*py, str(ROOT / "tools/tests/test_dotfiles_sync.py")], ROOT, env),
             "hooks": lambda: run([*py, str(ROOT / "tools/tests/test_hooks.py")], ROOT, env),
             "dotfiles": check_dotfiles,
-            "nvim": lambda: suite_nvim(env, domain),
+            "nvim": lambda: run_nvim_suite(env, domain),
             "cheatsheet": lambda: run([node, "--test", str(ROOT / "tests/cheatsheet.test.mjs")], ROOT, env),
             "luals": lambda: (0, "SKIP_ALL: lua-language-server missing") if not shutil.which("lua-language-server") else run(["lua-language-server", "--check=.", "--checklevel=Warning", f"--configpath={luarc}"], NVIM, env),
             "leak": lambda: run([*py, str(ROOT / "tools/leak-scan.py")], ROOT, env),
