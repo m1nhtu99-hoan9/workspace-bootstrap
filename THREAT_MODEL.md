@@ -1,5 +1,5 @@
 ---
-status: reviewed # agent-draft | needs-re-review | reviewed
+status: needs-re-review # agent-draft | needs-re-review | reviewed
 reviewed_at: 2026-12-30 # date set by Thomas only
 scope: dotfiles, tools, skills, proposed-ci
 review_triggers:
@@ -49,9 +49,9 @@ Rows cover Spoofing, Tampering, Repudiation, Information Disclosure, Denial of S
 | Area (STRIDE) | Control and limit | Check and state |
 |---|---|---|
 | `git-leaks` (Information Disclosure) | `dotfiles-sync.py pull` and `tools/check.py` check known key shapes and home paths; `tools/leak-scan.py` checks an external denylist when configured. Limit: pattern checks cover known shapes and text bodies only, and hooks need local setup, so a person reviews diffs and all-branch history. | `./tools/check.py`, `gitleaks`, `leak-scan.py`; **Accepted** (single-commit history audited; local denylist active) |
-| `mac-supply-chain` (Tampering, Elevation of Privilege) | `lazy-lock.json` pins 22 Neovim entries (auto-check off); `lazygit` pins `0.69.0`; personal fork `grammar-grove/tree-sitter-mermaid` pins one revision; `blink.cmp` checks a release SHA-256. Limit: `lazy.nvim` bootstrap, on-demand parser builds, `:Lazy update` cooldowns, shared-release checksums, unpinned `mise` tools (no `mise.lock` or `minimum_release_age`), and `.zshrc` Oh My Zsh, `mise`, and `colima` hooks rely on review. | Inspect configs; **Open** |
+| `mac-supply-chain` (Tampering, Elevation of Privilege) | `lazy-lock.json` pins 22 Neovim entries (auto-check off); `lazygit` pins `0.69.0`; personal fork `grammar-grove/tree-sitter-mermaid` pins one revision; `blink.cmp` checks a release SHA-256. Limit: `lazy.nvim` bootstrap, on-demand parser builds, `:Lazy update` cooldowns, shared-release checksums, unpinned `mise` tools (no `mise.lock` or `minimum_release_age`), and `.zshrc` Oh My Zsh, `mise`, and `colima` hooks rely on review. The optional TokenEconomizer clone sees prompts and tool results in `omp`, Claude Code and Antigravity with user permissions; `dotfiles/README.md` requires a reviewed local build, but nothing enforces it automatically. | Inspect configs; **Open** |
 | `untrusted-repos` (Tampering, Elevation of Privilege) | Vetting before opening, `disable_autoformat`, and `lazygit` blocking launch outside repos with auto-fetch and updates off. Limit: unvetted repos can invoke project formatters on save, four language servers, nREPL discovery, `.lazygit.yml`, and Git hooks, so foreign code requires review or isolation. | `./tools/check.py --only nvim`; **Open** |
-| `agent-permissions` (Tampering, Denial of Service) | `tests/nvim_spec.lua` enforces a fake clipboard. Limit: agents run with user permissions and live `skills/` symlinks (`tools/install.sh`), relying on review and separate working copies. | `./tools/check.py --only nvim`, `install.sh`; **Open** |
+| `agent-permissions` (Tampering, Denial of Service) | `tests/nvim_spec.lua` enforces a fake clipboard. Limit: agents run with user permissions and live `skills/` symlinks (`tools/install.sh`), relying on review and separate working copies. nono 0.84.0 blocked direct reads of fake secrets in a trial, but not a hard link made before it started; no agent runs in it yet. | `./tools/check.py --only nvim`, `install.sh`; **Open** |
 | `sync-push` (Tampering) | `dotfiles-sync.py push` backs up files and checks `HEAD` tracks the config. Limit: `push` syncs the working tree, so a person checks `git status` first. | `./tools/check.py --only sync`; **Open** |
 | `screen-share` (Information Disclosure) | Manual demo hygiene. Limit: plaintext shell history can show commands until a `zshaddhistory` filter and cleanup exist. | Inspect `.zshrc`; **Open** |
 | `spoofing` (Spoofing) | The local model helpers call loopback only, and lockfiles pin plugin commits. Limit: commits are unsigned, slugs need manual checks, and loopback ports rely on machine isolation. | `./tools/check.py --only dotfiles`; **Open** |
@@ -76,3 +76,4 @@ python3 -I tools/leak-scan.py
 |---|---|---|
 | 2026-12-30 | agent | Initial draft for dotfiles, `tools/check.py`, and proposed CI. |
 | 2026-12-30 | Thomas | Signed off `Proposed: accept` items as `Accepted`, renamed the check script to `tools/check.py`, enabled merge-only CI workflow with Markdown link check. |
+| 2026-12-31 | agent | Added multi-harness TokenEconomizer (`omp`, Claude Code, Antigravity) to `mac-supply-chain` and the nono trial result to `agent-permissions`. |
