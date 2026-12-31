@@ -1,17 +1,14 @@
--- Themes: celestial, mayukai, velvet and plain Kanagawa are tuned by hand, so this file holds the
--- invariant they are tuned for — every colour stays readable on every background it sits on.
--- The compiled Kanagawa cache stays off (lua/themes/init.lua says why); a restart keeps the chosen
--- theme, which test_boot.lua checks.
+-- Themes are tuned by hand. This file holds what they are tuned for: every colour stays readable on every background
+-- it sits on, and no theme shows the colours of another. That a restart keeps the chosen theme is in test_boot.lua.
 local h = require 'tests.nvim.helpers'
-local MiniTest = require 'mini.test'
 
 local c
 
 local T = MiniTest.new_set {
   hooks = {
     pre_once = function()
-      local fx = h.fixtures()
-      c = h.new_child { cwd = fx.shop, args = { fx.shop .. '/src/a.lua' } }
+      local shop = h.shop()
+      c = h.new_child { cwd = shop, args = { shop .. '/src/a.lua' } }
     end,
     post_once = function()
       if c then c.stop() end
@@ -61,6 +58,18 @@ T['every theme keeps its text readable and its marks distinct'] = function()
     vim.cmd.colorscheme('celestial'); return table.concat(fails, '\n')
   ]])
   h.ok(res == '', res)
+end
+
+T['<Space>tn shows four different themes and comes back to the first'] = function()
+  -- One shared Kanagawa cache, or a setup() that merges into the theme before, would repeat a colour.
+  local bg = "vim.api.nvim_get_hl(0, { name = 'Normal' }).bg"
+  local first = c.lua_get(bg)
+  local seen = { [first] = true }
+  for i = 1, 4 do
+    h.press(c, ' tn', bg .. ' ~= ' .. c.lua_get(bg), 'theme ' .. i)
+    seen[c.lua_get(bg)] = true
+  end
+  h.ok(c.lua_get(bg) == first and vim.tbl_count(seen) == 4, 'four themes in a circle')
 end
 
 return T
