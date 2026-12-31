@@ -27,6 +27,7 @@ LIVE = {  # a folder is copied whole; a single file leaves the logs and sessions
     "nvim": HOME / ".config/nvim",
     "herdr": HOME / ".config/herdr/config.toml",
     "ghostty": HOME / "Library/Application Support/com.mitchellh.ghostty/config.ghostty",
+    "lazygit": HOME / "Library/Application Support/lazygit/config.yml",
     "zsh": HOME / ".zshrc",
     "mise": HOME / ".config/mise/config.toml",
     # The settings file only: the same folder holds the clone, learned facts and sessions.

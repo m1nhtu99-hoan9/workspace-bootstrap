@@ -230,6 +230,25 @@ class TestDotfilesSync(unittest.TestCase):
         self.assertTrue((self.root / "dotfiles/copilot/hooks/outbound-secrets.py").is_symlink())
         self.assertEqual(other.read_text(), "{}")
 
+    def test_lazygit_syncs_only_config_yml_and_leaves_state_alone(self):
+        repo_lg = self.root / "dotfiles/lazygit/config.yml"
+        live_lg = self.home / "Library/Application Support/lazygit/config.yml"
+        state = live_lg.parent / "state.yml"
+        repo_lg.parent.mkdir(parents=True)
+        repo_lg.write_text("update:\n  method: never\n")
+        self.commit()
+        state.parent.mkdir(parents=True)
+        state.write_text("lastupdatecheck: 0\n")
+
+        self.assertEqual(self.sync("push", "lazygit").returncode, 0)
+        self.assertEqual(live_lg.read_text(), "update:\n  method: never\n")
+        self.assertEqual(state.read_text(), "lastupdatecheck: 0\n")
+
+        live_lg.write_text("update:\n  method: never\ngui:\n  sidePanelWidth: 0.30\n")
+        self.assertEqual(self.sync("pull", "lazygit").returncode, 0)
+        self.assertEqual(repo_lg.read_text(), live_lg.read_text())
+        self.assertEqual(state.read_text(), "lastupdatecheck: 0\n")
+
     def test_wrong_words_do_nothing(self):
         for words in (["push"], ["pull", "vim"], ["sync", "nvim"]):
             with self.subTest(words):

@@ -1,0 +1,34 @@
+gui:
+  nerdFontsVersion: "3"
+  sidePanelWidth: 0.30
+git:
+  autoFetch: false
+  autoForwardBranches: none
+  diffRenderers:
+    - command: 'delta --{{colorScheme}} --paging=never --line-numbers --width={{width}} {{if gt .width 160}}--side-by-side{{end}}'
+    - type: builtin
+      lineNumbers: true
+update:
+  method: never
+customCommands:
+  - key: '<c-o>'
+    context: 'commits'
+    description: 'Search commit history for text (-S) or regex (-G)'
+    prompts:
+      - type: 'menu'
+        title: 'Search commits by:'
+        key: 'Mode'
+        options:
+          - name: 'Exact text (-S)'
+            description: 'Commits that added or removed this text'
+            value: '-S'
+            key: 's'
+          - name: 'Regex (-G)'
+            description: 'Commits whose diff matches this regex'
+            value: '-G'
+            key: 'g'
+      - type: 'input'
+        title: 'Search commits ({{.Form.Mode}}):'
+        key: 'Query'
+    command: 'git log -p --no-ext-diff --no-textconv --color=always {{.Form.Mode}}{{.Form.Query | quote}} -- | delta --line-numbers --paging=always'
+    output: terminal
