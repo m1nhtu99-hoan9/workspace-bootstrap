@@ -30,6 +30,45 @@ for (const { width, height, rail, sticky } of SIZES) {
   });
 }
 
+test('beside the terminal, a short window still shows a key row without scrolling', async ({ page }) => {
+  await test.step('Given a 720x500 window', async () => {
+    await page.setViewportSize({ width: 720, height: 500 });
+    await page.goto(url());
+  });
+  await test.step('Then the first key row is on screen', async () =>
+    expect.soft(await page.evaluate(() => document.querySelector('#keys tr[id^="key-"]')!.getBoundingClientRect().top)).toBeLessThan(480));
+});
+
+test('at 390x844 every row is a card: the key beside its task, other columns named below', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  for (const sheet of SHEETS) {
+    await test.step(`Given ${sheet}`, () => page.goto(url(sheet === 'nvim' ? '' : '#sheet=' + sheet)));
+    await test.step('Then each row reads as a card', async () => {
+      const problems = await page.evaluate(() => {
+        const out: string[] = [];
+        if (getComputedStyle(document.querySelector('.finder')!).position === 'sticky') out.push('the search covers the rows');
+        if (document.querySelector('thead')!.getBoundingClientRect().width > 1) out.push('column heads show');
+        if (document.documentElement.scrollWidth > 390) out.push('wider than the screen');
+        for (const row of document.querySelectorAll('#keys tr[id^="key-"]')) {
+          const task = row.querySelector('th')!, key = row.querySelector('td.k')!;
+          const t = task.getBoundingClientRect(), k = key.getBoundingClientRect();
+          if (!task.checkVisibility() || !key.checkVisibility() || !k.width || k.left < t.right || k.right > 390 || Math.abs(k.top - t.top) > 12) {
+            out.push(`${row.id}: the key is not beside its task`);
+          }
+          for (const [cell, label] of [['td.vs:not(.blank)', 'VS Code'], ['td.rem', 'Remember']] as const) {
+            const n = row.querySelector(cell);
+            if (n?.textContent && (!n.checkVisibility() || !getComputedStyle(n, '::before').content.includes(label) || n.getBoundingClientRect().top < k.top + 8)) {
+              out.push(`${row.id}: ${label}`);
+            }
+          }
+        }
+        return out;
+      });
+      expect.soft(problems, sheet).toEqual([]);
+    });
+  }
+});
+
 for (const sheet of SHEETS) {
   test(`${sheet} has no accessibility fault, story open and search marked`, async ({ page }) => {
     await test.step('Given a story open on a searched sheet', async () => {

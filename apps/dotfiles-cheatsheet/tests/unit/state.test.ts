@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { SHEETS } from '../../src/data/index';
+import { SHEETS, SHEET_ORDER } from '../../src/data/index';
 import { formatMacChord, keyPartsExtra } from '../../src/state/key-format';
 import { normalize, reduce } from '../../src/state/reducer';
 import { markRanges, matchRows, wordsOf } from '../../src/state/search';
@@ -11,6 +11,7 @@ const start = initialState();
 describe('bookmarks', () => {
   test.each([
     'q=split&group=windows&week=1&noserver=1&story=1&open=split-right',
+    'q=split+window',
     'sheet=lazygit&q=stash',
     'sheet=herdr&q=pane&section=h-herdr-panes',
     'h-git',
@@ -18,6 +19,11 @@ describe('bookmarks', () => {
     'h-lazygit-files',
   ])('#%s reads and writes back unchanged', raw => {
     expect(hashForState(stateFromHash(raw))).toBe('#' + raw);
+  });
+
+  test('opening a story from a section replaces the section link', () => {
+    const { state } = reduce(normalize(stateFromHash('h-git')), { type: 'open', id: 'code-definition' });
+    expect(hashForState(state)).toBe('#open=code-definition');
   });
 
   test('a story id alone finds its sheet', () => {
@@ -43,6 +49,18 @@ describe('search', () => {
 
   test('every word must be found, in the row or in its story', () => {
     expect(matchRows(['next', 'zzzz'], SHEETS.nvim, start)).toEqual([]);
+  });
+
+  test('a word that lives in text the row does not show still finds the row', () => {
+    expect(matchRows(wordsOf('yank'), SHEETS.lazygit, start).map(h => h.row.id)).toContain('lg-com-copy');
+  });
+
+  test('every word a sheet hints at finds a key', () => {
+    for (const sid of SHEET_ORDER) {
+      const hint = SHEETS[sid].hint.split(', ');
+      expect(hint.length).toBeGreaterThanOrEqual(3);
+      for (const word of hint) expect(matchRows(wordsOf(word), SHEETS[sid], start)).not.toHaveLength(0);
+    }
   });
 
   test('overlapping marks are not doubled', () => {
