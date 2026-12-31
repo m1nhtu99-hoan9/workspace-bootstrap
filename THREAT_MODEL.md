@@ -70,15 +70,20 @@ omp on the Mac is trusted and pinned: it is already installed for trusted work a
 |---|---|---|
 | Virtual machine | Apple `container` 1.8.0, `--network none` | Installed, tested with the prototype |
 | `localhost` isolation | [`localhost.sh`](tools/box-guard/tests/localhost.sh) checks for a Colima connection, no connection from the box, and a final reply from the Mac's loopback listener. It creates and deletes a separate Colima profile | **Passed twice on the test Mac; TERM tested during Colima start and both probes** |
-| `box-guard` build | Rust `1.96.0` with the `minimal` profile. Exact pins for `vte` `0.15.0`, `libc` `0.2.192` and `httparse` `1.10.1`. Use the committed `Cargo.lock` and `cargo build --locked`. `libc` and `httparse` run build scripts. Review changes to `Cargo.lock` by hand | **Skeleton only** |
-| `unsafe` code | None in `broker.rs`, enforced by `#![forbid(unsafe_code)]` | **Not built** |
-| API paths in the broker | `/v1/messages`, `/v1/responses` and `/v1/chat/completions`. Not `/v1/pi/stream` or `/v1/tunnel`, and no `Upgrade` header | **Not built** |
-| Size of one request and one answer | TBD, one fixed limit each | **Not built** |
+| `box-guard` build | Rust `1.96.0` with the `minimal` profile. Exact pins for `vte` `0.15.0`, `libc` `0.2.192` and `httparse` `1.10.1`. Use the committed `Cargo.lock` and `cargo build --locked`. `libc` and `httparse` run build scripts. Review changes to `Cargo.lock` by hand | **Implemented; slice 2 in review** |
+| `unsafe` code | None in `broker.rs`, enforced by `#![forbid(unsafe_code)]`. PTY and signal calls stay in `tty.rs` | **Implemented** |
+| API paths in the broker | Only `POST` to `/v1/messages`, `/v1/responses` and `/v1/chat/completions`; only messages also accepts `?beta=true`. Refuses upgrades, WebSocket headers, `Expect`, ambiguous lengths and non-CRLF lines. Decodes strict chunks without extensions or trailers | **Implemented** |
+| Request and response limits | **First guess:** request body 16 MiB for coding context and inline images; response body 64 MiB for long streaming answers. Counts decoded bytes; each connection carries one request | **Implemented; normal workload sizing still open** |
+| HTTP head limits | **First guess:** 32 KiB and 64 fields in either direction, allowing agent metadata while bounding parser storage. Both inbound key headers are replaced; hop-by-hop and token-bearing response headers are removed | **Implemented** |
+| Broker resource limits | **First guess:** 16 active connections for parallel tool/model work; 5-second client read/write idle timeout to release stalled clients; 90-second upstream idle timeout for model pauses; 600-second total deadline to end trickle traffic. Remaining time limits each socket operation | **Implemented; workload timing still open** |
+| Session socket | Parent must be owned by the user with mode `0700`; socket mode `0600`; an existing socket is not replaced | **Implemented** |
+| Terminal output | Known controls are reconstructed from parsed parts. Queries, OSC, DCS, APC, PM, SOS and C1 are dropped. Parser storage is fixed; each output batch is bounded. **First guess:** 5-second write deadline and 1-second exit drain limit to release blocked terminal output and descendants | **OMP typing, resize and exit passed; Claude Code main prompt unproven** |
+| Terminal restoration | PTY size follows `SIGWINCH`. Normal exit, child signals, wrapper `SIGTERM` and `SIGHUP`, and panic unwinding restore attributes and display modes. `SIGKILL` needs the slice 3 start-script reset | **Implemented; SIGKILL recovery not built** |
 | Tools at the provider | v0.2: all refused, with `web_fetch`, `web_search`, `mcp_servers` and `type: "mcp"` as test cases. Web addresses for images and files too. **Open in v0.1:** a hostile agent can send the project's content out this way | **Not built** |
-| Headers | v0.2: fixed list. TBD: which `anthropic-beta` values Claude Code needs | **Not built** |
+| Headers | v0.1 replaces authentication and removes hop-by-hop headers. Response bodies are not searched for tokens. v0.2: fixed header list; which `anthropic-beta` values Claude Code needs remains open | **v0.1 implemented; v0.2 not built** |
 | Requests and bytes for each session | v0.2: TBD, after 10 real sessions. In v0.1 I will set a spending limit on the Claude API key to stop a loop | **Not built** |
 | Size of the raw Git bundle | TBD, counted while it arrives from the box | **Not built** |
-| Shells in the box | All behind `box-guard tty`, also the one for commits | **Not built** |
+| Shells in the box | All behind `box-guard tty`, also the one for commits | **Filter implemented; slice 3 wiring not built** |
 | Package download | v0.2: only `registry.npmjs.org`, `pypi.org` and `files.pythonhosted.org`. No `git+` source, no direct archive link. TBD: how to block private and link-local addresses | **Not built** |
 | Login service | omp 19.8.14, `auth-broker` and `auth-gateway`, started on the Mac's loopback only | **Not set up** |
 | Token for `box-guard` | A client entry in the file for `omp auth-gateway serve --clients`, with `models` set. Never `auth-gateway.token` or `auth-broker.token`. The entry must not contain `accounts`: a client with an `accounts` list can never use a stored API key | **Not set up** |

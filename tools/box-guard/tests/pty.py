@@ -1,0 +1,121 @@
+import errno
+import fcntl
+import os
+import re
+import select
+import signal
+import struct
+import subprocess
+import sys
+import termios
+import time
+
+
+def run(command, action, expected):
+    master, slave = os.openpty()
+    original = termios.tcgetattr(slave)
+    fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", 24, 80, 0, 0))
+    process = subprocess.Popen(command, stdin=slave, stdout=slave, stderr=slave, start_new_session=True)
+    output = bytearray()
+
+    def until(marker, seconds=4):
+        end = time.monotonic() + seconds
+        while marker not in output:
+            assert time.monotonic() < end, ("missing marker", marker, bytes(output))
+            if select.select([master], [], [], max(0, end - time.monotonic()))[0]:
+                output.extend(os.read(master, 16384))
+        return bytes(output)
+
+    try:
+        action(process, master, until)
+        process.wait(timeout=5)
+        while select.select([master], [], [], 0.05)[0]:
+            try:
+                data = os.read(master, 16384)
+            except OSError as error:
+                if error.errno == errno.EIO:
+                    break
+                raise
+            if not data:
+                break
+            output.extend(data)
+        assert process.returncode == expected, (process.returncode, bytes(output))
+        restored = termios.tcgetattr(slave)
+        # macOS sets PENDIN when canonical input resumes; PENDIN is kernel bookkeeping.
+        restored[3] &= ~getattr(termios, "PENDIN", 0)
+        original[3] &= ~getattr(termios, "PENDIN", 0)
+        assert restored == original, "terminal attributes were not restored"
+        assert b"\x1b[?7;25h" in output, "terminal display modes were not reset"
+        for pid in re.findall(rb"ready pid=(\d+)", output):
+            try:
+                os.kill(int(pid), 0)
+            except ProcessLookupError:
+                continue
+            raise AssertionError("child remained after the wrapper exited")
+        return bytes(output)
+    finally:
+        if process.poll() is None:
+            os.killpg(process.pid, signal.SIGKILL)
+            process.wait()
+        os.close(master)
+        os.close(slave)
+
+
+def main():
+    mode, executable = sys.argv[1:]
+    if mode == "panic":
+        run([executable, "--exact", "tty::tests::panic_child", "--ignored", "--nocapture"], lambda p, m, until: until(b"about-to-panic"), 101)
+        return
+    child = '''import os, signal, sys
+signal.signal(signal.SIGINT, lambda *_: sys.exit(23))
+signal.signal(signal.SIGWINCH, lambda *_: print("size=%dx%d" % (os.get_terminal_size().lines, os.get_terminal_size().columns), flush=True))
+print("ready pid=%d" % os.getpid(), flush=True)
+for line in sys.stdin:
+    if line.strip() == "quit": sys.exit(7)
+    print("typed=" + line.strip(), flush=True)
+'''
+    command = [executable, "tty", "--", sys.executable, "-u", "-c", child]
+
+    def normal(process, master, until):
+        until(b"ready pid=")
+        os.write(master, b"hello\n")
+        until(b"typed=hello")
+        fcntl.ioctl(master, termios.TIOCSWINSZ, struct.pack("HHHH", 40, 100, 0, 0))
+        os.kill(process.pid, signal.SIGWINCH)
+        until(b"size=40x100")
+        os.write(master, b"quit\n")
+
+    run(command, normal, 7)
+    for sig in [signal.SIGTERM, signal.SIGHUP]:
+        def stop(process, master, until, sig=sig):
+            until(b"ready pid=")
+            os.kill(process.pid, sig)
+        run(command, stop, 128 + sig)
+
+    def interrupt(process, master, until):
+        until(b"ready pid=")
+        os.write(master, b"\x03")
+    run(command, interrupt, 23)
+
+    def killed(process, master, until):
+        data = until(b"\r\n")
+        pid = int(data.split(b"ready pid=")[1].split()[0])
+        os.kill(pid, signal.SIGKILL)
+    run(command, killed, 137)
+    for stdout in [subprocess.PIPE, subprocess.DEVNULL]:
+        failure = subprocess.run([executable, "tty", "--", "true"], stdin=subprocess.DEVNULL, stdout=stdout, stderr=subprocess.PIPE, timeout=2)
+        assert failure.returncode == 2
+        assert b"terminal stdin and stdout" in failure.stderr
+    master, slave = os.openpty()
+    try:
+        for stdin, stdout in [(slave, subprocess.DEVNULL), (subprocess.DEVNULL, slave)]:
+            failure = subprocess.run([executable, "tty", "--", "true"], stdin=stdin, stdout=stdout, stderr=subprocess.PIPE, timeout=2)
+            assert failure.returncode == 2 and b"terminal stdin and stdout" in failure.stderr
+    finally:
+        os.close(master)
+        os.close(slave)
+    print("PTY: input, resize, exit 7, TERM, HUP, child Ctrl-C, child KILL, non-terminal checks passed")
+
+
+if __name__ == "__main__":
+    main()
