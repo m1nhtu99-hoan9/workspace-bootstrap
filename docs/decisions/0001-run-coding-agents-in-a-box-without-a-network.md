@@ -20,7 +20,7 @@ No `box-guard` code gets written before I have reviewed what Rust adds to [`THRE
 
 - **The attacker** controls everything inside the box, as root. The attacker can be an agent that followed hidden instructions, or a package that the agent started.
 - **The attacker wants** my secrets, my logins, a way to the network, or code that runs on my Mac later.
-- **The attacker can send bytes** through four openings: the screen, the Unix socket, the Git bundle, and its answers to the start script.
+- **The attacker can send bytes** through four openings: the screen, the Unix socket, the Git bundle, and its answers to the start script. A hostile project can also bring its own package list and lockfile, which are read outside the box.
 - I trust macOS and Apple's `container`, which keep the VM closed. I also trust omp on the Mac, at a version I choose. I already use it there for trusted work, and it holds the logins.
 - The attacker model leaves out a program that already runs on my Mac as me. The program can read my files and use my logins without any box.
 
@@ -155,9 +155,9 @@ The broker's list of allowed paths matters for every gateway. By its documentati
 
 The box has no network, but the model provider has one. A request can ask the provider to open an address that the attacker chose, and the address can carry stolen text. So the broker passes on only what it knows:
 
-- **Tools:** only tools that the agent runs itself. The broker refuses `web_fetch`, `web_search`, remote MCP servers (`mcp_servers` and `type: "mcp"`), and every other tool that runs at the provider.
-- **Images and files:** only their content. The broker refuses a web address in their place.
-- **Headers:** only those on a fixed list. The broker drops the rest, and also each unknown value in `anthropic-beta`, because such values can switch on new features at the provider.
+- Only tools that the agent runs itself pass. The broker refuses `web_fetch`, `web_search`, remote Model Context Protocol (MCP) servers (`mcp_servers` and `type: "mcp"`), and every other tool that runs at the provider.
+- Images and files pass only with their content. The broker refuses a web address in their place.
+- Headers pass only if they are on a fixed list. The broker drops the rest, and also each unknown value in `anthropic-beta`, because such values can switch on new features at the provider.
 
 ### The screen
 
@@ -199,11 +199,12 @@ Packages come from `~/.cache/agent-box`, a folder on the Mac that the box can on
 
 Filling the folder must never run code from the project on my Mac. A second, disposable container does the download. The container has a network, but no login, no socket and no source code: it gets only the package list and the lockfile. Install scripts and source builds stay off there too (`--ignore-scripts` for npm and Bun, `--only-binary=:all:` for pip).
 
-The package list and the lockfile come from the project, so they can be hostile. They could make the container call an attacker's server or a system inside a company network, or put a bad package into the folder that all boxes share. Before the container starts, a script on the Mac checks both files:
+The package list and the lockfile come from the project, so they can be hostile. They could make the container call an attacker's server or a system inside a company network, or put a bad package into the folder that all boxes share. Before the container starts, a script on the Mac does two things:
 
-- **Addresses:** it refuses every download address outside the official public registries, every `git+` source and every direct link to an archive.
-- **Registry:** the container gets the official registry as a fixed setting, because some lockfiles, such as Bun's, name no address for normal packages.
-- **Private networks:** the container must not reach private or link-local addresses. How to block them is still open: in the prototype's tests, an ordinary Apple container reached the router and the Mac's network services.
+1. The script refuses every download address outside the official public registries, every `git+` source and every direct link to an archive.
+2. The script gives the container the official registry as a fixed setting, because some lockfiles, such as Bun's, name no address for normal packages.
+
+The container must also not reach private or link-local addresses. How to block them is still open: in the prototype's tests, an ordinary Apple container reached the router and the Mac's network services.
 
 On the Mac, `--ignore-scripts` and `--only-binary=:all:` alone are not enough. GitHub [warns](https://github.blog/changelog/2026-02-18-npm-bulk-trusted-publishing-config-and-script-security-now-generally-available) that a package installed from Git can still run code with `--ignore-scripts`.
 
