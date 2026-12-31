@@ -1,0 +1,136 @@
+/* Half-screen beside terminal (600px-1019px, including 720x900, 720x500, and 200% zoom of 1440x900) */
+@media (max-width: 63.74rem) {
+  #grammar-jump { display: none; } /* it is in the "On this page" menu, and the header must not wrap while the reader types */
+  :root { --gutter: 16px; }
+  .search .hint { display: none; }
+}
+
+@media (min-width: 37.5rem) and (max-width: 54rem) {
+  /* Neovim: compact 3-column grid-table (Task + Note | Key | VS Code) */
+  .sheet-nvim thead th:nth-child(4) { display: none; }
+  .sheet-nvim table, .sheet-nvim thead, .sheet-nvim tbody { display: block; }
+  .sheet-nvim thead tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 9.5rem 5.5rem;
+    gap: 0 var(--space-sm);
+    border-bottom: var(--rule-hair) solid var(--color-rule);
+  }
+  .sheet-nvim thead th { border-bottom: 0; padding: var(--space-2xs) 0 var(--space-xs); }
+  .sheet-nvim tbody tr:not(.story-row) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 9.5rem 5.5rem;
+    gap: 2px var(--space-sm);
+    padding: 8px 0;
+    border-bottom: var(--rule-hair) solid var(--color-rule);
+  }
+  .sheet-nvim tbody th, .sheet-nvim tbody td { padding: 0; border: 0; width: auto; }
+  .sheet-nvim tbody th { grid-column: 1; grid-row: 1; }
+  .sheet-nvim td.k { grid-column: 2; grid-row: 1 / span 2; width: auto; }
+  .sheet-nvim td.vs { grid-column: 3; grid-row: 1 / span 2; width: auto; }
+  .sheet-nvim td.note { grid-column: 1; grid-row: 2; font-size: var(--text-meta); }
+  .sheet-nvim td.note:empty { display: none; }
+  .sheet-nvim tr.is-open { background: var(--color-paper-2); border-bottom-color: transparent; }
+  .sheet-nvim tbody tr.story-row { display: block; padding: 0 0 var(--space-sm); background: var(--color-paper-2); }
+  .sheet-nvim .story-row > td { display: block; padding: 0; }
+}
+
+@media (min-width: 37.5rem) and (max-width: 63.74rem) {
+  /* herdr & Ghostty at 600-1019px (720px beside terminal): 2-column grid-table so Remember & Note never squeeze into narrow columns */
+  .sheet-extra thead th:nth-child(3),
+  .sheet-extra thead th:nth-child(4) { display: none; }
+  .sheet-extra table, .sheet-extra thead, .sheet-extra tbody { display: block; }
+  .sheet-extra thead tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0 var(--space-sm);
+    border-bottom: var(--rule-hair) solid var(--color-rule);
+  }
+  .sheet-extra thead th { border-bottom: 0; padding: var(--space-2xs) 0 var(--space-xs); }
+  .sheet-extra tbody tr:not(.story-row) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 4px var(--space-sm);
+    padding: 10px 0;
+    border-bottom: var(--rule-hair) solid var(--color-rule);
+  }
+  .sheet-extra tbody th, .sheet-extra tbody td, .sheet-extra td.k, .sheet-extra td.rem, .sheet-extra td.note { padding: 0; border: 0; width: auto; }
+  .sheet-extra tbody th { grid-column: 1; grid-row: 1; }
+  .sheet-extra td.k { grid-column: 2; grid-row: 1; text-align: right; }
+  .sheet-extra td.rem { grid-column: 1 / -1; grid-row: 2; font-size: var(--text-ui); }
+  .sheet-extra td.rem:not(:empty)::before { content: "Remember: "; font-style: normal; font-weight: 600; color: var(--color-muted); }
+  .sheet-extra td.note { grid-column: 1 / -1; grid-row: 3; font-size: var(--text-ui); }
+  .sheet-extra td.note:empty { display: none; }
+  .sheet-extra tr.is-open { background: var(--color-paper-2); border-bottom-color: transparent; }
+  .sheet-extra tbody tr.story-row { display: block; padding: 0 0 var(--space-sm); background: var(--color-paper-2); }
+  .sheet-extra .story-row > td { display: block; padding: 0; }
+}
+
+/* Short viewport (720x500 and 200% zoom of 1440x900 = 720x450): tighten vertical chrome while keeping all content & >=24px targets */
+@media (max-height: 36rem) {
+  .bar-inner { padding-block: 6px; gap: 3px; }
+  .bar h1 { font-size: 1.25rem; }
+  .sheet-tab { min-height: 26px; padding: 0 10px; font-size: var(--text-meta); }
+  .bar-sub { font-size: var(--text-meta); line-height: 1.32; }
+  .bar-link, .toc-drawer summary { min-height: 28px; font-size: var(--text-meta); }
+  .layout { padding-block: 8px var(--space-xl); gap: var(--space-lg); }
+  .finder { gap: 6px; padding-block: 6px 8px; }
+  .search { display: flex; flex-wrap: wrap; align-items: center; gap: 4px var(--space-sm); }
+  .search label { font-size: var(--text-meta); white-space: nowrap; }
+  .search-row { flex: 1; min-width: 14rem; }
+  .search input { min-height: 32px; padding: 2px var(--space-sm); font-size: var(--text-ui); }
+  legend { display: inline; margin-bottom: 0; margin-right: var(--space-xs); }
+  .finder fieldset { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
+  .choice span { min-height: 28px; padding: 0 10px; font-size: var(--text-meta); }
+  .choice-all span { padding-inline: 10px; }
+  .row-tools { gap: 2px var(--space-sm); }
+  .check { min-height: 28px; font-size: var(--text-meta); }
+  .btn { min-height: 28px; padding: 0 10px; font-size: var(--text-meta); }
+  .status { font-size: var(--text-meta); }
+  .group { margin-top: var(--space-lg); }
+  .group:first-child { margin-top: 8px; }
+  .group h2 { font-size: 1.0625rem; margin-bottom: 4px; }
+  .sec-link { min-height: 26px; }
+  tbody tr:not(.story-row) { padding: 6px 0; }
+  tbody th { font-size: var(--text-ui); line-height: 1.35; }
+  kbd { font-size: var(--text-meta); padding: 0 6px; }
+}
+
+/* Narrow phone (< 600px, e.g. 390x844): stacked cards with task + key on top row */
+@media (max-width: 37.49rem) {
+  :root { --gutter: 14px; }
+  .bar-inner { padding-block: var(--space-xs); }
+  .bar h1 { font-size: 1.3125rem; }
+  .bar-actions { margin-left: 0; }
+  .bar-sub { font-size: var(--text-meta); line-height: 1.4; }
+  .layout { padding-block: var(--space-xs) var(--space-xl); gap: var(--space-lg); }
+  .finder { gap: var(--space-xs); padding-block: var(--space-xs); }
+  .search input { font-size: 16px; }
+  .row-tools { gap: 2px var(--space-sm); }
+  .check { min-height: 30px; font-size: var(--text-meta); }
+  thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  table, tbody, tr, tbody th, tbody td { display: block; width: auto; }
+  tbody tr:not(.story-row) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 3px var(--space-sm);
+    padding: 9px 0;
+    border-bottom: var(--rule-hair) solid var(--color-rule);
+  }
+  tbody th, tbody td, .sheet-extra tbody th, .sheet-extra td.k, .sheet-extra td.rem, .sheet-extra td.note { padding: 0; border: 0; width: auto; }
+  tbody th { grid-column: 1; }
+  td.k { grid-column: 2; grid-row: 1; text-align: right; width: auto; }
+  td.vs, td.rem, td.note { grid-column: 1 / -1; width: auto; white-space: normal; }
+  td.vs:not(:empty)::before { content: "VS Code: "; color: var(--color-muted); }
+  td.vs.blank { display: none; }
+  td.rem:not(:empty)::before { content: "Remember: "; font-style: normal; font-weight: 600; color: var(--color-muted); }
+  td.note:empty { display: none; }
+  tr.is-open { border-bottom-color: transparent; background: var(--color-paper-2); }
+  tbody tr.story-row { display: block; padding: 0 0 var(--space-md); background: var(--color-paper-2); }
+  .story-row > td { padding: 0; }
+}
