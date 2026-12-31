@@ -55,7 +55,7 @@ Native marks (`mA` to `mZ` and `` `A `` to `` `Z ``) already work today and surv
 
 ## How to undo it
 
-Remove `close_file`, `file_marks` and the four keys (`<leader>bd`, `<leader>bo`, `<leader>wm`, `<leader>sm`) from `lua/plugins/snacks.lua`, then remove their notes from `README.md` and `docs/cheatsheet.html`. Because zero plugins were added, `:Lazy clean` is not needed.
+Remove `close_file`, `file_marks` and the four keys (`<leader>bd`, `<leader>bo`, `<leader>wm`, `<leader>sm`) from `lua/plugins/snacks.lua`, then remove their notes from `README.md` and from the Neovim sheet in `apps/dotfiles-cheatsheet/src/data/sheets/nvim.ts` (run `bun run manifest` there). Because zero plugins were added, `:Lazy clean` is not needed.
 
 ## Where search looks
 

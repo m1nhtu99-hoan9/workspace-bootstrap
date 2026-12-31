@@ -30,9 +30,10 @@ bun install --frozen-lockfile
 bun run dev                 # serve index.html while you work
 bun run build               # dist/index.html, opens from disk
 bun run typecheck
-bun run test                # data, logic and parity with the old page
+bun run test                # the unit tests: search, address, key text
 bunx playwright install chromium
-bun run test:e2e            # against the built file, so build first
+bun run test:e2e            # the browser tests, against the built file, so build first
+bun run install-page        # build, install, print the file:// address
 ```
 
 ## Add a key

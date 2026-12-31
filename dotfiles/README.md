@@ -81,7 +81,7 @@ To load a change:
 | lazygit | Quit and open it again |
 | Neovim | Quit and open it again |
 
-If you change a key in lazygit, herdr or Ghostty, or upgrade one of them, update its sheet in `nvim/docs/cheatsheet.html` and run `tools/check.py`. It names each key and quote that is no longer true.
+If you change a key in lazygit, herdr or Ghostty, or upgrade one of them, update its sheet in `apps/dotfiles-cheatsheet/src/data/sheets/` and run `tools/check.py`. It names each key and quote that is no longer true.
 
 **Before you change Node or Bun for everyone:** `codex` and `cdktf` are installed inside the global Node. A new global version takes them away from every agent on the machine. Pin the version in the project instead, with `mise use node@24` in its folder.
 
