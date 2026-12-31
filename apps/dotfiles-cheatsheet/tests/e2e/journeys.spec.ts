@@ -1,4 +1,6 @@
+import { SHEETS } from '../../src/data';
 import { TEST_IDS as T } from '../../src/elements/test-ids';
+import { RISK_LABEL } from '../../src/state/search';
 import { expect, test, url } from './page';
 
 test('typing a task narrows the keys, marks the word and Clear brings all back', async ({ page }) => {
@@ -270,6 +272,30 @@ test('a word only a story holds shows under the row, and says when it is unteste
     await expect.soft(hit).toHaveCount(1);
     await expect.soft(hit).toContainText('Untested');
     await expect.soft(hit.locator('mark').first()).toHaveText(/clicked/i);
+  });
+});
+
+test('a risky lazygit row warns once, visible without opening the story', async ({ page }) => {
+  await test.step('Given the lazygit sheet with no story open', () => page.goto(url('#sheet=lazygit')));
+  await test.step('Then every row says its risk in words, and only the risky ones', async () => {
+    const problems = await page.evaluate(({ rows, label }) => {
+      const out: string[] = [];
+      const plain = (t: string) => t.replace(/\s+/g, ' ').toLowerCase();
+      for (const row of document.querySelectorAll<HTMLElement>('#keys tr[id^="key-"]')) {
+        const text = plain(row.innerText ?? '');
+        const data = rows[row.id.slice(4)] as { risk?: string; undo?: string } | undefined;
+        if (!data) continue;
+        const warns = text.includes('rewrites history') || text.includes('throws away work');
+        if (data.risk && !warns) out.push(`${row.id}: says no risk`);
+        if (data.risk && !text.includes(label[data.risk]!)) out.push(`${row.id}: the risk tag is not ${label[data.risk]}`);
+        if (data.risk === 'rewrites' && !text.includes('only for commits you have not pushed')) out.push(`${row.id}: no pushed-commits sentence`);
+        if (data.risk === 'discards' && !/\bz\b/.test(text)) out.push(`${row.id}: no sentence about z`);
+        if (!data.risk && warns) out.push(`${row.id}: warns for nothing`);
+        if (data.undo && plain(row.textContent ?? '').split(plain(data.undo)).length - 1 !== 1) out.push(`${row.id}: the undo sentence does not show exactly once`);
+      }
+      return out;
+    }, { rows: Object.fromEntries(SHEETS.lazygit.rows.map(r => [r.id, r])), label: RISK_LABEL as Record<string, string> });
+    expect.soft(problems).toEqual([]);
   });
 });
 
