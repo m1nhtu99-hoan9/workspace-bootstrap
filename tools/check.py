@@ -61,13 +61,6 @@ def xdg_env(work: Path, data: Path) -> dict[str, str]:
     return os.environ | {"XDG_CONFIG_HOME": str(cfg), "XDG_DATA_HOME": str(data), "XDG_STATE_HOME": str(work / "st"), "XDG_CACHE_HOME": str(work / "ch")}
 
 
-def find_node() -> str | None:
-    mise = Path.home() / ".local/share/mise/installs/node"
-    cands = [shutil.which("node")] + ([str(p) for p in sorted(mise.glob("*/bin/node"), reverse=True)] if mise.is_dir() else [])
-    for p in cands:
-        if p and Path(p).is_file() and subprocess.run([p, "--version"], capture_output=True).returncode == 0:
-            return p
-    return None
 
 
 def check_cache_dir() -> Path:
@@ -235,26 +228,20 @@ def main() -> int:
         ap.error(f"invalid --only {args.only!r}: choose from {', '.join(SUITES)} or nvim:<area>")
     selected = [args.only] if args.only else [k for k in SUITES if not (args.fast and k == "luals")]
     # Each suite asks only for what it needs, so the sync tests also run on a machine with nothing but Python.
-    needs_node = not {"nvim", "cheatsheet"}.isdisjoint(selected)
+    needs_vimrt = not {"nvim", "luals", "cheatsheet"}.isdisjoint(selected)
     needs_plugins = not {"nvim", "luals"}.isdisjoint(selected)
-    node = find_node() if needs_node else None
-    if needs_node and not node:
-        print("check: node not found", file=sys.stderr)
-        return 2
 
     with tempfile.TemporaryDirectory(prefix="dotfiles-check-") as td:
         work = Path(td)
         data = prepare_nvim_data(work) if needs_plugins else work
-        vimrt = run(["nvim", "--clean", "--headless", "+lua io.write(vim.env.VIMRUNTIME)", "+qa"])[1] if needs_node or needs_plugins else ""
+        vimrt = run(["nvim", "--clean", "--headless", "+lua io.write(vim.env.VIMRUNTIME)", "+qa"])[1] if needs_vimrt else ""
         keys_json, luarc = work / "keys.json", work / "luarc.json"
-        js = (
-            "const fs=require('node:fs'),m=fs.readFileSync(process.argv[1],'utf8').match(/\\/\\/ KEYS:BEGIN([\\s\\S]*?)\\/\\/ KEYS:END/);"
-            "const{KEYS,GRAMMAR}=new Function(m[1]+';return{KEYS,GRAMMAR}')();"
-            "fs.writeFileSync(process.argv[2],JSON.stringify([...KEYS,...GRAMMAR.verbs.map(v=>({id:'grammar-verb-'+v.key,keys:v.key,mode:'n'})),"
-            "...GRAMMAR.objects.map(o=>({id:'grammar-object-'+o.key,keys:o.key,mode:'o'}))]));"
-        )
-        if node:
-            subprocess.run([node, "-e", js, str(NVIM / "docs/cheatsheet.html"), str(keys_json)], check=True)
+        # The Neovim tests read the sheet's keys from the manifest, so they need no Bun and no Node.
+        manifest = json.loads((ROOT / "apps/dotfiles-cheatsheet/data.manifest.json").read_text())
+        keys = list(manifest["sheets"]["nvim"]["rows"])
+        keys += [{"id": "grammar-verb-" + w["key"], "keys": w["key"], "mode": "n"} for w in manifest["grammar"]["verbs"]]
+        keys += [{"id": "grammar-object-" + w["key"], "keys": w["key"], "mode": "o"} for w in manifest["grammar"]["objects"]]
+        keys_json.write_text(json.dumps(keys))
         luarc.write_text(json.dumps({
             "runtime.version": "LuaJIT", "runtime.path": ["lua/?.lua", "lua/?/init.lua"],
             "workspace.checkThirdParty": False, "workspace.library": [f"{vimrt}/lua", str(data / "nvim/lazy")],
@@ -305,7 +292,7 @@ def main() -> int:
             "hooks": lambda: run([*py, str(ROOT / "tools/tests/test_hooks.py")], ROOT, env),
             "dotfiles": check_dotfiles,
             "nvim": lambda: run_nvim_suite(env, domain),
-            "cheatsheet": lambda: run([node, "--test", str(ROOT / "tests/cheatsheet.test.mjs")], ROOT, env),
+            "cheatsheet": lambda: run([*py, str(ROOT / "tools/tests/test_cheatsheet.py")], ROOT, env),
             "luals": lambda: (0, "SKIP_ALL: lua-language-server missing") if not shutil.which("lua-language-server") else run(["lua-language-server", "--check=.", "--checklevel=Warning", f"--configpath={luarc}"], NVIM, env),
             "leak": lambda: run([*py, str(ROOT / "tools/leak-scan.py")], ROOT, env),
         }

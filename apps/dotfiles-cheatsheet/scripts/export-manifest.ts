@@ -1,6 +1,9 @@
 import { resolve } from 'node:path';
 import { GRAMMAR } from '../src/data/grammar';
 import { SHEETS, SHEET_ORDER } from '../src/data/index';
+import { GHOSTTY } from '../src/data/sheets/ghostty';
+import { HERDR } from '../src/data/sheets/herdr';
+import type { Source } from '../src/data/schema';
 import { validateData } from '../src/data/validate';
 import { sourcesHash } from './sources-hash';
 
@@ -13,9 +16,12 @@ if (problems.length) {
   process.exit(1);
 }
 
+// The intro quotes are checked by tools/tests/test_cheatsheet.py, so they travel with the manifest.
+const INTRO_SOURCES: Partial<Record<typeof SHEET_ORDER[number], Source[]>> = { herdr: HERDR.introSources, ghostty: GHOSTTY.introSources };
 const sheets = Object.fromEntries(SHEET_ORDER.map(id => {
   const { name, groups, first, rows, stories } = SHEETS[id];
-  return [id, { id, name, groups, first, rows, stories }];
+  const introSources = INTRO_SOURCES[id];
+  return [id, { id, name, groups, first, rows, stories, ...(introSources ? { introSources } : {}) }];
 }));
 const manifest = JSON.stringify({ schemaVersion: 1, sourcesHash: sourcesHash(root), grammar: GRAMMAR, sheets }, null, 2) + '\n';
 

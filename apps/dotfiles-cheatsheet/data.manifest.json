@@ -4655,7 +4655,34 @@
           ],
           "plain": "Blocked means that an agent waits for you: it needs input, approval or a decision. Done means that it finished and you have not looked yet. Press ⌃B g and then b to see only the agents that wait."
         }
-      }
+      },
+      "introSources": [
+        {
+          "kind": "herdrDocs",
+          "ref": "https://raw.githubusercontent.com/herdrdev/herdr/v0.9.0/docs/next/website/src/content/docs/keyboard.mdx",
+          "quote": "Press the prefix key, default `ctrl+b`, and the next keypress goes to Herdr instead of your terminal."
+        },
+        {
+          "kind": "herdrDocs",
+          "ref": "https://raw.githubusercontent.com/herdrdev/herdr/v0.9.0/docs/next/website/src/content/docs/keyboard.mdx",
+          "quote": "Those programs already use most key combinations"
+        },
+        {
+          "kind": "herdrDocs",
+          "ref": "https://raw.githubusercontent.com/herdrdev/herdr/v0.9.0/docs/next/website/src/content/docs/keyboard.mdx",
+          "quote": "Herdr reserves one key instead of dozens."
+        },
+        {
+          "kind": "herdrDocs",
+          "ref": "https://raw.githubusercontent.com/herdrdev/herdr/v0.9.0/docs/next/website/src/content/docs/keyboard.mdx",
+          "quote": "You can click panes, tabs, workspaces, and agents, drag split borders, and use right-click menus without learning a single keybinding."
+        },
+        {
+          "kind": "web",
+          "ref": "https://github.com/herdrdev/herdr/blob/v0.9.0/src/client/shell/input.rs",
+          "quote": "let binding = crate::input::resolve_non_indexed_action( &self.config.keybinds.keybinds, key, KeybindDispatch::Prefix, )"
+        }
+      ]
     },
     "ghostty": {
       "id": "ghostty",
@@ -5030,7 +5057,24 @@
           ],
           "plain": "In your shell ⌘← does go to the start of the line. Ghostty sends ⌃A, and zsh gives ⌃A that meaning in its Emacs keys, which Oh My Zsh turns on. So the same key does the right thing in the shell and a surprising thing in Neovim."
         }
-      }
+      },
+      "introSources": [
+        {
+          "kind": "ghosttyKeys",
+          "ref": "ghostty-default-keys.txt",
+          "quote": "keybind = super+t=new_tab"
+        },
+        {
+          "kind": "herdrConfig",
+          "ref": "herdr-default-config.toml",
+          "quote": "# prefix = \"ctrl+b\""
+        },
+        {
+          "kind": "ghosttyKeys",
+          "ref": "ghostty-default-keys.txt",
+          "quote": "keybind = alt+arrow_left=esc:b"
+        }
+      ]
     }
   }
 }
