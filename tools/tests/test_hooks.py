@@ -4,6 +4,7 @@
 Run: python3 -I tools/tests/test_hooks.py   (standard library only)
 The Cursor and Copilot hook is run as they run it, with their documented payloads. The omp side runs the real omp against a local model that records
 every request, in a temporary home folder; it is skipped where omp is not installed.
+TokenEconomizer message delivery also runs against a stub extension in a temporary home.
 """
 import json, os, shutil, subprocess, sys, tempfile, threading, time, unittest
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -224,6 +225,75 @@ class OmpRulesOnThisRepository(unittest.TestCase):
         self.assertEqual(cursor, [])
 
 
+@unittest.skipUnless(shutil.which("bun"), "SKIP: bun missing")
+class TokenEconomizer(unittest.TestCase):
+    def run_events(self, events, installed=True):
+        with tempfile.TemporaryDirectory() as folder:
+            home = Path(folder)
+            if installed:
+                extension = home / ".tokeneconomizer/src/plugin/pi/tokeneconomizer.ts"
+                extension.parent.mkdir(parents=True)
+                extension.write_text("""export default (pi) => {
+                  pi.on("before_agent_start", async (event, ctx) => {
+                    event.systemPromptOptions.sections = { tokeneconomizer: ctx.facts };
+                  });
+                };""")
+            script = """
+              const { default: hook } = await import(process.argv[1]);
+              const handlers = new Map();
+              await hook({
+                on(name, handler) {
+                  if (!handlers.has(name)) handlers.set(name, []);
+                  handlers.get(name).push(handler);
+                },
+                sendMessage() {}, registerCommand() {},
+              });
+              const results = [];
+              for (const [name, facts] of JSON.parse(process.argv[2])) {
+                const messages = [];
+                const event = { prompt: "hello" };
+                for (const handler of handlers.get(name) ?? []) {
+                  const result = await handler(event, { facts });
+                  if (result?.message) messages.push(result.message);
+                }
+                results.push({ messages, event });
+              }
+              console.log(JSON.stringify(results));
+            """
+            result = subprocess.run(["bun", "-e", script, str(OMP_FILES / "hooks/pre/tokeneconomizer.ts"), json.dumps(events)],
+                                    env=os.environ | {"HOME": str(home)}, capture_output=True, text=True, check=True)
+            return json.loads(result.stdout)
+
+    def message(self, text):
+        return {"customType": "tokeneconomizer", "content": text, "display": False}
+
+    def test_facts_are_hidden_messages_not_system_prompt_changes(self):
+        result = self.run_events([("before_agent_start", "learned fact")])
+        self.assertEqual(result, [{"messages": [self.message("learned fact")], "event": {"prompt": "hello"}}])
+
+    def test_unchanged_facts_are_not_sent_on_the_next_prompt(self):
+        result = self.run_events([("before_agent_start", "learned fact")] * 2)
+        self.assertEqual([turn["messages"] for turn in result], [[self.message("learned fact")], []])
+
+    def test_each_conversation_reset_sends_facts_again(self):
+        for event in ("session_start", "session_switch", "session_branch", "session_compact"):
+            with self.subTest(event):
+                result = self.run_events([("before_agent_start", "learned fact"), (event, ""), ("before_agent_start", "learned fact")])
+                self.assertEqual([turn["messages"] for turn in result],
+                                 [[self.message("learned fact")], [], [self.message("learned fact")]])
+
+    def test_changed_facts_are_sent(self):
+        result = self.run_events([("before_agent_start", "first fact"), ("before_agent_start", "new fact")])
+        self.assertEqual([turn["messages"] for turn in result], [[self.message("first fact")], [self.message("new fact")]])
+
+    def test_initially_empty_facts_send_nothing(self):
+        self.assertEqual(self.run_events([("before_agent_start", "")])[0]["messages"], [])
+
+    def test_missing_extension_leaves_prompts_alone(self):
+        result = self.run_events([("session_start", ""), ("before_agent_start", "learned fact")], installed=False)
+        self.assertEqual(result, [{"messages": [], "event": {"prompt": "hello"}}] * 2)
+
+
 class Model(BaseHTTPRequestHandler):
     """An OpenAI-style model that records each request and asks for the planned tool calls, one a turn."""
 
@@ -349,6 +419,15 @@ class Omp(unittest.TestCase):
         subprocess.run(command, cwd=self.work, env=self.env, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=100)
         body = "".join(self.server.bodies)
         self.assertEqual([case for case, (_, value) in SECRETS.items() if sent(value, body)], [])
+
+    def test_tokeneconomizer_facts_reach_the_model_with_loopguard_off(self):
+        self.install()
+        extension = self.home / ".tokeneconomizer/src/plugin/pi/tokeneconomizer.ts"
+        extension.parent.mkdir(parents=True)
+        extension.write_text("""export default (pi) => pi.on("before_agent_start", async (event) => {
+          event.systemPromptOptions.sections = { tokeneconomizer: `learned fact, loopguard ${process.env.TE_LOOPGUARD}` };
+        });""")
+        self.assertIn("learned fact, loopguard off", self.omp())
 
     def test_a_guard_that_throws_runs_no_tool(self):
         hook = self.install() / "hooks/pre/secret-guard.ts"
