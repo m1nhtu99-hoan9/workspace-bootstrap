@@ -12,6 +12,8 @@ Run each agent in a small Linux virtual machine (VM) from Apple's [`container`](
 - **Only the commits on the current branch come back.** If files are not committed when I leave, or another branch has commits of its own, the start script asks me before it deletes the box.
 - **Custom code** is limited to a Rust program called `box-guard` and three short shell scripts.
 
+I build a small version 0.1 first, use it for 10 real sessions, and only then decide what version 0.2 needs. The [plan for v0.1](0001-v0.1-plan.md) tracks the steps.
+
 The 849-line Python prototype is retired. I will not fix its remaining faults.
 
 I approved Rust for `box-guard` on 2027-01-01, with the controls listed below and in [`THREAT_MODEL.md`](../../THREAT_MODEL.md).
@@ -20,7 +22,7 @@ I approved Rust for `box-guard` on 2027-01-01, with the controls listed below an
 
 - **The attacker** controls everything inside the box, as root. The attacker can be an agent that followed hidden instructions, or a package that the agent started.
 - **The attacker wants** my secrets, my logins, a way to the network, or code that runs on my Mac later.
-- **The attacker can send bytes** through four openings: the screen, the Unix socket, the Git bundle, and its answers to the start script. A hostile project can also bring its own package list and lockfile, which are read outside the box.
+- **The attacker can send bytes** through four openings: the screen, the Unix socket, the Git bundle, and its answers to the start script. When v0.2 adds package downloads, a hostile project can also bring its own package list and lockfile, which are read outside the box.
 - I trust macOS and Apple's `container`, which keep the VM closed. I also trust omp on the Mac, at a version I choose. I already use it there for trusted work, and it holds the logins.
 - The attacker model leaves out a program that already runs on my Mac as me. The program can read my files and use my logins without any box.
 
@@ -62,23 +64,22 @@ The last three come from one promise: never lose anything the agent leaves behin
 | [Buildkite Cleanroom](https://github.com/buildkite/cleanroom) | MIT licence. Blocks the network by default | Made for repeatable builds more than for a live agent session, and needs a second tool, SporeVM | README read. **Never run** |
 | The Python prototype | Built. 52 of 53 test cases passed | Loses work, has an unsafe rescue path, works with a paid API key only | Tested and reviewed |
 
-I reject the four tools marked "never run" because, from what I read, they do not match my conditions. A rejection from reading is weaker than a test. If the design below fails, Docker Sandboxes is the first to try. Matchlock is an option only on a personal machine, because it is experimental.
+I reject the four tools marked "never run" because, from what I read, they do not match my conditions. Still, a rejection from reading is weaker than a test. If the design below fails, Docker Sandboxes is the first to try. Matchlock is an option only on a personal machine, because it is experimental.
 
 ## Scope of the first version
 
-**Built first (MVP).** The box is not ready for real work until every row holds:
+**Version 0.1.** The box is not ready for real work until every row holds:
 
 | Part | Included | Done when |
 |---|---|---|
 | Box | Apple `container` with `--network none`, one Unix socket, image pinned by digest | The prototype's network isolation tests pass, and the `localhost` test below is proven |
-| `box-guard` | One Rust program with `tty` and `broker`. No `unsafe` code in the broker | omp and Claude Code are usable through the filter. The broker refuses hostile requests within its size limits, refuses every tool that runs at the provider, and stops a session at its request limit and at its byte limit |
+| `box-guard` | One Rust program with `tty` and `broker`. No `unsafe` code in the broker | omp and Claude Code are usable through the filter. The broker refuses other paths, WebSockets, and requests or answers over a fixed size |
 | Logins | omp auth broker and auth gateway on the Mac, with a limited token for `box-guard`. Claude uses a paid API key | One login refresh works, no real login is found in the box, and the gateway refuses a model that is not on the token's list |
 | Memory | omp in the box runs with `memory.backend: off`, and no memory folder or service of the Mac is reachable | A session in the box adds nothing to the memory on the Mac |
 | Work coming back | The Git import script, with the corrections listed below | The script imports small commits, refuses oversized ones, and no failure deletes committed work |
 | Leaving a session | A question before a box with uncommitted changes, or with commits on other branches, is deleted. The shell for commits runs behind `box-guard tty` | Closing the terminal, or killing the start script, deletes neither. A clipboard write planted in `/etc/profile` does not reach my terminal |
-| Several boxes | One socket, one broker and one Git ref for each session | Two sessions run side by side, and neither can use the other's socket |
-| Packages | A read-only folder with public npm, Bun and Python packages | A project installs from the folder, the box cannot write to it, and filling it ran no project code on the Mac. A lockfile with another download address is refused |
-| Checks | `tools/check.py` for the lockfile and `unsafe` blocks, and a separate check with the Rust tools for `build.rs` and procedural macros | A forbidden library makes a check fail |
+| Separate sessions | One socket, one broker and one Git ref for each session | Each session gets its own folder, which only I can open |
+| Build | An exact Rust version, a committed `Cargo.lock`, and `cargo build --locked` | A build with a changed `Cargo.lock` fails |
 
 **The `localhost` test blocks the first version.** In the prototype, neither the box nor an ordinary Apple container with a network reached the Mac's `localhost`, so nothing showed that the probe works. The new test needs both halves:
 
@@ -87,16 +88,29 @@ I reject the four tools marked "never run" because, from what I read, they do no
 
 Until both hold, the box gets no real login and no untrusted code.
 
-**Later, only when I miss it:**
+**Version 0.2 or later, decided after 10 real sessions with v0.1:**
 
 | Item | Why it waits |
 |---|---|
-| `--allow-pkg-get`, a proxy that downloads packages during a session | The proxy opens a way out of the box. First I want to know how often the package folder is not enough |
+| Package downloads, with a check of the lockfile | No other part needs it, and I do not know yet how to keep the download away from private networks |
+| Reading the JSON of each request, to refuse tools that run at the provider | It needs a fourth library and rules for three formats. Until then, the gap under "Consequences" stays open |
+| A fixed list of `anthropic-beta` values | I must first see which values Claude Code needs |
+| Limits for the requests and bytes of a whole session | I must first measure normal sessions |
+| Automatic tests with several boxes at once | Each session is already separate by design. The tests wait |
+| A test of agentgateway | The gateway contract keeps the option open |
+| A wrapper that gives the auth broker 130 seconds to stop | Until then I stop it by hand, and not during a refresh |
+| `--allow-pkg-get`, a proxy that downloads packages during a session | The proxy opens a way out of the box. First I want to know how often I miss it |
 | The standalone Copilot CLI | With its own model provider, the CLI should fit the upstream gateway contract: `COPILOT_OFFLINE=true`, and `COPILOT_PROVIDER_BASE_URL` set to the address in the box. Not tested. Only the login of a GitHub Copilot seat needs a separate way out, through `HTTPS_PROXY` |
 | Rust projects in the box | Cargo writes to its own folder, so it needs a separate copy of the packages |
 | Touch ID | Touch ID protected a stored key from other programs on the Mac, and those are out of scope |
 
-**Not planned:** copying uncommitted files to the Mac, and searching the box for stashes, ignored files or commits that no branch holds.
+**Not planned:**
+
+- Copying uncommitted files to the Mac, and searching the box for stashes, ignored files or commits that no branch holds.
+- My own scanner for Rust libraries in `tools/check.py`. I read the diff of `Cargo.lock` instead, and rely on `--locked` and `#![forbid(unsafe_code)]`.
+- A check that the built program matches its source.
+- `ulimit -f` in the import script. In my test it did not stop a bundle that unpacks to 100 MB, and the check of the total unpacked size did.
+- A parser for omp's own format, `/v1/pi/stream`.
 
 ## Design
 
@@ -115,18 +129,18 @@ flowchart LR
   import -->|"new ref to review"| repo["My repository"]
 ```
 
-Not shown: the bundle that brings the project in, the omp auth broker that refreshes logins, and the package folder.
+Not shown: the bundle that brings the project in, and the omp auth broker that refreshes logins.
 
 | Part | Job | Size, estimated |
 |---|---|---|
-| `box-guard broker` | Accepts three API paths and a fixed list of headers, limits sizes, refuses tools that run at the provider, writes a new request | about 200 lines of Rust, no `unsafe` |
-| `box-guard tty` | Passes on only known screen codes, so the box cannot write my clipboard | about 220 lines of Rust |
+| `box-guard broker` | Accepts three API paths, limits the size of each request and answer, replaces the fake key with the real token | together with `tty` about 300 to 350 lines of Rust. No `unsafe` in the broker |
+| `box-guard tty` | Passes on only known screen codes, so the box cannot write my clipboard | see above |
 | Shell scripts | Start the box, import the work, run `socat` | about 105 lines |
 | Image and model settings | Fixed versions of the agents and tools | about 35 lines |
 
 Two programs here are called a broker. The omp auth broker stores and refreshes my logins. The `box-guard` broker only checks what comes out of the box.
 
-The four libraries used by `box-guard` are `vte`, `libc`, `httparse` and `serde_json`. The gateway makes the connection to the provider, so `box-guard` has no encryption code.
+The three libraries used by `box-guard` are `vte`, `libc` and `httparse`. The gateway makes the connection to the provider, so `box-guard` has no encryption code. In v0.1 the broker reads the path and the headers of a request, and passes the body on without reading it.
 
 ### Upstream gateway contract
 
@@ -151,9 +165,9 @@ The broker's list of allowed paths matters for every gateway. By its documentati
 
 **Claude uses a paid API key.** [Anthropic's terms](https://code.claude.com/docs/en/legal-and-compliance) reserve subscription logins for its own apps, and say that developers may not "collect, store, or intermediate" them. So I do not put my Claude subscription behind any gateway.
 
-### Requests that make the provider go online
+### Requests that make the provider go online (v0.2)
 
-The box has no network, but the model provider has one. A request can ask the provider to open an address that the attacker chose, and the address can carry stolen text. So the broker passes on only what it knows:
+The box has no network, but the model provider has one. A request can ask the provider to open an address that the attacker chose, and the address can carry stolen text. So far, nothing stops this: v0.1 leaves it open. In v0.2 the broker passes on only what it knows:
 
 - Only tools that the agent runs itself pass. The broker refuses `web_fetch`, `web_search`, remote Model Context Protocol (MCP) servers (`mcp_servers` and `type: "mcp"`), and every other tool that runs at the provider.
 - Images and files pass only with their content. The broker refuses a web address in their place.
@@ -165,9 +179,9 @@ Every interactive shell in the box runs behind `box-guard tty`, not only the age
 
 `box-guard tty` reads the agent's output with the state machine of the `vte` library and passes on only the codes on its list. The filter drops terminal queries, clipboard writes (`OSC 52`), links (`OSC 8`), device control strings (DCS), application program commands (APC), and the 8-bit control set (C1). DCS and APC codes can carry a command for the terminal. The Kitty keyboard codes stay, because the agents use them for shortcuts. I have read this draft but not run it.
 
-### Limits for each session
+### Limits and separate sessions
 
-The broker counts the requests and bytes of each session. At either limit it refuses further requests and says why, so an agent stuck in a loop cannot use up my plan or my budget. I set both limits after measuring a few normal sessions.
+In v0.1 the broker limits the size of each request and each answer. It does not limit a whole session, so an agent stuck in a loop can use up my plan. For Claude, a spending limit on the API key stops the loop.
 
 Each session has its own socket, `/tmp/abx.<id>/b.sock`, in a folder that only I can open (`0700`). Each session also has its own broker and its own ref, `refs/sandboxes/<name>`, so several boxes can run at the same time.
 
@@ -189,11 +203,13 @@ If other branches have commits of their own, I get the same choice, with the num
 
 The start script counts the bytes of the bundle while they arrive, and stops at a fixed limit. Without that limit, the box could fill the Mac's disk before any check runs. A bundle over the limit counts as no bundle, so the box stays.
 
-The import script, `lib/git-quarantine-pull.sh`, first fetches the bundle into a temporary repository, made with `git clone --bare --shared`. The import script turns hooks off with `core.hooksPath=/dev/null`, limits the size of each written file with `ulimit -f`, and checks every object with `fsckObjects=true`. For each symlink and submodule it prints a line that starts with `AUDIT:`.
+The import script, `lib/git-quarantine-pull.sh`, first fetches the bundle into a temporary repository, made with `git clone --bare --shared`. The import script turns hooks off with `core.hooksPath=/dev/null`, checks the total unpacked size, and checks every object with `fsckObjects=true`. For each symlink and submodule it prints a line that starts with `AUDIT:`.
 
 I ran the draft on 2027-01-01. The draft ran no planted hook, refused a commit that contained a `.git` folder, and reported the symlink and the submodule. Without these settings, Git ran the hook and accepted the commit.
 
-### Packages
+### Packages (v0.2)
+
+In v0.1 the box has only the packages in its image, so a project that needs others does not install there. The design for v0.2:
 
 Packages come from `~/.cache/agent-box`, a folder on the Mac that the box can only read. The folder holds downloaded packages and nothing else. My normal package folders stay out, because they can contain logins.
 
@@ -217,7 +233,7 @@ I had the draft checked on 2026-12-31 and 2027-01-01. These points are requireme
 | The export command names a commit and no branch, so Git refuses to make the bundle | Tested, fails | Export `HEAD` |
 | The size check adds up object IDs. It let 600 MB of zeros through, and refused five tiny files in 22 of 90 tries | Tested, fails | Add `--no-object-names` to `git rev-list`. With it, the script imported the tiny files in 60 of 60 tries and refused the zeros |
 | A failed export or import ends the script, and the clean-up deletes the box and the commits | Read in the draft | Delete the box only after the import has worked. If the import fails, keep the bundle file and delete the box. If there is no bundle, stop the box, keep it and say so |
-| `ulimit -f` does not stop a small bundle that unpacks to a huge file. `ulimit -f` let 100 MB of zeros through | Tested | Keep the check of the total unpacked size. The check refused the zeros |
+| `ulimit -f` does not stop a small bundle that unpacks to a huge file. `ulimit -f` let 100 MB of zeros through | Tested | Remove `ulimit -f`, and keep the check of the total unpacked size. The check refused the zeros |
 | The script warns about uncommitted changes and deletes the box anyway | Read in the draft | Ask first, as "Leaving a session" describes |
 | The script limits the box's `git status` answer to five lines, but not in bytes. In a separate test on the Mac, an endless line passed 878 MB in two seconds | Tested without a box | Limit the answer in bytes and in time |
 | The list of files to review misses hooks folders, `package.json`, `mise.toml`, `Makefile`, CI files and `AGENTS.md` | Tested, they come through without a remark | Show every changed file |
@@ -226,16 +242,16 @@ I had the draft checked on 2026-12-31 and 2027-01-01. These points are requireme
 
 ## Controls for Rust and the login gateway
 
-An outside review looked at what Rust and two long-running login services add to my threat model. The rules in the tables below belong to the first version, and none of them exists yet. The exact versions, library names and limits are in [`THREAT_MODEL.md`](../../THREAT_MODEL.md#planned-controls-for-the-agent-box).
+An outside review looked at what Rust and two long-running login services add to my threat model. The rules in the tables below belong to v0.1 unless they say v0.2, and none of them exists yet. The exact versions, library names and limits are in [`THREAT_MODEL.md`](../../THREAT_MODEL.md#planned-controls-for-the-agent-box).
 
 **Building `box-guard`**
 
 | Risk | Rule |
 |---|---|
 | A library runs code on my Mac while it compiles, through its `build.rs` | Pin the exact compiler in `rust-toolchain.toml` with the `minimal` profile. Commit `Cargo.lock` and build with `--locked` |
-| An update adds more such code without notice | `tools/check.py` stays fast and needs only Python. It limits the number of libraries in `Cargo.lock`, accepts only the public registry as their source, and counts `unsafe` blocks. `Cargo.lock` does not show procedural macros or `build.rs` files, so `cargo metadata` checks those in the build script and in a CI job that runs only for `box-guard` changes |
-| A memory error in the part that reads hostile requests | `broker.rs` starts with `#![forbid(unsafe_code)]`. Calls to the operating system stay in `tty.rs`, in a limited number of `unsafe` blocks |
-| I fix a fault and keep running the old program | Never commit a compiled program. The start script compares a hash of the source with the hash from the last build, and stops if they differ |
+| An update adds more such code without notice | Only three libraries. I read the diff of `Cargo.lock` before each update |
+| A memory error in the part that reads hostile requests | `broker.rs` starts with `#![forbid(unsafe_code)]`. Calls to the operating system stay in `tty.rs` |
+| I fix a fault and keep running the old program | Never commit a compiled program. I must build again after each change, and no check reminds me |
 | A crash leaves my terminal unusable | The start script always resets the terminal when it ends |
 
 **Running the login services**
@@ -247,22 +263,24 @@ An outside review looked at what Rust and two long-running login services add to
 | The gateway uses my Claude subscription by accident | Never add a Claude subscription to the auth broker. A pool file also hides Claude subscription logins from the gateway and leaves only the API key |
 | A hostile project writes false facts into my agents' long-term memory | Set `memory.backend: off` in the box. Never mount the Mac's memory databases, and never pass requests on to a memory service |
 | The agent opens a channel that `box-guard` cannot check | Accept only the three standard paths, and refuse every request to switch to a WebSocket |
-| Stopping the auth broker during a refresh makes a login unusable | Give it at least 130 seconds to stop. By its documentation, it waits up to 125 seconds for a refresh |
+| Stopping the auth broker during a refresh makes a login unusable | Give it at least 130 seconds to stop. By its documentation, it waits up to 125 seconds for a refresh. In v0.1 I do this by hand |
 
 **Filling the box**
 
 | Risk | Rule |
 |---|---|
 | A changed base image or agent package brings hostile code into every session | Pin the base image by its SHA-256 digest, and each agent by version. Rebuild only when I decide to |
-| The package folder leaks a login or a private package | Fill it only with public package files. Refuse npm, Cargo and other login files |
-| Filling the package folder runs a project's code on my Mac | Download in a disposable container that has a network and nothing of mine |
-| A hostile lockfile makes that container call other servers, or puts a bad package into the shared folder | Accept only the official registries, and block private networks |
+| The package folder leaks a login or a private package | v0.2: fill it only with public package files. Refuse npm, Cargo and other login files |
+| Filling the package folder runs a project's code on my Mac | v0.2: download in a disposable container that has a network and nothing of mine |
+| A hostile lockfile makes that container call other servers, or puts a bad package into the shared folder | v0.2: accept only the official registries, and block private networks |
 
 ## Consequences
 
 - **I must commit before I destroy a box.** The start script asks about uncommitted changes and about commits on other branches. Stashes, ignored files, commits that no branch holds and anything outside the project are deleted without a question. I accept this, because the search for leftover work caused the worst faults.
 - **Boxes can pile up.** A box without an answer stays on the disk until I decide.
-- **New packages need a step on the Mac first.** The agent cannot download one.
+- **In v0.1 a hostile agent can still send the project's content out.** The agent asks the model provider to open a web address or a remote MCP server, and the broker does not notice. Still, my files, my logins and my network stay out of reach. So a project with secret content must wait for v0.2.
+- **In v0.1 an agent in a loop can use up a subscription plan.** Only Claude's API key has a spending limit.
+- **The agent cannot install new packages in v0.1.** In v0.2, new packages need a step on the Mac first.
 - **The gateway accepts any program that has one of its tokens.** The attacker model leaves out programs that already run on my Mac as me, and those can read the tokens.
 - **Claude in the box costs extra.** Its requests are billed to the API key, not to my subscription.
 - **An agent in the box starts without memory.** It does not know what my agents learned on the Mac, and I must add new lessons myself.
@@ -288,6 +306,6 @@ The prototype stays available as a private backup. The prototype's tests describ
 ## Revisit when
 
 - A maintained open-source tool runs several agents in a VM and refreshes their logins on the Mac.
-- Custom code passes 1,200 lines, counted over all files without tests. Then stop and compare tools again. The estimate is about 560 lines, and the earlier limit of 600 left only 7% for surprises.
+- Custom code passes 1,200 lines, counted over all files without tests. Then stop and compare tools again. The estimate for v0.1 is about 440 to 490 lines.
 - I lose a commit that a branch still held, even once, or lose uncommitted work more than twice.
 - Apple's `container` changes how `--network none` or socket mounts work.
