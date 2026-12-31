@@ -2,7 +2,7 @@
 
 The key cheatsheet as typed data and small modules, built into one offline HTML file.
 
-**The live page is still `dotfiles/nvim/docs/cheatsheet.html`.** It stays live until PR B retires it.
+**The live page is still `dotfiles/nvim/docs/cheatsheet.html`.** It stays live until a later change retires it.
 Until then, change a key in both places: the parity tests fail on any difference.
 
 ## Run, build, test
