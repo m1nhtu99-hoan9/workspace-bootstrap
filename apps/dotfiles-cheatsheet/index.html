@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Keys by task: Neovim, lazygit, herdr, Ghostty</title>
+<meta name="description" content="Find the key for the task you want to do across Thomas's Neovim, lazygit, herdr, and Ghostty configs.">
+<link rel="stylesheet" href="./src/styles/main.css">
+</head>
+<body data-sheet="nvim">
+<!--!Font Awesome Free 6.7.2 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free Copyright 2024 Fonticons, Inc. (CC BY 4.0)-->
+<svg class="svg-defs" aria-hidden="true" focusable="false">
+  <symbol id="fa-link" viewBox="0 0 640 512">
+    <path fill="currentColor" d="M579.8 267.7c56.5-56.5 56.5-148 0-204.5c-50-50-128.8-56.5-186.3-15.4l-1.6 1.1c-14.4 10.3-17.7 30.3-7.4 44.6s30.3 17.7 44.6 7.4l1.6-1.1c32.1-22.9 76-19.3 103.8 8.6c31.5 31.5 31.5 82.5 0 114L422.3 334.8c-31.5 31.5-82.5 31.5-114 0c-27.9-27.9-31.5-71.8-8.6-103.8l1.1-1.6c10.3-14.4 6.9-34.4-7.4-44.6s-34.4-6.9-44.6 7.4l-1.1 1.6C206.5 251.2 213 330 263 380c56.5 56.5 148 56.5 204.5 0L579.8 267.7zM60.2 244.3c-56.5 56.5-56.5 148 0 204.5c50 50 128.8 56.5 186.3 15.4l1.6-1.1c14.4-10.3 17.7-30.3 7.4-44.6s-30.3-17.7-44.6-7.4l-1.6 1.1c-32.1 22.9-76 19.3-103.8-8.6C74 372 74 321 105.5 289.5L217.7 177.2c31.5-31.5 82.5-31.5 114 0c27.9 27.9 31.5 71.8 8.6 103.9l-1.1 1.6c-10.3 14.4-6.9 34.4 7.4 44.6s34.4 6.9 44.6-7.4l1.1-1.6C433.5 260.8 427 182 377 132c-56.5-56.5-148-56.5-204.5 0L60.2 244.3z"/>
+  </symbol>
+</svg>
+
+<a class="skip" href="#keys">Skip to the keys</a>
+
+<header class="bar">
+  <div class="container bar-inner">
+    <div class="bar-head">
+      <h1>Keys by task</h1>
+      <div class="sheet-tabs" data-testid="sheet-tabs" role="tablist" aria-label="Cheatsheet">
+        <button type="button" class="sheet-tab" role="tab" id="tab-nvim" data-testid="sheet-tab-nvim" data-sheet="nvim" aria-selected="true" aria-controls="sheet-panel">Neovim</button>
+        <button type="button" class="sheet-tab" role="tab" id="tab-lazygit" data-testid="sheet-tab-lazygit" data-sheet="lazygit" aria-selected="false" aria-controls="sheet-panel" tabindex="-1">lazygit</button>
+        <button type="button" class="sheet-tab" role="tab" id="tab-herdr" data-testid="sheet-tab-herdr" data-sheet="herdr" aria-selected="false" aria-controls="sheet-panel" tabindex="-1">herdr</button>
+        <button type="button" class="sheet-tab" role="tab" id="tab-ghostty" data-testid="sheet-tab-ghostty" data-sheet="ghostty" aria-selected="false" aria-controls="sheet-panel" tabindex="-1">Ghostty</button>
+      </div>
+      <div class="bar-actions">
+        <details class="toc-drawer" id="toc-drawer" data-testid="toc-drawer">
+          <summary>On this page</summary>
+          <nav class="toc-drawer-panel" aria-label="On this page (compact)">
+            <ul class="toc-list" id="toc-list-mobile"></ul>
+          </nav>
+        </details>
+        <a class="bar-link" id="grammar-jump" href="#grammar" data-jump="grammar">How keys combine</a>
+      </div>
+    </div>
+    <p class="bar-sub" id="sheet-intro">Your config, Neovim 0.13. Space is the leader key, backslash the local leader. Ctrl is the Control key ⌃ on a Mac. Click a row marked <span class="cue-sample">story</span> to read where its key comes from.</p>
+  </div>
+</header>
+
+<main class="container layout" id="sheet-panel" role="tabpanel" aria-labelledby="tab-nvim">
+  <nav class="toc-rail" data-testid="toc-desktop" aria-label="On this page">
+    <p class="toc-eyebrow">On this page</p>
+    <ul class="toc-list" id="toc-list-desktop"></ul>
+  </nav>
+
+  <div class="primary">
+    <section class="finder" id="finder" data-testid="finder" aria-label="Find a key">
+      <div class="search">
+        <label for="q">What do you want to do?</label>
+        <div class="search-row">
+          <input id="q" data-testid="search-input" name="q" type="search" autocomplete="off" spellcheck="false" aria-describedby="q-hint">
+          <span class="hint" id="q-hint">Press <kbd>/</kbd> to search, <kbd class="mod">Esc</kbd> to clear</span>
+        </div>
+      </div>
+      <fieldset id="group-set">
+        <legend id="group-legend">Group</legend>
+        <div class="choices" id="groups" data-testid="group-choices"></div>
+      </fieldset>
+      <p class="panel-summary" id="panel-summary" data-testid="panel-summary" hidden></p>
+      <div class="row-tools">
+        <label class="check"><input type="checkbox" id="week" data-testid="filter-week"> Learn this week</label>
+        <label class="check" id="noserver-wrap"><input type="checkbox" id="noserver" data-testid="filter-noserver"> Hide keys that need a language server</label>
+        <label class="check" id="story-wrap"><input type="checkbox" id="story" data-testid="filter-story"> Only keys with a story</label>
+        <button type="button" class="btn" id="clear" data-testid="clear-filters">Clear</button>
+        <p class="status" id="count" data-testid="result-count" aria-live="polite"></p>
+      </div>
+    </section>
+
+    <div id="other-hits" data-testid="other-hits-bar" class="other-hits" hidden></div>
+
+    <section id="keys" aria-label="Keys" tabindex="-1">
+      <noscript><p>This list needs JavaScript, because the keys live in the script of this file. Turn JavaScript on to read them.</p></noscript>
+    </section>
+  </div>
+
+  <aside class="side" aria-label="Learning">
+    <section class="panel" id="grammar" data-testid="grammar-panel" aria-labelledby="grammar-h" tabindex="-1">
+      <h2 id="grammar-h">
+        <a class="sec-link" href="#grammar" data-jump="grammar" aria-label="Link to How keys combine">
+          <svg class="sec-icon" aria-hidden="true" focusable="false"><use href="#fa-link"/></svg>
+          <span>How keys combine</span>
+        </a>
+      </h2>
+      <p>Most edits are a verb, then an object: <kbd>c</kbd> change plus <kbd>iw</kbd> inside word is <kbd>ciw</kbd>. Learn six verbs and eight objects and you know 48 edits. Press a verb twice for the whole line: <kbd>dd</kbd>, <kbd>yy</kbd>, <kbd>gcc</kbd>.</p>
+      <fieldset>
+        <legend>Verb</legend>
+        <div class="choices" id="verbs"></div>
+      </fieldset>
+      <fieldset>
+        <legend>Object</legend>
+        <div class="choices" id="objects"></div>
+      </fieldset>
+      <div class="result" aria-live="polite" id="combo" data-testid="grammar-combo"></div>
+    </section>
+    <section class="panel" id="week-panel" data-testid="week-panel" aria-labelledby="week-h" tabindex="-1">
+      <h2 id="week-h">
+        <a class="sec-link" href="#week-panel" data-jump="week-panel" aria-label="Link to First week">
+          <svg class="sec-icon" aria-hidden="true" focusable="false"><use href="#fa-link"/></svg>
+          <span id="week-title-text">First week: these ten</span>
+        </a>
+      </h2>
+      <ol class="week-list" id="week-list"></ol>
+    </section>
+  </aside>
+</main>
+
+<footer class="foot">
+  <div class="container" id="foot-copy">
+    <p id="checked">On 28 December 2026 a script looked up every key of this page in the live config and in the help of Neovim 0.13, and found them all. The VS Code keys are the Mac defaults. Nobody pressed them in VS Code.</p>
+    <p>Each story shows its source and the exact words it rests on. On the same day a script found every one of those quotes in the Neovim 0.13 help or in the config file it names.</p>
+  </div>
+</footer>
+<script type="module" src="./src/main.ts"></script>
+</body>
+</html>
