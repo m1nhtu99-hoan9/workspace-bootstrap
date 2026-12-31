@@ -48,7 +48,7 @@ Read: lazygit automatically fetches by default and can fast-forward other main b
 
 Tested: explicit file-root options opened the correct repository from its parent. Bare Snacks instead offered to create a repository. The first snippet in this record did the same when I started Neovim above my repositories, and it did not find the repository from Oil. The key now looks up the folder that Oil shows, and outside a repository it shows a message and starts nothing. Unsaved edits stayed modified and absent from disk status in both tools. After an external checkout, explicit `:checktime` loaded the new contents. Automatic reload was not proven.
 
-Amend, fixup, conflicts, push and Celestial appearance were not tested. The key test used plain Neovim with Neogit, not my config. Docs describe theme support; no real-terminal visual verdict is claimed. Lazygit has recent releases; Neogit has recent commits despite older release listings.
+Amend, fixup and undo were tested in lazygit 0.69.0 on 2026-12-31. Conflicts, push and Celestial appearance were not tested. The key test used plain Neovim with Neogit, not my config. Docs describe theme support; no real-terminal visual verdict is claimed. Lazygit has recent releases; Neogit has recent commits despite older release listings.
 
 ## Assumptions and checks
 
@@ -59,14 +59,18 @@ Amend, fixup, conflicts, push and Celestial appearance were not tested. The key 
 
 ## Configuration
 
-mise installs the pinned version:
+mise installs the pinned versions:
 
 ```sh
-mise use -g github:jesseduffield/lazygit@0.69.0
+mise use -g github:jesseduffield/lazygit@0.69.0 github:dandavison/delta@0.25.0
 ```
 
-The key and the lazygit options are in `lua/plugins/snacks.lua`. Automatic fetch, automatic branch updates and the update question are off. `repo` in `lua/config/buffer.lua` finds the repository, also for `<Space>e` and `<Space>Y`, which had the same fault in Oil. `tools/check.py` in my dotfiles repository starts Neovim outside a repository and presses the keys there, from a file and from Oil.
+Lazygit settings live in one source of truth, `dotfiles/lazygit/config.yml`, synced to `~/Library/Application Support/lazygit/config.yml` by `tools/dotfiles-sync.py`. Plain shell `lazygit` reads that file directly. From Neovim, `Snacks.lazygit` locates the default config directory with `lazygit -cd` and merges `config.yml` with its cache theme file through `LG_CONFIG_FILE`. For safety, `lua/plugins/snacks.lua` keeps `git.autoFetch = false`, `git.autoForwardBranches = 'none'` and `update.method = 'never'` in `opts.lazygit.config`, so `<Space>gg` never loses those three guards even if `config.yml` is not installed yet.
+
+In `dotfiles/lazygit/config.yml`, delta is the first diff renderer (side by side when the diff panel is wider than 160 columns, inline otherwise) and builtin with line numbers is the second, cycled with `|`. Control-o in the commits panel asks for `-S` (exact text) or `-G` (regex), passes the typed text through lazygit's `quote` filter directly after the flag with `--no-ext-diff --no-textconv`, and pipes the output through delta. Control-o hides lazygit's default copy-hash key (`<ctrl+o>`) in the commits panel; `y` still opens the copy menu.
+
+Five Snacks Git pickers sit beside `<Space>gg` in `lua/plugins/snacks.lua`: `<Space>gf` (`git_log_file`), `<Space>gL` (`git_log_line`), `<Space>gl` (`git_log`), `<Space>gd` (`git_diff`) and `<Space>gs` (`git_status`). All six keys share the `in_repo` guard built on `repo` in `lua/config/buffer.lua`, so each runs in the repository of the current file or Oil folder and warns without starting anything outside a repository. `<Space>gf` and `<Space>gL` add the `in_repo_file` check (`buffer.path(0)` and `buftype ~= 'nofile'`) and warn without opening a picker in Oil or an unnamed buffer. `tools/check.py` starts Neovim outside a repository and presses all six keys there, from a file, from Oil and from an unnamed buffer.
 
 ## How to undo
 
-Remove `open_git`, its key and the `lazygit` options from `lua/plugins/snacks.lua`, then run `mise unuse -g github:jesseduffield/lazygit`. It takes a few minutes. Existing Git marks and the branch bar remain.
+Remove `in_repo`, `in_repo_file`, the six Git keys and the `lazygit` options from `lua/plugins/snacks.lua`, remove `dotfiles/lazygit/config.yml` and its entry in `tools/dotfiles-sync.py`, then run `mise unuse -g github:jesseduffield/lazygit github:dandavison/delta`. It takes a few minutes. Existing Git marks and the branch bar remain.
