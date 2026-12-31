@@ -62,9 +62,9 @@ The Application Security Verification Standard (ASVS) targets web services, not 
 
 ## Planned controls for the agent box
 
-[Decision 0001](docs/decisions/0001-run-coding-agents-in-a-box-without-a-network.md) proposes a box without a network for coding agents. Nothing here is built, so no row above relies on it. The rows belong to v0.1 unless they say v0.2. This section holds the exact versions and limits, because they change more often than the decision.
+[Decision 0001](docs/decisions/0001-run-coding-agents-in-a-box-without-a-network.md) proposes a network-free box for coding agents. None of these controls is built, and the existing rows above do not rely on them. The values apply to v0.1 unless marked v0.2; exact versions and limits live here because they change more often than the decision.
 
-omp on the Mac is part of the trusted base: it is already installed for trusted work, it holds the logins, and a fault in it is not contained by the box. Its version is pinned on purpose. omp inside a box is not trusted.
+omp on the Mac is trusted and pinned: it is already installed for trusted work and holds the logins, so the box does not contain a fault in it. omp inside the box is not trusted.
 
 | Item | Planned value | State |
 |---|---|---|
@@ -75,7 +75,7 @@ omp on the Mac is part of the trusted base: it is already installed for trusted 
 | Size of one request and one answer | TBD, one fixed limit each | **Not built** |
 | Tools at the provider | v0.2: all refused, with `web_fetch`, `web_search`, `mcp_servers` and `type: "mcp"` as test cases. Web addresses for images and files too. **Open in v0.1:** a hostile agent can send the project's content out this way | **Not built** |
 | Headers | v0.2: fixed list. TBD: which `anthropic-beta` values Claude Code needs | **Not built** |
-| Requests and bytes for each session | v0.2: TBD, after 10 real sessions. In v0.1 only the spending limit on the Claude API key stops a loop | **Not built** |
+| Requests and bytes for each session | v0.2: TBD, after 10 real sessions. In v0.1 I will set a spending limit on the Claude API key to stop a loop | **Not built** |
 | Size of the raw Git bundle | TBD, counted while it arrives from the box | **Not built** |
 | Shells in the box | All behind `box-guard tty`, also the one for commits | **Not built** |
 | Package download | v0.2: only `registry.npmjs.org`, `pypi.org` and `files.pythonhosted.org`. No `git+` source, no direct archive link. TBD: how to block private and link-local addresses | **Not built** |
