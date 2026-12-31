@@ -4,6 +4,7 @@ bun = "latest"
 cmake = "latest"
 "github:can1357/oh-my-pi" = "latest"
 "github:clojure-lsp/clojure-lsp" = "2026.10.15-11.42.38"
+"github:dandavison/delta" = "0.25.0"
 "github:jesseduffield/lazygit" = "0.69.0"
 "github:microsoft/TypeScript" = { version = "7.1.2", asset_pattern = "typescript-darwin-arm64.tgz", strip_components = "1", bin_path = "lib", rename_exe = "tsc-lsp" }
 "github:weavejester/cljfmt" = "0.16.6"

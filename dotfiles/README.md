@@ -1,12 +1,13 @@
 # Dotfiles
 
-Nine configs that I want on every machine. They are copies: a small script moves them, and I say which way.
+Ten configs that I want on every machine. They are copies: a small script moves them, and I say which way.
 
 | Repository path | Live path | Scope |
 |---|---|---|
 | `dotfiles/nvim/` | `~/.config/nvim/` | Everything |
 | `dotfiles/herdr/config.toml` | `~/.config/herdr/config.toml` | This file only; runtime files stay out |
 | `dotfiles/ghostty/config.ghostty` | `~/Library/Application Support/com.mitchellh.ghostty/config.ghostty` | This file only; no backups |
+| `dotfiles/lazygit/config.yml` | `~/Library/Application Support/lazygit/config.yml` | This file only; runtime state stays out |
 | `dotfiles/zsh/.zshrc` | `~/.zshrc` | This file only |
 | `dotfiles/mise/config.toml` | `~/.config/mise/config.toml` | This file only: the tools that every folder gets |
 | `dotfiles/omp/`, `dotfiles/cursor/`, `dotfiles/copilot/` | `~/.omp/agent/`, `~/.cursor/`, `~/.copilot/` | Only these files: the agent hooks. Nothing else there is deleted |
@@ -22,7 +23,7 @@ tools/dotfiles-sync.py pull nvim    # machine -> repository, then read `git diff
 tools/dotfiles-sync.py push nvim    # repository -> machine
 ```
 
-On a new Mac, `push nvim herdr ghostty zsh mise omp cursor copilot tokeneconomizer` sets up everything. Run `xcode-select --install` first: it brings Git and the Python that the script needs.
+On a new Mac, `push nvim herdr ghostty lazygit zsh mise omp cursor copilot tokeneconomizer` sets up everything. Run `xcode-select --install` first: it brings Git and the Python that the script needs.
 
 Both commands make an exact copy, so they also delete files. Nothing is lost: after a `pull`, git has the old version, and before a `push`, the live files go to `~/.local/state/dotfiles-backup/`. If both sides changed, `pull` first and use `git diff` to put back what you still want from the repository.
 
@@ -63,7 +64,7 @@ After a change in the local clone, uninstall the Claude Code and Antigravity plu
 
 To remove TokenEconomizer completely after uninstalling harness plugins, delete `~/.tokeneconomizer`.
 
-Use the config's name in the commit: `feat(nvim):`, `feat(herdr):`, `feat(ghostty):`, `feat(zsh):` or `feat(mise):`. Small things such as a theme need no story.
+Use the config's name in the commit: `feat(nvim):`, `feat(herdr):`, `feat(ghostty):`, `feat(lazygit):`, `feat(zsh):` or `feat(mise):`. Small things such as a theme need no story.
 
 **Keep private things out.** This repository is meant to be public. `pull` stops at known token shapes, at an `export` of a secret, and at the full path of my home folder. It does not know every secret, so read `git diff` too. Installers often add the full home path to `.zshrc`: replace it with `$HOME`, in double quotes.
 
@@ -77,9 +78,10 @@ To load a change:
 | mise | Run `mise install` |
 | herdr | Run `herdr server reload-config`. Running agents stay open |
 | Ghostty | Press `⇧⌘,` |
+| lazygit | Quit and open it again |
 | Neovim | Quit and open it again |
 
-If you change a key in herdr or Ghostty, or upgrade one of them, update its sheet in `nvim/docs/cheatsheet.html` and run `tools/check.py`. It names each key and quote that is no longer true.
+If you change a key in lazygit, herdr or Ghostty, or upgrade one of them, update its sheet in `nvim/docs/cheatsheet.html` and run `tools/check.py`. It names each key and quote that is no longer true.
 
 **Before you change Node or Bun for everyone:** `codex` and `cdktf` are installed inside the global Node. A new global version takes them away from every agent on the machine. Pin the version in the project instead, with `mise use node@24` in its folder.
 

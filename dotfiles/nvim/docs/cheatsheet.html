@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Keys by task: Neovim, herdr, Ghostty</title>
-<meta name="description" content="Find the key for the task you want to do across Thomas's Neovim, herdr, and Ghostty configs.">
+<title>Keys by task: Neovim, lazygit, herdr, Ghostty</title>
+<meta name="description" content="Find the key for the task you want to do across Thomas's Neovim, lazygit, herdr, and Ghostty configs.">
 <!--
 VIEW SPEC
 decision:      Thomas decides which key to press for the task he wants now, across Neovim, herdr, and Ghostty, while his terminal is open beside the page.
@@ -15,21 +15,24 @@ evidence:      Neovim: live config (maparg in headless Neovim) | Neovim 0.13 hel
                Three statement kinds stay visibly separate on herdr & Ghostty: facts (note/story), memory aids (Remember), and untested inferences (explicit "Untested" label).
 records:       Neovim: KEYS rows + STORIES.
                herdr & Ghostty (EXTRA_SHEETS block): GROUPS, HERDR, GHOSTTY with intro, first, KEYS {id, group, task, keys, origin, also, note, remember, untested, words, sources, tried}, STORIES {text, untested, sources, see}.
-states:        empty: "No key matches" + Clear (and cross-sheet match cards + one-click switch buttons when another sheet has matches) |
+               lazygit (same block): LAZYGIT with intro, leftOut, footer, summary, first, KEYS {id, group, view, task, keys, remember, note, risk, undo, untested, words, binds, menu, nvimIds}, STORIES {text, steps {panel, keys, does}, untested, sources, see}.
+states:        empty: "No key matches" + Clear; matches that a filter hides on this sheet are offered first (button keeps the search, drops the filters), then cross-sheet match cards + one-click switch buttons |
                cross-sheet hits: live match counts on sheet tabs + quiet "Also on ..." bar when current sheet also matches; they ignore filters |
                error: banner names each bad row or story | no script: a note |
                story open: one row at a time, right under its row | search hit only in a story: snippet under task ("Untested" when the word is in that part) + count note.
-controls:      sheet tabs (Neovim | herdr | Ghostty, WAI-ARIA tablist with Left/Right/Home/End) -> switch sheet; during a search the filters go off, so every counted match shows |
+controls:      sheet tabs (Neovim | lazygit | herdr | Ghostty, WAI-ARIA tablist with Left/Right/Home/End) -> switch sheet; during a search the filters go off, so every counted match shows |
+               lazygit panel map: the group radios drawn as lazygit's screen (boxes 1-5 and 0, plus "All panels") -> a box shows its section and "Any panel"; the finder is not sticky there |
+               a key that rewrites history or throws work away: tag in words + double border; its "z" sentence shows without opening |
                search -> filter rows across all sheets, show matches on current sheet and counts/links for other sheets |
                "/" -> focus search | Escape -> clear search or close open story |
                group radios -> All (distinct inclusive switch lighting every group) or one group of the active sheet |
                week checkbox -> first set (10 on Neovim, 6 in HERDR.first, 5 in GHOSTTY.first) |
-               server checkbox -> hide server rows (Neovim only) | story checkbox -> only rows with a story | Clear -> reset filters on current sheet, focus search |
+               server checkbox -> hide server rows (Neovim only) | story checkbox -> only rows with a story (not on lazygit, where every row has one) | Clear -> reset filters on current sheet, focus search |
                TOC links -> jump to a section and track scroll | section header links -> Font Awesome Free link icon on the left, permalink on click |
                grammar verb + object radios -> combined key and meaning (Neovim only) |
                story row: click or Enter/Space -> open/close, focus stays on button | "Goes with" -> open target row, clearing hiding filters with a notice.
 url state:     Neovim bookmarks unchanged: #q=...&group=...&week=1&noserver=1&story=1&open=<id> and #h-<group> / #grammar / #week-panel.
-               Other sheets: #sheet=herdr|ghostty plus q, group, week, story, open, section (or plain #h-herdr-<g> / #h-ghostty-<g> / #open=<id> which auto-select the sheet).
+               Other sheets: #sheet=lazygit|herdr|ghostty plus q, group, week, story, open, section (or plain #h-lazygit-<g> / #h-herdr-<g> / #h-ghostty-<g> / #open=<id> which auto-select the sheet).
                Back and Forward restore sheet switches, section jumps, and filters. Each click or Escape that changes the search or a filter adds a history entry; typing does not.
 design system: type scale (--text-title, --text-combo, --text-section, --text-task, --text-key, --text-ui, --text-meta);
                spacing (--space-3xs..2xl); Celestial palette + semantic --color-untested/--color-untested-bg for untested statements;
@@ -410,6 +413,7 @@ button, input { font: inherit; }
     grid-column: 2;
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+  body[data-sheet="lazygit"] .side,
   body[data-sheet="herdr"] .side,
   body[data-sheet="ghostty"] .side {
     grid-template-columns: minmax(0, 1fr);
@@ -912,7 +916,7 @@ kbd.mac { font-size: var(--text-task); }
   display: inline-flex;
   flex-wrap: wrap;
   align-items: baseline;
-  gap: 0 var(--space-xs);
+  gap: 0 var(--space-2xs);
   min-height: 24px;
   margin: 0;
   padding: 0;
@@ -934,7 +938,7 @@ kbd.mac { font-size: var(--text-task); }
 .cue {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: 2px;
   font-size: var(--text-meta);
   font-weight: 600;
   color: var(--color-accent);
@@ -1258,6 +1262,123 @@ noscript p { padding: var(--space-md); background: var(--color-error-bg); border
   .story-row > td { padding: 0; }
 }
 
+/* lazygit: the panel map stands where the group pills are, laid out like lazygit's own screen */
+body[data-sheet="lazygit"] .finder { position: static; gap: var(--space-md); padding-bottom: var(--space-lg); } /* the map is too tall to stay on screen */
+.choices.map {
+  display: grid;
+  grid-template-columns: minmax(8.5rem, 12rem) minmax(0, 1fr);
+  grid-template-rows: auto repeat(5, 2rem);
+  align-items: stretch;
+  gap: 6px var(--space-xs);
+  max-width: 30rem;
+}
+.map .choice-sep { display: none; }
+.map .choice { display: grid; grid-column: 1; }
+.map .choice-all { grid-column: 1 / -1; grid-row: 1; justify-self: start; }
+.map .choice[data-box="diff"] { grid-column: 2; grid-row: 2 / span 5; }
+.map .choice span { border-radius: var(--radius-control); min-height: 2rem; padding-inline: var(--space-sm); }
+.map .choice span::after { content: none; }
+.map .choice:hover span { border-color: var(--color-edge); }
+.map .choice[data-box="diff"] span { justify-content: center; }
+.mapnum {
+  font-family: var(--font-key);
+  font-size: var(--text-meta);
+  font-weight: 700;
+  line-height: 1.4;
+  padding: 0 5px;
+  border-radius: var(--radius-chip);
+  background: var(--color-paper-2);
+  color: var(--color-key);
+}
+.panel-summary { font-size: var(--text-ui); color: var(--color-ink-2); }
+@media (max-height: 35rem) {
+  .finder .choices.map { display: flex; gap: 6px; max-width: none; }
+  .finder .map .choice span { min-height: 1.75rem; padding-inline: 10px; } /* the pills of the other sheets at this height */
+  .finder .map-set legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}
+@media (max-width: 37.49rem) {
+  .finder .choices.map {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-rows: none;
+    max-width: none;
+  }
+  .map .choice:not(.choice-all), .map .choice[data-box="diff"] { grid-column: auto; grid-row: auto; }
+  .map .choice-all { grid-column: 1 / -1; grid-row: auto; }
+}
+/* lazygit rows carry a memory aid, a note and often a warning. Four columns of that read as a wall, so at every width the
+   task leads, its keys stand at the right, and the rest follows underneath in a short line, quieter. */
+.sheet-lazygit tbody th { font-weight: 600; }
+.sheet-lazygit td.rem, .sheet-lazygit td.note { line-height: 1.6; max-width: 68ch; }
+.sheet-lazygit td.note { color: var(--color-muted); }
+.sheet-lazygit .undo-note { margin-top: var(--space-xs); color: var(--color-ink-2); }
+.sheet-lazygit .untested-note { background: none; padding-block: 0; margin-top: var(--space-xs); color: var(--color-muted); }
+@media (min-width: 37.5rem) {
+  .sheet-lazygit table, .sheet-lazygit thead, .sheet-lazygit tbody { display: block; }
+  /* "Task" and "Key" say nothing over two columns: kept for screen readers only */
+  .sheet-lazygit thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .sheet-lazygit tbody tr:not(.story-row, .view-row) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) fit-content(18rem);
+    grid-template-rows: auto auto 1fr;
+    gap: 6px var(--space-xl);
+    padding: var(--space-md) 0;
+    border-bottom: var(--rule-hair) solid var(--color-rule);
+  }
+  .sheet-lazygit tbody tr:not(.story-row, .view-row) > * { padding: 0; border: 0; width: auto; }
+  .sheet-lazygit tbody tr:not(.story-row, .view-row) > th { grid-column: 1; grid-row: 1; }
+  .sheet-lazygit tbody tr:not(.story-row, .view-row) > td.k { grid-column: 2; grid-row: 1 / -1; text-align: right; }
+  .sheet-lazygit tbody tr:not(.story-row, .view-row) > td.k .keys { justify-content: flex-end; }
+  .sheet-lazygit tbody tr:not(.story-row, .view-row) > td.rem { grid-column: 1; grid-row: 2; }
+  .sheet-lazygit tbody tr:not(.story-row, .view-row) > td.note { grid-column: 1; grid-row: 3; }
+  .sheet-lazygit td.rem:empty, .sheet-lazygit td.note:empty { display: none; }
+  .sheet-lazygit td.rem:not(:empty)::before { content: "Remember: "; font-style: normal; font-weight: 600; color: var(--color-muted); }
+  .sheet-lazygit tbody tr.story-row { display: block; padding: 0 0 var(--space-md); background: var(--color-paper-2); }
+  .sheet-lazygit .story-row > td { display: block; padding: 0; }
+  .sheet-lazygit tr.is-open { background: var(--color-paper-2); border-bottom-color: transparent; }
+  .sheet-lazygit tbody tr.has-story:hover, .sheet-lazygit tbody tr.is-open:not(.story-row) { box-shadow: inset 2px 0 0 var(--color-accent); }
+  .sheet-lazygit tbody tr.has-story:hover > th:first-child, .sheet-lazygit tbody tr.is-open > th:first-child { box-shadow: none; }
+  .sheet-lazygit tbody tr.has-story:hover, .sheet-lazygit tbody tr.is-open:not(.story-row) { padding-left: var(--space-xs); }
+  .sheet-lazygit tbody tr.has-story:hover > th:first-child, .sheet-lazygit tbody tr.is-open > th:first-child { padding-left: 0; }
+}
+@media (max-width: 37.49rem) {
+  .sheet-lazygit tbody tr:not(.story-row, .view-row) { padding: var(--space-md) 0; row-gap: 6px; }
+}
+
+/* A key that rewrites history or throws work away: said in words, and drawn with a double border */
+.tag.risk { color: var(--color-error); font-weight: 700; }
+td.k.is-risk kbd { border: 3px double var(--color-error); }
+.undo-note { margin-top: var(--space-2xs); color: var(--color-ink); }
+.note-link { color: var(--color-accent); }
+.sheet-extra tbody tr.view-row { display: table-row; padding: 0; }
+.sheet-extra tbody tr.view-row > th {
+  width: auto;
+  padding: var(--space-md) 0 var(--space-2xs);
+  font-size: var(--text-meta);
+  font-weight: 700;
+  color: var(--color-ink-2);
+  border-bottom: var(--rule-hair) solid var(--color-edge);
+}
+@media (max-width: 63.74rem) {
+  .sheet-extra tbody tr.view-row, .sheet-extra tbody tr.view-row > th { display: block; }
+}
+.moved { margin: 0; display: grid; gap: var(--space-2xs) var(--space-sm); grid-template-columns: auto minmax(0, 1fr); font-size: var(--text-task); }
+.moved dt { font-size: var(--text-meta); font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: var(--color-muted); line-height: 1.7; }
+.moved dd { margin: 0; line-height: 1.6; }
+.moved dd.untested { color: var(--color-ink); }
+.steps { margin: 0; padding-left: var(--space-lg); display: grid; gap: var(--space-xs); color: var(--color-ink); font-size: var(--text-task); }
+.step-panel {
+  display: inline-block;
+  margin-right: var(--space-xs);
+  font-size: var(--text-meta);
+  font-weight: 600;
+  color: var(--color-muted);
+}
+.steps .keys { margin-right: var(--space-xs); }
+.left-out { margin-top: var(--space-lg); color: var(--color-muted); font-size: var(--text-ui); }
+.place { color: var(--color-muted); font-size: var(--text-meta); white-space: nowrap; }
+.week-list .place { display: block; white-space: normal; }
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
@@ -1285,6 +1406,7 @@ noscript p { padding: var(--space-md); background: var(--color-error-bg); border
       <h1>Keys by task</h1>
       <div class="sheet-tabs" role="tablist" aria-label="Cheatsheet">
         <button type="button" class="sheet-tab" role="tab" id="tab-nvim" data-sheet="nvim" aria-selected="true" aria-controls="sheet-panel">Neovim</button>
+        <button type="button" class="sheet-tab" role="tab" id="tab-lazygit" data-sheet="lazygit" aria-selected="false" aria-controls="sheet-panel" tabindex="-1">lazygit</button>
         <button type="button" class="sheet-tab" role="tab" id="tab-herdr" data-sheet="herdr" aria-selected="false" aria-controls="sheet-panel" tabindex="-1">herdr</button>
         <button type="button" class="sheet-tab" role="tab" id="tab-ghostty" data-sheet="ghostty" aria-selected="false" aria-controls="sheet-panel" tabindex="-1">Ghostty</button>
       </div>
@@ -1313,18 +1435,19 @@ noscript p { padding: var(--space-md); background: var(--color-error-bg); border
       <div class="search">
         <label for="q">What do you want to do?</label>
         <div class="search-row">
-          <input id="q" name="q" type="search" autocomplete="off" spellcheck="false" placeholder="rename, split, ⌘P, ciw, sidebar" aria-describedby="q-hint">
+          <input id="q" name="q" type="search" autocomplete="off" spellcheck="false" aria-describedby="q-hint">
           <span class="hint" id="q-hint">Press <kbd>/</kbd> to search, <kbd class="mod">Esc</kbd> to clear</span>
         </div>
       </div>
-      <fieldset>
-        <legend>Group</legend>
+      <fieldset id="group-set">
+        <legend id="group-legend">Group</legend>
         <div class="choices" id="groups"></div>
       </fieldset>
+      <p class="panel-summary" id="panel-summary" hidden></p>
       <div class="row-tools">
         <label class="check"><input type="checkbox" id="week"> Learn this week</label>
         <label class="check" id="noserver-wrap"><input type="checkbox" id="noserver"> Hide keys that need a language server</label>
-        <label class="check"><input type="checkbox" id="story"> Only keys with a story</label>
+        <label class="check" id="story-wrap"><input type="checkbox" id="story"> Only keys with a story</label>
         <button type="button" class="btn" id="clear">Clear</button>
         <p class="status" id="count" aria-live="polite"></p>
       </div>
@@ -1498,7 +1621,12 @@ const KEYS = [
   { id: 'git-prev', group: 'git', task: 'Previous change in this file', keys: '[h', vscode: '⇧⌥F5', words: 'hunk diff' },
   { id: 'git-first', group: 'git', task: 'First change in this file', keys: '[H', vscode: '', words: 'hunk diff' },
   { id: 'git-last', group: 'git', task: 'Last change in this file', keys: ']H', vscode: '', words: 'hunk diff' },
-  { id: 'git-lazygit', group: 'git', task: 'Open lazygit to stage, commit and push', keys: '<Space>gg', vscode: '⌃⇧G', note: 'Enter opens a file, Space stages, c commits, ? lists the keys, q closes. It needs a file or folder inside a repository.', words: 'lazygit commit push branch stash rebase source control' },
+  { id: 'git-lazygit', group: 'git', task: 'Open lazygit to stage, commit and push', keys: '<Space>gg', vscode: '⌃⇧G', note: '? lists keys, q closes. Needs a file or folder inside a repository. See the lazygit sheet for panels and workflows.', link: { sheet: 'lazygit', text: 'the lazygit sheet' }, words: 'lazygit commit push branch stash rebase source control delta' },
+  { id: 'git-status', group: 'git', task: 'List changed files in this repository', keys: '<Space>gs', vscode: '', note: 'Tab stages or unstages; Ctrl-r asks first, then throws away unstaged changes to the file (staged changes stay). Works from a file or Oil folder inside a repository.', words: 'git status modified staged untracked snacks picker' },
+  { id: 'git-diff', group: 'git', task: 'List changed hunks in this repository', keys: '<Space>gd', vscode: '', note: 'Tab stages or unstages; Ctrl-r asks first, then throws away an unstaged hunk (on a staged hunk it only unstages it). Works from a file or Oil folder inside a repository.', words: 'git diff hunks changes snacks picker' },
+  { id: 'git-log', group: 'git', task: 'List commits in this repository', keys: '<Space>gl', vscode: '', note: 'Works from a file or Oil folder inside a repository.', words: 'git log history commits snacks picker' },
+  { id: 'git-log-file', group: 'git', task: 'List commits that touched this file', keys: '<Space>gf', vscode: '', note: 'Needs a real file inside a repository (not Oil or an empty buffer).', words: 'git log file history commits snacks picker' },
+  { id: 'git-log-line', group: 'git', task: 'List commits that touched this line', keys: '<Space>gL', vscode: '', note: 'Needs a real file inside a repository (not Oil or an empty buffer).', words: 'git log line blame history commits snacks picker' },
   { id: 'git-overlay', group: 'git', task: 'Show the diff inside the file, or hide it', keys: '<Space>go', vscode: '', note: 'Green is new, red is gone, underlined words changed.', words: 'diff overlay' },
   { id: 'git-stage', group: 'git', task: 'Stage the change under the cursor', keys: 'ghgh', vscode: '', check: ['gh', 'o:gh'], note: 'To unstage, run git restore --staged with the file name.', words: 'hunk add' },
   { id: 'git-reset', group: 'git', task: 'Throw away the change under the cursor', keys: 'gHgh', vscode: '', check: ['gH', 'o:gh'], note: 'u brings it back.', words: 'hunk revert discard' },
@@ -1849,6 +1977,18 @@ const STORIES = {
     ],
     see: ['edit-repeat', 'find-word', 'edit-replace-all'],
   },
+  'git-lazygit': {
+    text: 'Stay in Neovim for a quick read or one-off stage: `<Space>gf` lists commits for this file, `<Space>gL` lists commits for this line, `<Space>gl` browses the repo log, and `<Space>gs` or `<Space>gd` lists changed files or hunks (`Tab` stages; `Ctrl-r` asks first, then throws away unstaged changes, while in `<Space>gd` a staged hunk is only unstaged). Open lazygit with `<Space>gg` when you need hunk or line staging plus a commit, a side-by-side delta diff, amend or fixup commits, `⌃O` removed-text search, branches, stashes or push. All six keys check that you are inside a repository first, and `<Space>gf` and `<Space>gL` also require a real file.',
+    sources: [
+      { config: 'lua/plugins/snacks.lua', quote: 'Snacks.lazygit { cwd = repo }' },
+      { config: 'lua/plugins/snacks.lua', quote: 'Snacks.picker.git_status { cwd = repo }' },
+      { config: 'lua/plugins/snacks.lua', quote: 'Snacks.picker.git_diff { cwd = repo }' },
+      { config: 'lua/plugins/snacks.lua', quote: 'Snacks.picker.git_log { cwd = repo }' },
+      { config: 'lua/plugins/snacks.lua', quote: 'Snacks.picker.git_log_file { cwd = repo }' },
+      { config: 'lua/plugins/snacks.lua', quote: 'Snacks.picker.git_log_line { cwd = repo }' },
+    ],
+    see: ['git-status', 'git-diff', 'git-log', 'git-log-file', 'git-log-line'],
+  },
   'find-word': {
     text: '`*` searches for the whole word under the cursor, so on map it does not stop inside maps. `#` does the same backward. With a selection, Neovim makes `*` search for the selected text.',
     sources: [
@@ -1889,11 +2029,14 @@ const manual = (name, quote) => ({ manual: name, quote });
 const web = (url, quote) => ({ web: url, quote });
 
 const EXTRA_GROUPS = {
+  lazygit: [['recipes', 'Recipes'], ['status', 'Status'], ['files', 'Files'], ['branches', 'Branches'], ['commits', 'Commits'],
+    ['stash', 'Stash'], ['diff', 'Diff and staging'], ['any', 'Any panel']],
   herdr: [['around', 'Get around'], ['panes', 'Panes'], ['session', 'Help, output and leaving']],
   ghostty: [['window', 'The window'], ['sends', 'Mac keys that Ghostty translates'], ['avoid', 'Keys to leave alone']],
 };
 
 const HERDR = {
+  hint: 'tab, pane, workspace, sidebar',
   intro: 'A prefix is a key you press first, here ⌃B, so that the next key goes to herdr. Let go of ⌃B before you press the next key. To save presses, use ⌃B w once: then h, j, k and l move between panes as often as you like, until Esc. The mouse works too. The "Remember" lines are memory tricks made up for this page.',
 
   introSources: [
@@ -2072,6 +2215,7 @@ const HERDR = {
 };
 
 const GHOSTTY = {
+  hint: 'paste, close, word, ⌘K',
   intro: '⌘ belongs to the Ghostty window. ⌃B belongs to herdr. Plain keys and other shortcuts go to the program in the pane. A few keys do not follow this rule. Learn the ones below, and open no Ghostty tabs or splits, because herdr does that job.',
 
   introSources: [
@@ -2184,6 +2328,183 @@ const GHOSTTY = {
   },
 };
 
+// The lazygit sheet. A row's `binds` names the actions of `lazygit --config` behind its keys, and `menu` the keys a popup
+// offers; tests/cheatsheet.test.mjs holds both against lazygit 0.69.0.
+const LAZYGIT = {
+  hint: 'stage, fixup, removed text, undo',
+  intro: 'Open with Space gg. Keys 1-5 and 0 jump panels; letters depend on the panel.',
+  leftOut: 'Left out of this sheet: merge conflicts, submodules, worktrees, tags, remotes, cherry-pick and custom patches. Press ? in any panel to see them.',
+  footer: ['On 31 December 2026, keybindings were checked against lazygit 0.69.0 (lazygit --config) and dotfiles/lazygit/config.yml; core workflows were run in scratch repositories, and anything not run is marked Untested.', 'The "Remember" lines are memory aids made up for this page.'],
+  summary: {
+    status: 'Here: | cycles all branch logs, Enter switches repo. Space, d, c and s do nothing.',
+    files: 'Here: Space stages a file, d discards its changes (throws away work), c commits staged work, s stashes all changes.',
+    branches: 'Here: Space checks out a branch, d deletes it, c checks out by name, s changes sort order.',
+    commits: 'Here: Space checks out detached HEAD, d drops a commit (rewrites history), c works only during an interactive rebase, s squashes into the commit below.',
+    stash: 'Here: Space applies a stash and keeps it, d drops it (throws away work), g pops it. c and s do nothing.',
+    diff: 'Here (in staging): Space stages selected line or hunk, d discards it (throws away work), c commits staged work. s does nothing.',
+  },
+  first: ['lg-any-panels', 'lg-files-enter', 'lg-files-commit', 'lg-diff-renderer', 'lg-diff-widen', 'lg-any-undo', 'lg-any-help'],
+  KEYS: [
+    { id: 'lg-rec-stage-part', group: 'recipes', task: 'Stage only part of a file and commit it', keys: '2 Enter Space Esc c', remember: 'Enter steps inside the file; Space picks what goes in.', note: 'Starts in Files.', words: 'hunk line partial stage commit workflow recipe', binds: ['universal.goInto', 'universal.select', 'universal.return', 'files.commitChanges'], line: 'Starts in Files.' },
+    { id: 'lg-rec-wide-diff', group: 'recipes', task: 'Read a wide diff side by side, widen it, then switch to plain view', keys: '0 + |', remember: 'Zero focuses the diff first; plus widens it; pipe flips the renderer.', note: 'Pick a changed file (2) or commit (4) first. Still one column? The window is too narrow. About 200 Neovim columns are enough.', words: 'delta side by side builtin plain widen bigger screen mode recipe', binds: ['universal.focusMainView', 'universal.nextScreenMode', 'universal.cycleDiffRenderers'], line: 'Pick a changed file (2) or commit (4) first. Still one column? The window is too narrow. About 200 Neovim columns are enough.' },
+    { id: 'lg-rec-fix-last', group: 'recipes', task: 'Fix a mistake in the last commit', keys: '2 Space A', risk: 'rewrites', remember: 'A adds staged changes to the last commit.', note: 'Starts in Files.', undo: 'z undoes the amend through the reflog; read the popup before Enter: it says which. Only for commits you have not pushed.', words: 'amend typo last head commit recipe', binds: ['universal.select', 'files.amendLastCommit'], line: 'z undoes the amend through the reflog; read the popup before Enter: it says which. Only for commits you have not pushed.' },
+    { id: 'lg-rec-fix-older', group: 'recipes', task: 'Fix a mistake in an older commit without a "fix typo" commit', keys: '2 Space 4 F f S b', risk: 'rewrites', remember: 'F f marks the fixup; S squashes it into place.', note: 'Starts in Files. On pushed main, make a new commit instead.', undo: 'z undoes the squash through the reflog; read the popup before Enter: it says which. Only for commits you have not pushed.', words: 'fixup autosquash older commit typo rebase recipe', binds: ['universal.select', 'commits.createFixupCommit', 'commits.squashAboveCommits'], menu: ['b', 'f'], line: 'z undoes the squash through the reflog; read the popup before Enter: it says which. Only for commits you have not pushed.' },
+    { id: 'lg-rec-undo', group: 'recipes', task: 'Undo the last action, or stop safely', keys: 'z', risk: 'rewrites', remember: 'z rewinds git history; Esc backs out one step.', note: 'Works in any panel. Only for commits you have not pushed. In merge conflict view, z undoes the last conflict choice instead.', undo: 'z does not bring a discarded file back. It undoes your last commit, branch switch or other git action instead. Read the popup before Enter: it says which.', words: 'undo redo reflog cancel escape quit safe stop conflict recipe', binds: ['universal.undo'], line: 'z does not bring a discarded file back. It undoes your last commit, branch switch or other git action instead. Read the popup before Enter: it says which. Only for commits you have not pushed.' },
+    { id: 'lg-rec-find-removed', group: 'recipes', task: 'Find the commit that removed a piece of text', keys: '4 <Ctrl-o> s', remember: 'In Commits, Control-o searches old diffs; s is exact text, g is regex.', note: 'Starts in Commits. Custom command from dotfiles/lazygit/config.yml; y still opens the copy menu.', words: 'pickaxe deleted removed text search history ctrl-o control-o log -S -G recipe', binds: ['custom:<c-o>'], menu: ['s'], line: 'Starts in Commits.' },
+    { id: 'lg-rec-nvim-or-lg', group: 'recipes', task: 'Decide between Neovim Git lists and lazygit', keys: 'Space gg', remember: 'Stay in Neovim to glance; open lazygit to stage, diff wide or rewrite.', note: 'Starts in Neovim. Quick lists: Space gs status, gd diff, gl log, gf file log, gL line log.', words: 'neovim snacks picker gs gd gl gf gL gg compare choose recipe', binds: [], nvimIds: ['git-lazygit', 'git-status', 'git-diff', 'git-log', 'git-log-file', 'git-log-line'], line: 'Starts in Neovim.' },
+    { id: 'lg-status-logs', group: 'status', task: 'Show or cycle all branch logs', keys: '|', remember: 'On Status, the pipe key flips the branch log view, not the diff renderer.', note: 'In every other panel, | switches between delta and plain builtin diff. Enter on Status switches to a recent repo.', words: 'branch graph log status pipe', binds: ['universal.cycleDiffRenderers'], line: 'In every other panel, | switches between delta and plain builtin diff. Enter on Status switches to a recent repo.' },
+    { id: 'lg-files-stage', group: 'files', task: 'Stage or unstage the selected file', keys: 'Space', remember: 'Space toggles the item under the cursor.', note: 'Moves the whole file between Unstaged changes and Staged changes.', words: 'add unstage toggle file', binds: ['universal.select'], line: 'Moves the whole file between Unstaged changes and Staged changes.' },
+    { id: 'lg-files-stage-all', group: 'files', task: 'Stage or unstage all files', keys: 'a', remember: 'a for all files.', note: 'Stages every changed file in the working tree, or unstages all if everything is already staged.', words: 'stage all add everything', binds: ['files.toggleStagedAll'], line: 'Stages every changed file in the working tree, or unstages all if everything is already staged.' },
+    { id: 'lg-files-enter', group: 'files', task: 'Open the file diff to stage hunks or lines', keys: 'Enter Space', remember: 'Enter opens the file; Space stages the whole hunk.', note: 'Opens box 0 in hunk mode: Space stages a hunk, a switches to single lines, Esc returns.', words: 'hunk line partial stage staging enter', binds: ['universal.goInto', 'universal.select'], line: 'Opens box 0 in hunk mode: Space stages a hunk, a switches to single lines, Esc returns.' },
+    { id: 'lg-files-commit', group: 'files', task: 'Commit staged changes', keys: 'c', remember: 'c for commit.', note: 'Opens the commit message prompt; Enter finishes the commit. Also works from Diff / Staging.', words: 'commit message save', binds: ['files.commitChanges'], line: 'Opens the commit message prompt; Enter finishes the commit.' },
+    { id: 'lg-files-amend', group: 'files', task: 'Amend the last commit with staged changes', keys: 'A', risk: 'rewrites', remember: 'Capital A amends the last commit.', note: 'Adds staged changes into the last commit after confirmation.', undo: 'z undoes the amend through the reflog; read the popup before Enter: it says which. Only for commits you have not pushed.', words: 'amend head tip fix last commit', binds: ['files.amendLastCommit'], line: 'z undoes the amend through the reflog; read the popup before Enter: it says which. Only for commits you have not pushed.' },
+    { id: 'lg-files-stash', group: 'files', task: 'Stash all working-tree changes', keys: 's', remember: 's for stash; capital S opens stash options.', note: 'Prompts for a stash message and moves changes into box 5 (Stash).', words: 'stash wip save aside', binds: ['files.stashAllChanges'], line: 'Prompts for a stash message and moves changes into box 5 (Stash).' },
+    { id: 'lg-files-discard', group: 'files', task: 'Discard changes to the selected file', keys: 'd', risk: 'discards', remember: 'd discards here; read the popup before Enter.', note: 'Opens discard options for the selected file; the popup warns "This can\'t be undone".', undo: 'z does not bring a discarded file back. It undoes your last commit, branch switch or other git action instead. Read the popup before Enter: it says which.', words: 'discard revert restore delete throw away', binds: ['universal.remove'], line: 'z does not bring a discarded file back. It undoes your last commit, branch switch or other git action instead. Read the popup before Enter: it says which.' },
+    { id: 'lg-files-reset', group: 'files', task: 'Reset or clear the whole working tree', keys: 'D', risk: 'discards', remember: 'Capital D is the bigger discard: the whole working tree.', note: 'Opens working-tree reset options, including nuking all unstaged changes.', undo: 'z does not bring a discarded file back. It undoes your last commit, branch switch or other git action instead. Read the popup before Enter: it says which.', words: 'reset nuke working tree discard all', binds: ['files.viewResetOptions'], line: 'z does not bring a discarded file back. It undoes your last commit, branch switch or other git action instead. Read the popup before Enter: it says which.' },
+    { id: 'lg-br-checkout', group: 'branches', task: 'Check out the selected branch', keys: 'Space', remember: 'Space activates the selected branch.', note: 'Switches HEAD to the highlighted local branch. Press c to check out by name.', words: 'switch checkout branch', binds: ['universal.select'], line: 'Switches HEAD to the highlighted local branch.' },
+    { id: 'lg-br-prev', group: 'branches', task: 'Switch back to the previous branch', keys: '-', remember: 'Same minus as git switch - and cd -.', note: 'Jumps back to the branch you were on before the last switch.', words: 'previous last branch toggle switch', binds: ['branches.checkoutPreviousBranch'], line: 'Jumps back to the branch you were on before the last switch.' },
+    { id: 'lg-br-new', group: 'branches', task: 'Create a new branch', keys: 'n', remember: 'n for new branch.', note: 'Prompts for a name, creates the branch from the highlighted item and checks it out.', words: 'new create branch', binds: ['universal.new'], line: 'Prompts for a name, creates the branch from the highlighted item and checks it out.' },
+    { id: 'lg-br-delete', group: 'branches', task: 'Delete the selected branch', keys: 'd', risk: 'discards', remember: 'd deletes the highlighted branch.', note: 'Opens local or remote branch delete options.', undo: 'Deletes the branch pointer (commits only on an unmerged branch become unreachable). z does not recreate a deleted branch; it undoes your last commit, branch switch or other git action instead. Read the popup before Enter: it says which.', untested: 'Deleting an unmerged local branch and pressing z was run; deleting a remote branch was not run (scratch repo has no remote).', words: 'delete remove branch', binds: ['universal.remove'], line: 'Deletes the branch pointer (commits only on an unmerged branch become unreachable). z does not recreate a deleted branch; it undoes your last commit, branch switch or other git action instead. Read the popup before Enter: it says which.' },
+    { id: 'lg-br-commits', group: 'branches', view: 'Commits of a branch (Enter)', task: 'Inspect commits of the selected branch', keys: 'Enter', remember: 'Enter opens the branch\'s commits inside box 3.', note: 'Lists that branch\'s commits inside box 3 (press Esc to return to Local branches). Space checks out a commit as detached HEAD.', untested: 'Opening commits of a branch with Enter in box 3 was run; checking out from that list with Space was read from lazygit keybindings doc, not run.', words: 'branch commits sub-commits inspect view enter', binds: ['universal.goInto'], line: 'Lists that branch\'s commits inside box 3 (press Esc to return to Local branches).' },
+    { id: 'lg-com-pickaxe', group: 'commits', task: 'Search commit history for text or regex', keys: '<Ctrl-o>', remember: 'Control-o opens your custom history search.', note: 'Custom command from dotfiles/lazygit/config.yml: pick s for exact text (-S) or g for regex (-G), shown through delta (look for the text on a line starting with minus to spot removal). Replaces copy-hash here; y still opens the copy menu.', words: 'ctrl-o control-o pickaxe search removed deleted text regex -S -G history', binds: ['custom:<c-o>'], line: 'Custom command from dotfiles/lazygit/config.yml: pick s for exact text (-S) or g for regex (-G), shown through delta (look for the text on a line starting with minus to spot removal).' },
+    { id: 'lg-com-fixup', group: 'commits', task: 'Create a fixup! commit for the selected commit', keys: 'F f', remember: 'Capital F opens the fixup menu; f creates a fixup! commit without rewriting yet.', note: 'With staged changes ready, press F then f to make a fixup! commit aimed at the highlighted commit. Apply it later with S.', words: 'fixup older commit typo', binds: ['commits.createFixupCommit'], menu: ['f'], line: 'With staged changes ready, press F then f to make a fixup! commit aimed at the highlighted commit.' },
+    { id: 'lg-com-squash-fixups', group: 'commits', task: 'Apply all fixup! commits (autosquash)', keys: 'S', risk: 'rewrites', remember: 'Capital S squashes fixups into their targets.', note: 'Pick b on a feature branch to squash all fixups and leave main alone. On unpushed main, highlight the base commit and pick a.', undo: 'z undoes the autosquash through the reflog; read the popup before Enter: it says which. Only for commits you have not pushed.', words: 'autosquash squash fixup apply rebase', binds: ['commits.squashAboveCommits'], line: 'z undoes the autosquash through the reflog; read the popup before Enter: it says which. Only for commits you have not pushed.' },
+    { id: 'lg-com-amend', group: 'commits', task: 'Amend the selected commit with staged changes', keys: 'A', risk: 'rewrites', remember: 'Capital A amends whichever commit you highlight.', note: 'Amends HEAD directly, or amends an older commit via rebase.', undo: 'z undoes the rebase and leaves your fix as a fixup! commit on top instead of staged; read the popup before Enter: it says which. Only for commits you have not pushed.', words: 'amend older commit rewrite', binds: ['commits.amendToCommit'], line: 'z undoes the rebase and leaves your fix as a fixup! commit on top instead of staged; read the popup before Enter: it says which. Only for commits you have not pushed.' },
+    { id: 'lg-com-squash', group: 'commits', task: 'Squash selected commit into the one below', keys: 's', risk: 'rewrites', remember: 'Lowercase s squashes one commit down.', note: 'Merges the highlighted commit into the commit directly below it and keeps both messages.', undo: 'z undoes the squash through the reflog; read the popup before Enter: it says which. Only for commits you have not pushed.', words: 'squash combine merge commits', binds: ['commits.squashDown'], line: 'z undoes the squash through the reflog; read the popup before Enter: it says which. Only for commits you have not pushed.' },
+    { id: 'lg-com-drop', group: 'commits', task: 'Drop the selected commit', keys: 'd', risk: 'rewrites', remember: 'd drops the commit via rebase.', note: 'Removes the highlighted commit from the branch by rebasing later commits.', undo: 'z undoes the drop through the reflog; read the popup before Enter: it says which. Only for commits you have not pushed.', words: 'drop delete remove commit rebase', binds: ['universal.remove'], line: 'z undoes the drop through the reflog; read the popup before Enter: it says which. Only for commits you have not pushed.' },
+    { id: 'lg-com-copy', group: 'commits', task: 'Copy commit hash, message or diff', keys: 'y', remember: 'y for yank, as in Neovim.', note: 'Opens the copy menu (hash, message, author, diff). Use this in Commits because Control-o runs history search.', words: 'yank copy hash sha message clipboard', binds: ['commits.copyCommitAttributeToClipboard'], line: 'Opens the copy menu (hash, message, author, diff).' },
+    { id: 'lg-com-bisect', group: 'commits', task: 'Open bisect options, or switch to Reflog', keys: 'b', remember: 'b for bisect; ] moves right to Reflog.', note: 'Opens the git bisect menu on the highlighted commit. Press ] in box 4 to switch to the Reflog tab, and [ to come back.', words: 'bisect bad good reflog tab', binds: ['commits.viewBisectOptions'], line: 'Opens the git bisect menu on the highlighted commit.' },
+    { id: 'lg-com-files-discard', group: 'commits', view: 'Files of a commit (Enter)', task: 'Discard this commit\'s changes to one file', keys: 'd', risk: 'rewrites', remember: 'Inside a commit\'s files, d rewrites that commit.', note: 'Press Enter on a commit to list its files in box 4. Pressing d there starts a rebase to remove that file\'s change from the commit.', undo: 'z undoes the rebase through the reflog; read the popup before Enter: it says which. Only for commits you have not pushed.', words: 'commit files discard remove rebase', binds: ['universal.remove'], line: 'z undoes the rebase through the reflog; read the popup before Enter: it says which. Only for commits you have not pushed.' },
+    { id: 'lg-com-files-checkout', group: 'commits', view: 'Files of a commit (Enter)', task: 'Replace your working file with this commit\'s version', keys: 'c', risk: 'discards', remember: 'c checks out that old file onto disk.', note: 'Inside a commit\'s files (Enter on a commit), c overwrites the file in your working tree with the version from that commit.', undo: 'z does not bring a discarded file back. It undoes your last commit, branch switch or other git action instead. Read the popup before Enter: it says which.', untested: 'Read in lazygit keybindings doc; overwriting a modified file with c was not run.', words: 'commit files checkout restore overwrite', binds: ['commitFiles.checkoutCommitFile'], line: 'z does not bring a discarded file back. It undoes your last commit, branch switch or other git action instead. Read the popup before Enter: it says which.' },
+    { id: 'lg-stash-pop', group: 'stash', task: 'Pop stash (apply and remove from list)', keys: 'g', remember: 'g grabs the stash back; Space applies and keeps it.', note: 'Applies the selected stash to the working tree and removes it from box 5. Space applies without removing.', words: 'stash pop apply restore', binds: ['stash.popStash'], line: 'Applies the selected stash to the working tree and removes it from box 5.' },
+    { id: 'lg-stash-drop', group: 'stash', task: 'Drop the selected stash entry', keys: 'd', risk: 'discards', remember: 'd drops the stash permanently.', note: 'Removes the selected stash entry from box 5 after confirmation.', undo: 'Deletes the saved stash permanently. z does not bring a dropped stash back; it undoes your last commit, branch switch or other git action instead. Read the popup before Enter: it says which.', words: 'stash drop delete remove', binds: ['universal.remove'], line: 'Deletes the saved stash permanently. z does not bring a dropped stash back; it undoes your last commit, branch switch or other git action instead. Read the popup before Enter: it says which.' },
+    { id: 'lg-stash-files', group: 'stash', view: 'Files of a stash (Enter)', task: 'Inspect the files inside a stash entry', keys: 'Enter', remember: 'Enter peeks inside the stash without applying it.', note: 'Opens the stash\'s file list in box 5 so you can read its diffs (Esc goes back). Pressing d there only shows an error; drop the stash from box 5 instead.', words: 'stash files inspect peek enter', binds: ['universal.goInto'], line: 'Opens the stash\'s file list in box 5 so you can read its diffs (Esc goes back).' },
+    { id: 'lg-diff-renderer', group: 'diff', view: 'Diff view', task: 'Switch between delta and plain builtin diff', keys: '|', remember: 'Pipe flips the diff renderer.', note: 'Cycles delta (side by side above 160 diff columns, inline when narrower) and plain builtin diff with line numbers. Works in any panel except Status, where | cycles all branch logs.', words: 'delta builtin plain diff renderer toggle pipe', binds: ['universal.cycleDiffRenderers'], line: 'Cycles delta (side by side above 160 diff columns, inline when narrower) and plain builtin diff with line numbers. Works in any panel except Status, where | cycles all branch logs.' },
+    { id: 'lg-diff-widen', group: 'diff', view: 'Diff view', task: 'Focus Diff and make the panel bigger', keys: '0 +', remember: 'Zero focuses Diff first; plus widens it; underscore shrinks it back.', note: 'Press 0 first, then + for half or full screen (_ goes back). Pressing + while Files has focus widens Files and shrinks the diff. Still one column? The window is too narrow. About 200 Neovim columns are enough.', words: 'widen bigger fullscreen half screen side by side screen mode plus underscore', binds: ['universal.focusMainView', 'universal.nextScreenMode'], line: 'Press 0 first, then + for half or full screen (_ goes back).' },
+    { id: 'lg-diff-compare', group: 'diff', view: 'Diff view', task: 'Diff against another commit or branch', keys: 'W', remember: 'Capital W opens the diffing menu.', note: 'Lets you diff against a selected ref, type another ref, or reverse diff direction.', words: 'diffing compare ref branch commit W', binds: ['universal.diffingMenu'], line: 'Lets you diff against a selected ref, type another ref, or reverse diff direction.' },
+    { id: 'lg-stg-stage', group: 'diff', view: 'Staging view (Enter on a file in Files)', task: 'Stage a hunk, or switch to single lines', keys: 'Space', remember: 'Space stages the whole hunk by default; a narrows to single lines, v picks a range.', note: 'Enter on a file in Files opens box 0 with hunk mode already on. Space stages or unstages the hunk, a switches to single-line mode (v for a line range), Tab flips between Unstaged and Staged panes, and Esc returns to Files.', words: 'hunk line range stage unstage tab staging', binds: ['universal.select'], line: 'Enter on a file in Files opens box 0 with hunk mode already on.' },
+    { id: 'lg-stg-discard', group: 'diff', view: 'Staging view (Enter on a file in Files)', task: 'Discard the selected line or hunk', keys: 'd', risk: 'discards', remember: 'd throws away only the highlighted lines or hunk.', note: 'Discards the selected change in staging view. If it is already staged, removes it from both the index and the working tree.', undo: 'z does not bring a discarded file back. It undoes your last commit, branch switch or other git action instead. Read the popup before Enter: it says which.', words: 'discard hunk line delete throw away staging', binds: ['universal.remove'], line: 'z does not bring a discarded file back. It undoes your last commit, branch switch or other git action instead. Read the popup before Enter: it says which.' },
+    { id: 'lg-any-panels', group: 'any', task: 'Jump straight to a panel', keys: '1 2 3 4 5 0', remember: 'Each box prints its number in its top-left corner.', note: '1 Status, 2 Files, 3 Branches, 4 Commits, 5 Stash, 0 Diff / Staging. Use [ and ] for sub-tabs inside a box.', words: 'panel jump focus switch number status files branches commits stash diff', binds: ['universal.jumpToBlock', 'universal.focusMainView'], line: '1 Status, 2 Files, 3 Branches, 4 Commits, 5 Stash, 0 Diff / Staging.' },
+    { id: 'lg-any-undo', group: 'any', task: 'Undo the last git commit or branch action', keys: 'z', risk: 'rewrites', remember: 'z undoes reflog history; capital Z redoes.', note: 'Uses git\'s reflog and asks before running. Only for commits you have not pushed. In merge conflict view, z undoes the last conflict choice instead.', undo: 'z does not bring a discarded file back. It undoes your last commit, branch switch or other git action instead. Read the popup before Enter: it says which.', words: 'undo redo reflog revert oops conflict', binds: ['universal.undo'], line: 'z does not bring a discarded file back. It undoes your last commit, branch switch or other git action instead. Read the popup before Enter: it says which. Only for commits you have not pushed.' },
+    { id: 'lg-any-help', group: 'any', task: 'List all keys for the active panel', keys: '?', remember: 'Question mark answers "what works in this box?".', note: 'Opens the searchable keybindings menu for whichever panel is focused right now.', words: 'help keybindings menu list forget', binds: ['universal.optionMenu'], line: 'Opens the searchable keybindings menu for whichever panel is focused right now.' },
+    { id: 'lg-any-search', group: 'any', task: 'Filter or search the current panel', keys: '/', remember: 'Slash searches, as in Neovim.', note: 'Filters lists in Files, Branches, Stash and menus, and searches inside Commits (n / N jump matches). Press Esc to clear.', words: 'filter search find slash', binds: ['universal.startSearch'], line: 'Filters lists in Files, Branches, Stash and menus, and searches inside Commits (n / N jump matches).' },
+    { id: 'lg-any-esc', group: 'any', task: 'Cancel a popup or go back one step', keys: 'Esc', remember: 'One Esc for lazygit; two quick Esc presses hand keys to Neovim.', note: 'One Esc goes back one step. In lazygit opened with Space gg, two quick presses give the keyboard to Neovim; press i to return to lazygit.', words: 'escape cancel back exit terminal snacks', binds: ['universal.return'], line: 'One Esc goes back one step. In lazygit opened with Space gg, two quick presses give the keyboard to Neovim; press i to return to lazygit.' },
+    { id: 'lg-any-push-pull', group: 'any', task: 'Pull from or push to remote', keys: 'p P', remember: 'Lowercase p pulls in; capital P pushes out.', note: 'Auto-fetch is off in your config, so nothing fetches in the background; press f in Files to fetch by hand, or p / P anywhere to pull or push.', words: 'pull push remote upstream fetch', binds: ['universal.pullFiles', 'universal.pushFiles'], line: 'Auto-fetch is off in your config, so nothing fetches in the background; press f in Files to fetch by hand, or p / P anywhere to pull or push.' },
+    { id: 'lg-any-quit', group: 'any', task: 'Quit lazygit', keys: 'q', remember: 'q for quit.', note: 'Closes lazygit and returns straight to Neovim when opened with Space gg.', words: 'quit exit close leave', binds: ['universal.quit'], line: 'Closes lazygit and returns straight to Neovim when opened with Space gg.' },
+  ],
+  STORIES: {
+    'lg-rec-stage-part': {
+      text: 'Pressing `Enter` on a file in Files moves focus to Diff / Staging (box 0) with hunk mode already on, so `Space` stages a whole hunk at once. Press `a` only if you want single lines, and `Tab` to check the Staged pane before you commit.',
+      steps: [
+        { panel: '2 Files', keys: 'Enter', does: 'Open the selected file in staging view (focus moves to box 0, hunk mode is already on).' },
+        { panel: '0 Diff / Staging', keys: 'Space', does: 'Stage the highlighted hunk (`a` switches to single lines first, or `v` selects a line range). Press `Tab` to check or unstage in the Staged pane.' },
+        { panel: '0 Diff / Staging', keys: 'Esc', does: 'Return to Files (optional: `c` also works straight from Staging).' },
+        { panel: '2 Files', keys: 'c', does: 'Type your commit message and press `Enter`.' },
+      ],
+      see: ['lg-files-enter', 'lg-stg-stage', 'lg-files-commit', 'lg-stg-discard'],
+      sources: [
+        { run: 'lazygit 0.69.0', quote: 'lazygit 0.69.0 scratch repo: useHunkModeInDiffView is true by default; Enter then Space staged the whole hunk; Enter then a then Space staged one line; Tab switched to Staged changes.' },
+        { lazygitKeys: 'lazygit --config', quote: 'goInto: <enter>' },
+        { lazygitKeys: 'lazygit --config', quote: 'toggleSelectHunk: a' },
+        { lazygitKeys: 'lazygit --config', quote: 'commitChanges: c' },
+      ],
+    },
+    'lg-rec-wide-diff': {
+      text: 'Pick a changed file or commit first so Diff has something to show. Delta switches to side by side automatically when the diff panel is wider than 160 columns, and stays inline when narrower. Always focus box 0 first: pressing `+` while Files is focused widens Files and shrinks the diff.',
+      steps: [
+        { panel: '2 Files', keys: '2', does: 'Select a changed file in Files (or press `4` and select a commit in Commits) so the diff panel shows a diff.' },
+        { panel: 'Any panel', keys: '0', does: 'Focus the Diff / Staging panel first.' },
+        { panel: '0 Diff / Staging', keys: '+', does: 'Widen Diff to half screen, then full screen (`_` goes back). Still one column? The window is too narrow. About 200 Neovim columns are enough.' },
+        { panel: '0 Diff / Staging', keys: '|', does: 'Switch to the plain builtin diff with line numbers, and press `|` again to return to delta.' },
+      ],
+      see: ['lg-diff-widen', 'lg-diff-renderer', 'lg-status-logs'],
+      sources: [
+        { lazygitConfig: 'dotfiles/lazygit/config.yml', quote: 'command: \'delta --{{colorScheme}} --paging=never --line-numbers --width={{width}} {{if gt .width 160}}--side-by-side{{end}}\'' },
+        { lazygitConfig: 'dotfiles/lazygit/config.yml', quote: 'type: builtin' },
+        { lazygitKeys: 'lazygit --config', quote: 'focusMainView: "0"' },
+        { lazygitKeys: 'lazygit --config', quote: 'nextScreenMode: +' },
+        { lazygitKeys: 'lazygit --config', quote: 'cycleDiffRenderers: \'|\'' },
+        { run: 'lazygit 0.69.0', quote: 'Snacks.lazygit with 0.69.0: after 0 then +, delta is inline at 180 Neovim columns and side by side at 200; | toggles delta and builtin.' },
+      ],
+    },
+    'lg-rec-fix-last': {
+      text: 'Use `A` when the mistake is in the very last commit and you have not pushed it yet. To change the commit message afterwards, switch to box 4 (Commits) and press `r`.',
+      steps: [
+        { panel: '2 Files', keys: 'Space', does: 'Stage the fix (or `Enter` then `Space` for one hunk).' },
+        { panel: '2 Files', keys: 'A', does: 'Amend the last commit and press `Enter` to confirm. Only for commits you have not pushed.' },
+        { panel: '4 Commits', keys: 'r', does: 'Optional: reword the commit message.' },
+      ],
+      untested: 'Step 3 (rewording with r) was read from lazygit --config, not confirmed end to end.',
+      see: ['lg-files-amend', 'lg-rec-fix-older', 'lg-any-undo'],
+      sources: [
+        { lazygitKeys: 'lazygit --config', quote: 'amendLastCommit: A' },
+        { run: 'lazygit 0.69.0', quote: 'lazygit 0.69.0 capture 10-amend-A.txt: A in Files opened "Amend last commit" confirmation and amended HEAD.' },
+      ],
+    },
+    'lg-rec-fix-older': {
+      text: 'Creating a `fixup!` commit with `F` is safe and leaves history untouched until you squash. Only rewrite commits you have not pushed: on pushed `main`, make a new commit instead.',
+      steps: [
+        { panel: '2 Files', keys: 'Space', does: 'Stage the fix (or `Enter` then `Space` for one hunk).' },
+        { panel: '4 Commits', keys: '4', does: 'Jump to Commits and highlight the older commit you want to fix.' },
+        { panel: '4 Commits', keys: 'F f', does: 'Press `F`, then `f` ("fixup! commit") to record the fix without rewriting history yet.' },
+        { panel: '4 Commits', keys: 'S', does: 'On a feature branch, pick `b` ("In current branch") to squash all fixups and leave main alone. On unpushed main, highlight the target commit and pick `a` ("Above the selected commit"). On pushed main, make a new commit instead.' },
+      ],
+      see: ['lg-com-fixup', 'lg-com-squash-fixups', 'lg-rec-fix-last', 'lg-any-undo'],
+      sources: [
+        { lazygitKeys: 'lazygit --config', quote: 'createFixupCommit: F' },
+        { lazygitKeys: 'lazygit --config', quote: 'squashAboveCommits: S' },
+        { run: 'lazygit 0.69.0', quote: 'lazygit 0.69.0 captures 12-fixup-F.txt, 13-squash-fixups-S.txt, verify_squash_branch.lua (S -> b on feature branch) and scratch run (S -> a on main).' },
+      ],
+    },
+    'lg-rec-undo': {
+      text: '`z` uses git\'s reflog, so it only undoes commits, rebases and branch switches, never a discarded file or hunk. In merge conflict view, `z` undoes the last conflict choice instead. When you only want to back out of a popup or check keys, use `?`, `Esc` or `q`.',
+      steps: [
+        { panel: 'Any panel', keys: 'z', does: 'Undo the last commit, branch switch or other git action. Read the popup before `Enter`: it names what will run. Only for commits you have not pushed.' },
+        { panel: 'Any panel', keys: '?', does: 'Open the keybindings menu for the panel you are in.' },
+        { panel: 'Any panel', keys: 'Esc', does: 'Cancel a popup or step back one level. In `<Space>gg`, two quick `Esc` presses give the keyboard to Neovim; press `i` to return to lazygit.' },
+        { panel: 'Any panel', keys: 'q', does: 'Quit lazygit cleanly.' },
+      ],
+      see: ['lg-any-undo', 'lg-any-esc', 'lg-any-help', 'lg-files-discard'],
+      sources: [
+        { lazygitKeys: 'lazygit --config', quote: 'undo: z' },
+        { lazygitKeys: 'lazygit --config', quote: 'optionMenu: \'?\'' },
+        { lazygitKeys: 'lazygit --config', quote: 'return: <esc>' },
+        { lazygitKeys: 'lazygit --config', quote: 'quit: [q, <ctrl+c>]' },
+        { run: 'lazygit 0.69.0', quote: 'lazygit 0.69.0 capture 11-undo-z.txt and scratch repo: after d discard, z offers to undo the last commit or branch switch instead; in Snacks.lazygit, two quick Esc presses exit terminal mode and i returns.' },
+      ],
+    },
+    'lg-rec-find-removed': {
+      text: 'Your config adds a custom `⌃O` command in Commits that runs `git log -S` (exact text added or removed) or `-G` (regex) and pipes matching diffs through delta. In the diff, look for the text on a line that starts with minus (`-`) to see which commit removed it. Because `⌃O` is bound here, use `y` to copy a commit hash.',
+      steps: [
+        { panel: '4 Commits', keys: '4', does: 'Jump to the Commits panel.' },
+        { panel: '4 Commits', keys: '<Ctrl-o>', does: 'Open the "Search commits by:" menu.' },
+        { panel: 'Menu', keys: 's', does: 'Pick `s` for exact text (`-S`, finds commits that added or removed it) or `g` for regex (`-G`).' },
+        { panel: 'Prompt', keys: 'Enter', does: 'Type the text you want and press `Enter` to read matching commits through delta. In the diff, look for the text on a line that starts with minus (`-`) to see which commit removed it.' },
+        { panel: 'Pager', keys: 'q', does: 'Press `q`, then `Enter` to return to lazygit.' },
+      ],
+      see: ['lg-com-pickaxe', 'lg-com-copy', 'lg-any-search'],
+      sources: [
+        { lazygitConfig: 'dotfiles/lazygit/config.yml', quote: 'key: \'<c-o>\'' },
+        { lazygitConfig: 'dotfiles/lazygit/config.yml', quote: 'description: \'Search commit history for text (-S) or regex (-G)\'' },
+        { run: 'lazygit 0.69.0', quote: 'lazygit 0.69.0 captures 08-ctrl-o-menu.txt, 09-ctrl-o-S-match.txt and 09b-ctrl-o-G-match.txt.' },
+      ],
+    },
+    'lg-rec-nvim-or-lg': {
+      text: 'Stay inside Neovim when you only need a quick look at history or a single-hunk stage. Open lazygit with `Space gg` when you need line-by-line staging plus a commit, a side-by-side delta diff, amend/fixup/squash, `⌃O` removed-text search, branches, stashes or push.',
+      steps: [
+        { panel: 'Neovim', keys: 'Space gf', does: 'List commits for this file, or `Space gL` for this line alone, without leaving your buffer.' },
+        { panel: 'Neovim', keys: 'Space gl', does: 'Browse the repository commit log quickly.' },
+        { panel: 'Neovim', keys: 'Space gs', does: 'List changed files (or `Space gd` for hunks): `Tab` stages or unstages; `Control-r` asks first, then throws away unstaged changes (in `Space gd`, a staged hunk is only unstaged).' },
+        { panel: 'Neovim', keys: 'Space gg', does: 'Open lazygit for full staging + commit, wide delta diffs, amend/fixup/squash, `⌃O` pickaxe search, branches, stashes and push.' },
+      ],
+      see: ['lg-rec-stage-part', 'lg-rec-wide-diff', 'lg-rec-fix-older', 'lg-rec-find-removed'],
+      sources: [
+        { run: 'this repository', quote: 'Matches lua/plugins/snacks.lua keys <leader>gg, gd, gf, gL, gl, gs and docs/decisions/0014-git-interface.md.' },
+      ],
+    },
+  },
+};
+
 // EXTRA_SHEETS:END
 
 const GROUPS = [
@@ -2192,13 +2513,14 @@ const GROUPS = [
 ];
 const GROUP_TITLE = {
   move: 'Move around', edit: 'Edit and select', find: 'Find files, text and keys',
-  code: 'Code: language server, completion, Clojure', git: 'Git changes in this file',
+  code: 'Code: language server, completion, Clojure', git: 'Git: changes, history and lazygit',
   windows: 'Open files, windows and splits', files: 'Files and sessions',
 };
 const MODE_LABEL = { i: 'while typing', x: 'with a selection', o: 'after a verb' };
-const SOURCE_KEYS = ['help', 'config', 'check', 'herdrConfig', 'herdrDocs', 'ghosttyKeys', 'manual', 'web'];
+const SOURCE_KEYS = ['help', 'config', 'check', 'herdrConfig', 'herdrDocs', 'ghosttyKeys', 'manual', 'web', 'run', 'lazygitKeys', 'lazygitConfig'];
 
 // Strict at the boundary: a bad row is named in a banner and left out, never shown half-filled.
+const RISK_LABEL = { rewrites: 'rewrites history', discards: 'throws away work' };
 function validate(rows, validGroupList) {
   const problems = [];
   const seen = new Set();
@@ -2210,6 +2532,7 @@ function validate(rows, validGroupList) {
     if (seen.has(r.id)) { problems.push(`${where} uses an id that an earlier row has`); return false; }
     if (!groups.has(r.group) || r.group === 'all') { problems.push(`${where} has an unknown group "${r.group}"`); return false; }
     if (r.mode && !['n', 'i', 'x', 'o'].includes(r.mode)) { problems.push(`${where} has an unknown mode "${r.mode}"`); return false; }
+    if (r.risk && !RISK_LABEL[r.risk]) { problems.push(`${where} has an unknown risk "${r.risk}"`); return false; }
     seen.add(r.id);
     return true;
   });
@@ -2230,7 +2553,22 @@ function validateStories(stories, rows) {
     if (badSource !== -1) { problems.push(`${where}: source ${badSource + 1} needs one known source kind and a quote`); continue; }
     const unknown = (s.see || []).filter(x => !ids.has(x) || x === id);
     if (unknown.length) { problems.push(`${where} links to unknown rows: ${unknown.join(', ')}`); continue; }
-    good[id] = { ...s, plain: s.text.replace(/`/g, ''), see: s.see || [] };
+    const steps = s.steps || [];
+    if (!steps.every(x => x && x.panel && x.keys && x.does)) { problems.push(`${where} has a step without panel, keys or does`); continue; }
+    good[id] = { ...s, plain: [s.text, ...steps.map(x => x.does)].join(' ').replace(/`/g, ''), see: s.see || [] };
+  }
+  // A row that shows one line keeps its other text in its story, where the search still finds it.
+  for (const r of rows) {
+    if (!r.line) continue;
+    // What the row still shows is not moved: it would read twice in one story.
+    const shown = new Set((r.line || '').split(/(?<=[.?!])\s+/).filter(Boolean));
+    const moved = [['remember', 'Remember'], ['note', 'Note'], ['undo', 'Undo'], ['untested', 'Untested']]
+      .filter(([k]) => r[k]).map(([k, label]) => ({ label, text: r[k].split(/(?<=[.?!])\s+/).filter(s => !shown.has(s)).join(' ') }))
+      .filter(x => x.text);
+    if (!moved.length) continue;
+    good[r.id] = good[r.id]
+      ? { ...good[r.id], plain: [good[r.id].plain, ...moved.map(x => x.text)].join(' '), moved }
+      : { text: '', plain: moved.map(x => x.text).join(' '), sources: [], see: [], moved };
   }
   return { good, problems };
 }
@@ -2251,6 +2589,7 @@ function buildSheet(id, name, groupsList, groupTitles, rawRows, rawStories, opts
 const SHEETS = {
   nvim: buildSheet('nvim', 'Neovim', GROUPS, GROUP_TITLE, KEYS, STORIES, {
     extra: false,
+    hint: 'rename, split, ⌘P, ciw, sidebar',
     sectionPrefix: 'h-',
     weekTitle: 'First week: these ten',
     first: null,
@@ -2260,12 +2599,29 @@ const SHEETS = {
       'Each story shows its source and the exact words it rests on. On the same day a script found every one of those quotes in the Neovim 0.13 help or in the config file it names.',
     ],
   }),
+  lazygit: buildSheet('lazygit', 'lazygit', [['all', 'All panels'], ...EXTRA_GROUPS.lazygit], Object.fromEntries(EXTRA_GROUPS.lazygit), LAZYGIT.KEYS, LAZYGIT.STORIES, {
+    extra: true,
+    sectionPrefix: 'h-lazygit-',
+    weekTitle: 'First week: these seven',
+    first: LAZYGIT.first,
+    introText: LAZYGIT.intro,
+    hint: LAZYGIT.hint,
+    // The boxes of lazygit's screen, with the key that jumps to each. The group filter offers these and nothing else.
+    map: [['status', '1', 'Status'], ['files', '2', 'Files'], ['branches', '3', 'Branches'], ['commits', '4', 'Commits'], ['stash', '5', 'Stash'], ['diff', '0', 'Diff / Staging']],
+    shared: 'any',
+    flatKeys: true,
+    places: { recipes: 'Recipes', status: '[1] Status', files: '[2] Files', branches: '[3] Branches', commits: '[4] Commits', stash: '[5] Stash', diff: '[0] Diff / Staging', any: 'Any panel' },
+    summary: LAZYGIT.summary,
+    leftOut: LAZYGIT.leftOut,
+    footer: LAZYGIT.footer,
+  }),
   herdr: buildSheet('herdr', 'herdr', [['all', 'All'], ...EXTRA_GROUPS.herdr], Object.fromEntries(EXTRA_GROUPS.herdr), HERDR.KEYS, HERDR.STORIES, {
     extra: true,
     sectionPrefix: 'h-herdr-',
     weekTitle: 'First week: these six',
     first: HERDR.first,
     introText: HERDR.intro,
+    hint: HERDR.hint,
     footer: [
       'Every herdr key and fact on this sheet was checked against your herdr config, the herdr 0.9.0 default config, the herdr docs and source, and a throwaway herdr 0.9.0 session.',
       'The "Remember" lines are memory aids made up for this page. Anything not tried on your own keyboard and Ghostty is marked Untested.',
@@ -2277,13 +2633,14 @@ const SHEETS = {
     weekTitle: 'First week: these five',
     first: GHOSTTY.first,
     introText: GHOSTTY.intro,
+    hint: GHOSTTY.hint,
     footer: [
       'Every Ghostty key and fact on this sheet was checked against ghostty-default-keys.txt, your Ghostty config, and the Ghostty 1.4.0 source and docs.',
       'The "Remember" lines are memory aids made up for this page. Anything not tried on your own Ghostty and herdr setup is marked Untested.',
     ],
   }),
 };
-const SHEET_ORDER = ['nvim', 'herdr', 'ghostty'];
+const SHEET_ORDER = ['nvim', 'lazygit', 'herdr', 'ghostty'];
 const problems = SHEET_ORDER.flatMap(id => SHEETS[id].problems);
 
 // Map every section ID back to the sheet that owns it, so #h-git or #h-herdr-panes always routes cleanly.
@@ -2337,7 +2694,7 @@ function keyPartsNvim(keys) {
   });
 }
 
-// Mac symbol formatter for herdr and Ghostty: consistent with prose (⌃B w, ⌃B z, ⇧⌘P, ⌘←, ⌥←).
+// Mac symbol formatter for the extra sheets: consistent with prose (⌃B w, ⌃B z, ⇧⌘P, ⌘←, ⌥←).
 const MAC_MOD_ORDER = ['Ctrl', 'Option', 'Shift', 'Command'];
 const MAC_MOD_SYM = { Ctrl: '⌃', Option: '⌥', Shift: '⇧', Command: '⌘' };
 const MAC_KEY_SYM = { Left: '←', Right: '→', Up: '↑', Down: '↓', Backspace: '⌫', Enter: '↩', Esc: '⎋', Space: 'Space' };
@@ -2362,22 +2719,23 @@ function formatMacChord(raw) {
   return ordered + keyOut;
 }
 
-function keyPartsExtra(keys) {
+// flat: a run of single presses, as in lazygit, where no press is a prefix.
+function keyPartsExtra(keys, flat = false) {
   const tokens = keys.trim().split(/\s+/).filter(Boolean);
   return tokens.map((tok, i) => {
     const isChord = /^<.+>$/.test(tok) && tok.length > 2;
     const text = isChord ? formatMacChord(tok) : tok;
     // In a 2-step sequence (like "<Ctrl-b> z" or "<Ctrl-Option-w> z"), first token is the prefix (.mod); direct 1-step chords are gold.
-    const mod = tokens.length > 1 && i === 0;
+    const mod = !flat && tokens.length > 1 && i === 0;
     return { text, mod };
   });
 }
 
-function renderKeys(keys, words, extra = false) {
+function renderKeys(keys, words, sheet) {
   const box = el('span', { class: 'keys' });
-  const parts = extra ? keyPartsExtra(keys) : keyPartsNvim(keys);
+  const parts = sheet.extra ? keyPartsExtra(keys, sheet.flatKeys) : keyPartsNvim(keys);
   for (const part of parts) {
-    const k = el('kbd', { class: [extra && 'mac', part.mod && 'mod'].filter(Boolean).join(' ') });
+    const k = el('kbd', { class: [sheet.extra && 'mac', part.mod && 'mod'].filter(Boolean).join(' ') });
     highlight(k, part.text, words);
     box.append(k);
   }
@@ -2403,15 +2761,16 @@ function highlight(node, text, words) {
 
 function haystack(r, sheet) {
   const formatted = sheet.extra ? keyPartsExtra(r.keys).map(p => p.text).join(' ') : '';
+  // A lazygit row shows one line, but all of its words stay findable; the ones that moved into its story say so.
   return [
-    r.task, r.keys, formatted, r.vscode, r.remember, r.note, r.untested, r.words,
+    r.task, r.keys, formatted, r.vscode, r.remember, r.note, r.untested, r.words, r.undo, RISK_LABEL[r.risk],
     sheet.groupTitles[r.group], r.server ? 'server lsp' : '', r.lang,
   ].filter(Boolean).join(' ').toLowerCase();
 }
 
 // The only search: null, or the row with the first word that was found in each part of its story.
 function matchRow(r, words, sheet, filters) {
-  if (filters.group !== 'all' && r.group !== filters.group) return null;
+  if (filters.group !== 'all' && r.group !== filters.group && r.group !== sheet.shared) return null;
   if (filters.week && !r.week) return null;
   if (filters.noserver && r.server) return null;
   if (filters.story && !sheet.stories[r.id]) return null;
@@ -2459,6 +2818,7 @@ function rowNode(hit, words, sheet) {
     highlight(task, r.task, words);
   }
   const tags = el('span', { class: 'tags' });
+  if (r.risk) tags.append(el('span', { class: 'tag risk' }, RISK_LABEL[r.risk]));
   if (r.week) tags.append(el('span', { class: 'tag week' }, 'this week'));
   if (r.server) tags.append(el('span', { class: 'tag server' }, 'server: Lua, Clojure, Terraform, TypeScript'));
   if (r.lang === 'clojure') tags.append(el('span', { class: 'tag clojure' }, 'Clojure only'));
@@ -2476,14 +2836,31 @@ function rowNode(hit, words, sheet) {
   let col3;
   if (sheet.extra) {
     col3 = el('td', { class: 'rem' });
-    if (r.remember) highlight(col3, r.remember, words);
+    // A row that shows one line keeps its memory aid in its story.
+    if (r.remember && !r.line) highlight(col3, r.remember, words);
   } else {
     col3 = el('td', { class: 'vs' + (r.vscode ? '' : ' blank') });
     if (r.vscode) highlight(col3, r.vscode, words); else col3.append(el('span', { class: 'none' }, 'none'));
   }
 
   const note = el('td', { class: 'note' });
-  if (r.note) highlight(note, r.note, words);
+  if (r.line) {
+    highlight(note, r.line, words);
+    note.append(el('p', { class: 'undo-note' }, el('span', { class: 'none' }, ''))); // keeps the row's bottom spacing equal to the others
+  } else if (r.link) {
+    // The words in the note that name the other sheet are the link to it.
+    const [before, rest] = r.note.split(r.link.text);
+    const a = el('a', { class: 'note-link', href: '#sheet=' + r.link.sheet, 'data-switch-sheet': r.link.sheet });
+    highlight(note, before, words);
+    highlight(a, r.link.text, words);
+    note.append(a);
+    highlight(note, rest, words);
+  } else if (r.note) highlight(note, r.note, words);
+  if (r.undo) {
+    const u = el('p', { class: 'undo-note' });
+    highlight(u, r.undo, words);
+    note.append(u);
+  }
   if (r.untested) {
     const u = el('p', { class: 'untested-note' }, el('span', { class: 'untested-label' }, 'Untested'));
     highlight(u, r.untested, words);
@@ -2492,7 +2869,7 @@ function rowNode(hit, words, sheet) {
 
   const cls = [story ? 'has-story' : '', open ? 'is-open' : ''].filter(Boolean).join(' ');
   const tr = el('tr', { id: 'key-' + r.id, ...(cls ? { class: cls } : {}), ...(story ? { 'data-story': r.id } : {}) },
-    task, el('td', { class: 'k' }, renderKeys(r.keys, words, sheet.extra)), col3, note);
+    task, el('td', { class: r.risk ? 'k is-risk' : 'k' }, renderKeys(r.keys, words, sheet)), col3, note);
   return open ? [tr, storyNode(r, story, words, sheet)] : [tr];
 }
 
@@ -2511,6 +2888,9 @@ function sourceItem(src) {
   if (src.herdrConfig) return el('li', {}, 'herdr config, ', el('code', {}, src.herdrConfig), ' ', el('q', {}, src.quote));
   if (src.ghosttyKeys) return el('li', {}, 'Ghostty keys, ', el('code', {}, src.ghosttyKeys), ' ', el('q', {}, src.quote));
   if (src.manual) return el('li', {}, 'Manual, ', el('code', {}, src.manual), ' ', el('q', {}, src.quote));
+  if (src.run) return el('li', {}, 'Seen in ', el('code', {}, src.run), ' ', el('q', {}, src.quote));
+  if (src.lazygitKeys) return el('li', {}, 'Default keys, ', el('code', {}, src.lazygitKeys), ' ', el('q', {}, src.quote));
+  if (src.lazygitConfig) return el('li', {}, 'Your lazygit config, ', el('code', {}, src.lazygitConfig), ' ', el('q', {}, src.quote));
   if (src.herdrDocs) {
     const name = src.herdrDocs.split('/').pop().replace(/\.mdx$/, '');
     return el('li', {}, el('a', { href: src.herdrDocs, target: '_blank', rel: 'noopener noreferrer' }, 'herdr docs: ' + name), ' ', el('q', {}, src.quote));
@@ -2523,7 +2903,18 @@ function sourceItem(src) {
 
 function storyNode(r, story, words, sheet) {
   const box = el('div', { class: 'story', id: 'story-' + r.id, role: 'region', 'aria-labelledby': 'btn-' + r.id });
-  box.append(richText(el('p', { class: 'story-text' }), story.text, words));
+  if (story.text) box.append(richText(el('p', { class: 'story-text' }), story.text, words));
+  if (story.moved) {
+    box.append(el('dl', { class: 'moved' }, ...story.moved.flatMap(({ label, text }) => [
+      el('dt', {}, label),
+      richText(el('dd', { class: label === 'Untested' ? 'untested' : '' },
+        label === 'Untested' ? el('span', { class: 'untested-label' }, 'Untested') : null), text, words)])));
+  }
+  if (story.steps) {
+    box.append(el('ol', { class: 'steps' }, ...story.steps.map(s => richText(el('li', {},
+      el('span', { class: 'step-panel' }, s.panel),
+      renderKeys(s.keys, words, sheet)), s.does, words))));
+  }
   if (story.untested) {
     const u = el('p', { class: 'untested-note' }, el('span', { class: 'untested-label' }, 'Untested'));
     highlight(u, story.untested, words);
@@ -2535,10 +2926,13 @@ function storyNode(r, story, words, sheet) {
     const list = el('ul', { class: 'see' });
     for (const id of story.see) {
       const other = byId[id];
-      const b = el('button', { type: 'button', class: 'see-btn', 'data-see': id }, renderKeys(other.keys, [], sheet.extra), other.task);
+      const b = el('button', { type: 'button', class: 'see-btn', 'data-see': id }, renderKeys(other.keys, [], sheet), other.task);
       list.append(el('li', {}, b));
     }
     meta.append(el('div', {}, el('h3', {}, 'Goes with'), list));
+  }
+  if (story.moved && !story.sources.length) {
+    meta.append(el('div', {}, el('h3', {}, 'Source'), el('ul', { class: 'sources' }, el('li', {}, 'The words of this row, moved here from the table.'))));
   }
   meta.append(el('div', {}, el('h3', {}, story.sources.length > 1 ? 'Sources' : 'Source'), el('ul', { class: 'sources' }, ...story.sources.map(sourceItem))));
   const close = el('button', { type: 'button', class: 'btn', 'data-close': r.id }, 'Close story');
@@ -2632,12 +3026,15 @@ function stateFromHash(raw, fallbackSheet = 'nvim') {
   };
 }
 
+// Where every key has a story, a filter on stories would change nothing.
+const storyFilterHelps = sheet => sheet.rows.some(r => !sheet.stories[r.id]);
+
 function normalize(s) {
   const sheetId = SHEET_ORDER.includes(s.sheet) ? s.sheet : 'nvim', sheet = SHEETS[sheetId];
   const next = {
     sheet: sheetId, q: s.q || '',
-    group: sheet.groups.some(x => x[0] === s.group) ? s.group : 'all',
-    week: !!s.week, noserver: !sheet.extra && !!s.noserver, story: !!s.story,
+    group: groupChoices(sheet).some(x => x[0] === s.group) ? s.group : 'all',
+    week: !!s.week, noserver: !sheet.extra && !!s.noserver, story: !!s.story && storyFilterHelps(sheet),
     open: isStoryOn(s.open, sheetId) ? s.open : '',
     section: isSectionOn(s.section, sheetId) ? s.section : '',
   };
@@ -2653,6 +3050,7 @@ function reduce(prev, action) {
     case 'escapeSearch': return prev.q ? { state: { ...prev, q: '', section: '' }, push: true } : { state: prev, push: false };
     case 'filter': return { state: { ...prev, [action.key]: action.value, section: '' }, push: true };
     case 'clear': return { state: { ...prev, ...EMPTY_FILTERS }, push: true };
+    case 'unfilter': return { state: { ...prev, ...EMPTY_FILTERS, q: prev.q }, push: true };
     case 'section': return { state: { ...prev, section: action.id }, push: true };
     case 'open': return { state: { ...prev, open: action.id, section: action.id ? '' : prev.section }, push: false };
     case 'sheet': {
@@ -2695,11 +3093,27 @@ function dispatch(action) {
   }
 }
 
+// What the group filter offers: every section, or on a sheet with a map only its boxes.
+function groupChoices(sheet) {
+  return sheet.map ? [sheet.groups[0], ...sheet.map.map(([id]) => [id, sheet.groupTitles[id]])] : sheet.groups;
+}
+
 function rebuildGroupRadios() {
   const sheet = curSheet();
   const box = $('groups');
   box.replaceChildren();
-  radios(box, 'group', sheet.groups, state.group, g => dispatch({ type: 'filter', key: 'group', value: g }), true);
+  box.classList.toggle('map', !!sheet.map);
+  $('group-set').classList.toggle('map-set', !!sheet.map);
+  $('group-legend').textContent = sheet.map ? 'Panel' : 'Group';
+  const items = sheet.map
+    ? [sheet.groups[0], ...sheet.map.map(([id, num, name]) => {
+      const label = document.createDocumentFragment();
+      label.append(el('b', { class: 'mapnum' }, num), name);
+      return [id, label];
+    })]
+    : sheet.groups;
+  radios(box, 'group', items, state.group, g => dispatch({ type: 'filter', key: 'group', value: g }), true);
+  for (const input of box.querySelectorAll('input')) input.parentElement.dataset.box = input.value;
   box.dataset.all = String(state.group === 'all');
 }
 
@@ -2715,6 +3129,8 @@ function syncSheetChrome() {
     btn.tabIndex = active ? 0 : -1;
   }
 
+  $('q').placeholder = sheet.hint;
+
   const intro = $('sheet-intro');
   if (sheet.introHtml) intro.innerHTML = sheet.introHtml;
   else intro.textContent = sheet.introText;
@@ -2722,6 +3138,7 @@ function syncSheetChrome() {
   $('grammar').hidden = sheet.extra;
   $('grammar-jump').hidden = sheet.extra;
   $('noserver-wrap').hidden = sheet.extra;
+  $('story-wrap').hidden = !storyFilterHelps(sheet);
 
   $('week-title-text').textContent = sheet.weekTitle;
   const wl = $('week-list');
@@ -2729,7 +3146,8 @@ function syncSheetChrome() {
   const firstRows = sheet.first
     ? sheet.first.map(id => sheet.rows.find(r => r.id === id)).filter(Boolean)
     : sheet.rows.filter(r => r.week);
-  firstRows.forEach(r => wl.append(el('li', {}, renderKeys(r.keys, [], sheet.extra), ' ', r.task)));
+  firstRows.forEach(r => wl.append(el('li', {}, renderKeys(r.keys, [], sheet), ' ', r.task,
+    sheet.places ? el('span', { class: 'place' }, ` ${sheet.name} · ${sheet.places[r.group]}`) : null)));
 
   const foot = $('foot-copy');
   foot.replaceChildren(...sheet.footer.map((txt, i) => el('p', i === 0 ? { id: 'checked' } : {}, txt)));
@@ -2766,6 +3184,26 @@ function updateTabBadges(words) {
   }
 }
 
+// Up to four matching rows of each sheet, under one sentence, with the buttons that show all of them.
+function matchBox(title, matches, words, here, actions) {
+  return el('div', { class: here ? 'cross-box found-here' : 'cross-box' },
+    el('h2', {}, title),
+    el('ul', { class: 'cross-list' }, ...matches.flatMap(({ sheet: s, rows }) =>
+      rows.slice(0, 4).map(r => {
+        const place = s.places ? s.places[r.group] : s.groupTitles[r.group];
+        const task = el('span');
+        highlight(task, r.task, words);
+        return el('li', { class: 'cross-item' },
+          el('span', { class: 'cross-meta' },
+            // On the open sheet the place is enough. A sheet without panels is named by itself elsewhere.
+            el('span', { class: 'cross-sheet-tag' }, here ? place : s.places ? `${s.name} · ${place}` : s.name),
+            renderKeys(r.keys, words, s),
+            r.risk ? el('span', { class: 'tag risk' }, RISK_LABEL[r.risk]) : null,
+            task));
+      }))),
+    el('div', { class: 'cross-actions' }, ...actions));
+}
+
 function render() {
   const sheet = curSheet();
   const words = wordsOf(state.q);
@@ -2794,29 +3232,33 @@ function render() {
   }
 
   const box = $('keys');
-  box.className = sheet.extra ? 'sheet-extra' : 'sheet-nvim';
+  box.className = sheet.extra ? `sheet-extra sheet-${sheet.id}` : 'sheet-nvim';
   box.replaceChildren();
   const groupCounts = {};
 
   if (!shown.length) {
     const what = state.q ? `No key matches “${state.q}” on ${sheet.name}` : `No key matches these filters on ${sheet.name}`;
     const emptyBox = el('div', { class: 'empty' });
+    // Matches that a filter hides on this sheet come before those on other sheets.
+    const hidden = words.length ? sheetHits(sheet.id, words).map(h => h.row) : [];
+    const count = n => `${n} ${n === 1 ? 'match' : 'matches'}`;
+    if (hidden.length) {
+      const onlyGroup = state.group !== 'all' && !state.week && !state.noserver && !state.story;
+      const where = onlyGroup ? `in ${sheet.groupTitles[state.group]}` : 'with these filters';
+      const every = onlyGroup ? `in ${sheet.groups[0][1]}` : 'without filters';
+      const show = el('button', { type: 'button', class: 'btn btn-accent', 'data-unfilter': '' }, `Show ${count(hidden.length)} ${every}`);
+      show.addEventListener('click', () => { dispatch({ type: 'unfilter' }); $('q').focus(); });
+      emptyBox.append(matchBox(`No key matches “${state.q}” ${where}, but ${sheet.name} has ${count(hidden.length)} elsewhere:`,
+        [{ sheet, rows: hidden }], words, true, [show]));
+    }
     if (otherMatches.length) {
       const summary = otherMatches.map(x => `${x.rows.length} on ${x.sheet.name}`).join(' and ');
-      const cross = el('div', { class: 'cross-box' },
-        el('h2', {}, `${what}, but there ${otherMatches.length === 1 && otherMatches[0].rows.length === 1 ? 'is' : 'are'} ${summary}:`),
-        el('ul', { class: 'cross-list' }, ...otherMatches.flatMap(({ sheet: s, rows }) =>
-          rows.slice(0, 4).map(r => el('li', { class: 'cross-item' },
-            el('span', { class: 'cross-meta' },
-              el('span', { class: 'cross-sheet-tag' }, s.name),
-              renderKeys(r.keys, words, s.extra),
-              (() => { const sp = el('span'); highlight(sp, r.task, words); return sp; })()))))),
-        el('div', { class: 'cross-actions' }, ...otherMatches.map(({ sheet: s, rows }) =>
-          el('button', { type: 'button', class: 'btn btn-accent', 'data-switch-sheet': s.id },
-            `Show ${rows.length} ${rows.length === 1 ? 'match' : 'matches'} on ${s.name}`))));
-      emptyBox.append(cross);
+      const one = otherMatches.length === 1 && otherMatches[0].rows.length === 1;
+      emptyBox.append(matchBox(hidden.length ? `Also ${summary}:` : `${what}, but there ${one ? 'is' : 'are'} ${summary}:`,
+        otherMatches, words, false, otherMatches.map(({ sheet: s, rows }) =>
+          el('button', { type: 'button', class: 'btn btn-accent', 'data-switch-sheet': s.id }, `Show ${count(rows.length)} on ${s.name}`))));
     }
-    const hintP = otherMatches.length ? '' : sheet.extra
+    const hintP = hidden.length || otherMatches.length ? '' : sheet.extra
       ? el('p', {}, `${what}. Try a shorter word, or clear the search and filters.`)
       : el('p', {}, `${what}. Try a shorter word, a VS Code key such as ⌘P, or press `, el('kbd', { class: 'mod' }, 'Space'), ' ', el('kbd', {}, 'sk'), ' in Neovim to search every key.');
     const btn = el('button', { type: 'button', class: 'btn' }, 'Clear the search and filters');
@@ -2829,8 +3271,17 @@ function render() {
     const hits = shown.filter(h => h.row.group === g);
     groupCounts[g] = hits.length;
     if (!hits.length) continue;
-    const tbody = el('tbody');
-    hits.forEach(h => tbody.append(...rowNode(h, words, sheet)));
+    // Rows of one view stand together under its sub-heading, and the section's own rows come before any of them.
+    const bodies = [];
+    let view;
+    for (const h of hits.toSorted((a, b) => !!a.row.view - !!b.row.view)) {
+      if (!bodies.length || h.row.view !== view) {
+        view = h.row.view;
+        bodies.push(el('tbody'));
+        if (view) bodies.at(-1).append(el('tr', { class: 'view-row' }, el('th', { colspan: '4', scope: 'colgroup' }, view)));
+      }
+      bodies.at(-1).append(...rowNode(h, words, sheet));
+    }
     const col3Head = sheet.extra ? 'Remember' : 'VS Code';
     const head = el('thead', {}, el('tr', {},
       el('th', { scope: 'col' }, 'Task'), el('th', { scope: 'col' }, 'Key'),
@@ -2843,14 +3294,21 @@ function render() {
       'aria-label': `Link to ${sheet.groupTitles[g]}`,
     }, linkIcon(), el('span', {}, sheet.groupTitles[g]));
     box.append(el('section', { class: 'group', 'aria-labelledby': hid },
-      el('h2', { id: hid }, secLink), el('table', {}, head, tbody)));
+      el('h2', { id: hid }, secLink), el('table', {}, head, ...bodies)));
   }
+  if (sheet.leftOut) box.append(el('p', { class: 'left-out' }, sheet.leftOut));
+
+  const summary = $('panel-summary');
+  summary.textContent = (sheet.summary && sheet.summary[state.group]) || '';
+  summary.hidden = !summary.textContent;
 
   renderToc(groupCounts, sheet);
 
   const scope = [];
   if (state.q) scope.push(`for “${state.q}”`);
-  if (state.group !== 'all') scope.push(`in ${sheet.groups.find(x => x[0] === state.group)[1]}`);
+  if (state.group !== 'all') {
+    scope.push(`in ${sheet.groupTitles[state.group]}${sheet.shared ? ' and ' + sheet.groupTitles[sheet.shared] : ''}`);
+  }
   if (state.week) scope.push('to learn this week');
   if (state.noserver) scope.push('without a server');
   if (state.story) scope.push('with a story');
@@ -2978,7 +3436,8 @@ function start() {
 
   document.addEventListener('click', e => {
     const sw = e.target.closest('[data-switch-sheet]');
-    if (!sw) return;
+    if (!sw || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    e.preventDefault();
     dispatch({ type: 'sheet', sheet: sw.dataset.switchSheet });
     window.scrollTo({ top: 0, behavior: motion() });
   });

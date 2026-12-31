@@ -106,6 +106,35 @@ test('terminal keys: herdr and Ghostty match repo dotfiles', () => {
   assert.deepEqual(bad, []);
 });
 
+test('lazygit: each key on the sheet is the key lazygit uses for that action', t => {
+  const bin = findBin(['lazygit']);
+  if (!bin) return t.skip('lazygit missing');
+  const plainKey = raw => {
+    const k = raw.trim().replace(/^(['"])(.*)\1$/, '$2');
+    return { '<space>': 'Space', '<enter>': 'Enter', '<esc>': 'Esc' }[k] ?? k.replace(/^<c(?:trl)?[-+](.)>$/, '<Ctrl-$1>');
+  };
+  // lazygit prints each action with one key, a [list] of keys, or "- key" lines below it.
+  const keysOf = new Map();
+  let panel, action;
+  for (const line of execFileSync(bin, ['--config'], { encoding: 'utf8' }).split('\nkeybinding:')[1].split('\n')) {
+    const [, indent, name, value] = line.match(/^( {4}| {8})(\w+):\s*(.*)$/) ?? [];
+    if (indent?.length === 4) panel = name;
+    else if (name) keysOf.set(action = `${panel}.${name}`, value.replace(/^\[|\]$/g, '').split(', ').filter(Boolean).map(plainKey));
+    else if (/^ {12}- /.test(line)) keysOf.get(action).push(plainKey(line.slice(14)));
+  }
+  for (const [, key] of readFileSync(join(ROOT, 'dotfiles/lazygit/config.yml'), 'utf8').matchAll(/^ {2}- key: '(.+)'$/gm)) {
+    keysOf.set(`custom:${key}`, [plainKey(key)]);
+  }
+
+  const sheet = new Function(`${HTML.match(/\/\/ EXTRA_SHEETS:BEGIN([\s\S]*?)\/\/ EXTRA_SHEETS:END/)[1]}; return LAZYGIT;`)();
+  const wrong = sheet.KEYS.filter(row => row.group !== 'recipes').flatMap(row => {
+    if (!row.binds?.length) return [`${row.task}: names no lazygit action`];
+    return row.binds.filter(name => !keysOf.get(name)?.some(k => row.keys.split(' ').includes(k)))
+      .map(name => `${row.task}: the sheet says ${row.keys}, lazygit says ${keysOf.get(name) ?? 'nothing'}`);
+  });
+  assert.deepEqual(wrong, []);
+});
+
 test('browser: docs/AGENTS.md contract in one Chrome run', { skip: process.env.CHECK_FAST === '1' }, async () => {
   const chrome = findBin([
     process.env.CHROME_BIN, '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
@@ -116,12 +145,15 @@ test('browser: docs/AGENTS.md contract in one Chrome run', { skip: process.env.C
   // What each filter must leave on the screen, read from the page's data and not from its filter code.
   const block = (a, b) => HTML.slice(HTML.indexOf(a), HTML.indexOf(b, HTML.indexOf(a)) + b.length);
   const nv = new Function(`${block('const KEYS = [', '\n];')}\n${block('const STORIES = {', '\n};')}\nreturn { KEYS, STORIES };`)();
-  const extra = new Function(`${HTML.match(/\/\/ EXTRA_SHEETS:BEGIN([\s\S]*?)\/\/ EXTRA_SHEETS:END/)[1]}; return { herdr: HERDR, ghostty: GHOSTTY };`)();
+  const extra = new Function(`${HTML.match(/\/\/ EXTRA_SHEETS:BEGIN([\s\S]*?)\/\/ EXTRA_SHEETS:END/)[1]}; return { lazygit: LAZYGIT, herdr: HERDR, ghostty: GHOSTTY };`)();
   const sheets = Object.fromEntries(Object.entries({ nvim: nv, ...extra }).map(([name, sh]) => {
     const ids = keep => sh.KEYS.filter(keep).map(r => r.id).sort();
     const boxes = { week: ids(r => sh.first ? sh.first.includes(r.id) : r.week), story: ids(r => sh.STORIES[r.id]) };
     if (name === 'nvim') boxes.noserver = ids(r => !r.server);
-    return [name, { boxes, groups: Object.fromEntries(sh.KEYS.map(r => [r.group, ids(o => o.group === r.group)])) }];
+    if (name === 'lazygit') delete boxes.story; // every row there opens a story
+    // lazygit offers only its panel boxes, and each box keeps the keys that work in any panel.
+    const offered = name === 'lazygit' ? ['status', 'files', 'branches', 'commits', 'stash', 'diff'] : sh.KEYS.map(r => r.group);
+    return [name, { boxes, groups: Object.fromEntries(offered.map(g => [g, ids(o => o.group === g || (name === 'lazygit' && o.group === 'any'))])) }];
   }));
 
   async function runInBrowser(page, sheets) {
@@ -134,7 +166,7 @@ test('browser: docs/AGENTS.md contract in one Chrome run', { skip: process.env.C
       await new Promise(done => { f.onload = done; });
       return f;
     };
-    const links = ['#h-edit', '#h-git', '#h-windows', '#h-herdr-panes', '#h-ghostty-sends', '#open=code-definition', '#sheet=herdr&open=pane-move'];
+    const links = ['#h-edit', '#h-git', '#h-windows', '#h-herdr-panes', '#h-ghostty-sends', '#open=code-definition', '#sheet=herdr&open=pane-move', '#h-lazygit-commits'];
     for (const [w, h] of [[1440, 900], [720, 900], [720, 500], [390, 844]]) {
       await Promise.all(links.map(async lk => {
         const f = await open(page + lk, w, h), d = f.contentDocument, sec = lk.startsWith('#h-');
@@ -206,7 +238,9 @@ test('browser: docs/AGENTS.md contract in one Chrome run', { skip: process.env.C
       }
     });
     await run('tabs & controls', '', () => {
-      $('#tab-nvim').focus(); ky($('#tab-nvim'), 'ArrowRight'); eq('sh', vw().sh, 'herdr');
+      $('#tab-nvim').focus(); ky($('#tab-nvim'), 'ArrowRight'); eq('sh', vw().sh, 'lazygit');
+      if (!$('#grammar').hidden || seen('#noserver').length) throw new Error('lazygit controls');
+      ky($('#tab-lazygit'), 'ArrowRight'); eq('sh', vw().sh, 'herdr');
       if (!$('#grammar').hidden || seen('#noserver').length) throw new Error('herdr controls');
       ky($('#tab-herdr'), 'ArrowRight'); eq('sh', vw().sh, 'ghostty');
       ky($('#tab-ghostty'), 'ArrowLeft'); eq('sh', vw().sh, 'herdr');
@@ -219,6 +253,11 @@ test('browser: docs/AGENTS.md contract in one Chrome run', { skip: process.env.C
         for (const [box, ids] of Object.entries(sheet.boxes)) {
           ck(`#${box}`); eq(`${name} ${box}`, shown(), ids);
           ck(`#${box}`); eq(`${name} ${box} off`, shown(), all);
+        }
+        for (const box of seen('.row-tools input[type="checkbox"]').map(n => n.id)) {
+          ck(`#${box}`);
+          if (shown().length >= all.length) throw new Error(`${name} offers the filter ${box}, which hides nothing`);
+          ck(`#${box}`);
         }
         if (name !== 'nvim' && $('#noserver').checkVisibility()) throw new Error(`${name} offers the server filter`);
         for (const [group, ids] of Object.entries(sheet.groups)) { ck(`input[name="group"][value="${group}"]`); eq(`${name} ${group}`, shown(), ids); }
@@ -254,6 +293,57 @@ test('browser: docs/AGENTS.md contract in one Chrome run', { skip: process.env.C
     f = await open(page, 720, 500); d = f.contentDocument;
     if (!(seen('#keys tr[id^="key-"]')[0]?.getBoundingClientRect().top < 480)) lines.push('720x500: no key row without scrolling');
     f.remove();
+    // On a phone and beside a terminal, every lazygit panel fits the screen and can be hit with a finger.
+    for (const [w, h] of [[390, 844], [720, 500]]) {
+      for (const panel of ['all', 'status', 'files', 'branches', 'commits', 'stash', 'diff']) {
+        f = await open(`${page}#sheet=lazygit&group=${panel}`, w, h); d = f.contentDocument;
+        if (d.documentElement.scrollWidth > w) lines.push(`${w}x${h} ${panel}: wider than the screen`);
+        for (const n of seen('.map .choice')) {
+          const r = n.getBoundingClientRect();
+          if (r.width < 24 || r.height < 24) lines.push(`${w}x${h} ${panel}: ${n.textContent} is too small to hit`);
+        }
+        f.remove();
+      }
+    }
+    // When a filter hides every match, one button shows as many matches as it promises and keeps the search.
+    for (const [lk, word] of [['#sheet=lazygit&group=commits', 'side by side'], ['#group=move', 'lazygit'], ['#sheet=herdr&group=panes', 'sidebar']]) {
+      await run(`hidden matches ${lk} ${word}`, lk, async () => {
+        tp(word);
+        const promised = Number($('[data-unfilter]').textContent.match(/\d+/)[0]);
+        await ur(() => ck('[data-unfilter]'));
+        eq('rows', seen('#keys tr[id^="key-"]').length, promised); eq('q', $('#q').value, word);
+      });
+    }
+    // Before I press a key that can cost me work, the row says so without a click, and says what undo can do.
+    await run('dangerous lazygit keys', '#sheet=lazygit', () => {
+      const rows = (panel, key) => seen('#keys tr[id^="key-"]').filter(n => n.closest('.group').querySelector('h2').textContent.trim() === panel
+        && [...n.querySelectorAll('td.k kbd')].map(k => k.textContent).join(' ') === key);
+      const says = (panel, key, ...words) => {
+        const found = rows(panel, key);
+        if (!found.length) throw new Error(`no row for ${key} in ${panel}`);
+        for (const n of found) for (const w of words) if (!w.test(n.innerText)) throw new Error(`${key} in ${panel} does not say ${w}`);
+      };
+      for (const [panel, key] of [['Files', 'd'], ['Files', 'D'], ['Branches', 'd'], ['Commits', 'c'], ['Stash', 'd'], ['Diff and staging', 'd']]) {
+        says(panel, key, /throws away work/i, /\bz\b/);
+      }
+      for (const [panel, key] of [['Files', 'A'], ['Commits', 'A'], ['Commits', 'S'], ['Commits', 's'], ['Commits', 'd']]) {
+        says(panel, key, /rewrites history/i, /not pushed/);
+      }
+      for (const [panel, key] of [['Files', 'Space'], ['Files', 'c'], ['Commits', 'y']]) {
+        if (rows(panel, key).some(n => /throws away work|rewrites history/i.test(n.innerText))) throw new Error(`${key} in ${panel} warns for nothing`);
+      }
+    });
+    await run('words inside a closed story are found', '#sheet=lazygit', () => {
+      if (d.body.innerText.includes('yank')) throw new Error('"yank" shows already: choose a word that only a story has');
+      tp('yank');
+      if (!seen('#keys tr[id^="key-"]').some(n => n.innerText.includes('Copy commit hash'))) throw new Error('the copy key is not found');
+    });
+    // Each sheet hints at words of its own, and each of them finds a key.
+    for (const name of Object.keys(sheets)) await run(`hint ${name}`, `#sheet=${name}`, () => {
+      const words = $('#q').placeholder.split(', ');
+      if (words.length < 3) throw new Error(`hint "${$('#q').placeholder}"`);
+      for (const w of words) { tp(w); if (!seen('#keys tr[id^="key-"]').length) throw new Error(`"${w}" finds nothing`); }
+    });
     await run('grammar', '', () => {
       const a = $('#combo').textContent;
       d.querySelector('#verbs input:not(:checked)').click();

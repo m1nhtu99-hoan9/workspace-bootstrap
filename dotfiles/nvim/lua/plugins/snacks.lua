@@ -38,16 +38,33 @@ end
 ---@return string
 local function project_root() return require('config.buffer').repo(0) or assert(vim.uv.cwd()) end
 
----Opens lazygit in the repository of this file. Outside a repository, lazygit offers to create one, and in the folder
----above all my repositories one wrong key would do that. So there it does not start.
----@return nil
-local function open_git()
-  local repo = require('config.buffer').repo(0)
-  if repo then
-    Snacks.lazygit { cwd = repo }
-  else
-    vim.notify('No git repository here. Open a file from one, then try again.', vim.log.levels.WARN)
+---Returns a key handler that runs `open` with the repository of the current file or Oil folder, or warns outside one.
+---Outside a repository lazygit offers to create one around all projects, and the git pickers fail.
+---@param open fun(repo: string): nil
+---@return fun(): nil
+local function in_repo(open)
+  return function()
+    local repo = require('config.buffer').repo(0)
+    if repo then
+      open(repo)
+    else
+      vim.notify('No git repository here. Open a file from one, then try again.', vim.log.levels.WARN)
+    end
   end
+end
+
+---Returns a key handler that runs `open` only when the current window holds a file inside a repository.
+---@param open fun(repo: string): nil
+---@return fun(): nil
+local function in_repo_file(open)
+  return in_repo(function(repo)
+    local name = require('config.buffer').path(0)
+    if name and vim.bo.buftype ~= 'nofile' then
+      open(repo)
+    else
+      vim.notify('This window has no file. Open a file, then try again.', vim.log.levels.WARN)
+    end
+  end)
 end
 
 ---Unfolds the directory under the cursor up to four levels deep, capped so large trees stay responsive.
@@ -159,7 +176,12 @@ return {
     { '<leader>/', function() Snacks.picker.grep() end, desc = 'Search text in all files' },
     { '<leader>e', function() Snacks.explorer { cwd = project_root() } end, desc = 'Explorer (root dir)' },
     { '<leader>fe', function() Snacks.explorer { cwd = project_root() } end, desc = 'Explorer (root dir)' },
-    { '<leader>gg', open_git, desc = 'Lazygit (this repository)' },
+    { '<leader>gg', in_repo(function(repo) Snacks.lazygit { cwd = repo } end), desc = 'Lazygit (this repository)' },
+    { '<leader>gd', in_repo(function(repo) Snacks.picker.git_diff { cwd = repo } end), desc = 'Git diff (hunks)' },
+    { '<leader>gf', in_repo_file(function(repo) Snacks.picker.git_log_file { cwd = repo } end), desc = 'Git log (this file)' },
+    { '<leader>gL', in_repo_file(function(repo) Snacks.picker.git_log_line { cwd = repo } end), desc = 'Git log (this line)' },
+    { '<leader>gl', in_repo(function(repo) Snacks.picker.git_log { cwd = repo } end), desc = 'Git log (this repository)' },
+    { '<leader>gs', in_repo(function(repo) Snacks.picker.git_status { cwd = repo } end), desc = 'Git status' },
     { '<leader>E', function() Snacks.explorer { cwd = vim.uv.cwd() } end, desc = 'Explorer (cwd)' },
     { '<leader>fE', function() Snacks.explorer { cwd = vim.uv.cwd() } end, desc = 'Explorer (cwd)' },
     { '<leader>fr', function() Snacks.picker.recent() end, desc = 'Recent files' },

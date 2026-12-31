@@ -58,9 +58,11 @@
   - Press `]h` and `[h` to jump to the next and previous change, or `[H` and `]H` for the first and the last.
   - Press `ghgh` to stage the change under the cursor, or `gHgh` to throw it away (`u` brings it back). A staged change loses its mark. To unstage, run `git restore --staged <file>`.
   - It has no git blame. `:Git blame -- %`, from `mini-git`, opens the blame of the whole file in a new tab. For line 12 alone, run `:!git blame -L 12,12 %`.
-- [x] Commit, branch and push: lazygit, on `<Space>gg` ([ADR 0014](docs/decisions/0014-git-interface.md))
-  - It opens the repository of this file, or of the folder in Oil. `<Enter>` opens a file's changes, `<Space>` stages one, `<Esc>` goes back, `c` commits, `?` lists the keys and `q` closes.
-  - Outside a repository, `<Space>gg` only shows a message. Lazygit itself would offer to create a repository there, around all the projects below.
+- [x] Commit, branch, diffs and history: lazygit (`<Space>gg`) and five Snacks Git lists ([ADR 0014](docs/decisions/0014-git-interface.md))
+  - `<Space>gg` opens lazygit in the repository of this file, or of the folder in Oil. Both `<Space>gg` and a plain shell read `dotfiles/lazygit/config.yml` (delta renders diffs side by side above 160 columns and inline when narrower; `|` switches to builtin diffs with line numbers and back).
+  - Daily lazygit keys, panel guide and delta tips live on the `lazygit` sheet in [docs/cheatsheet.html](docs/cheatsheet.html) (open lazygit with `<Space>gg`, `?` lists keys for the active panel, `q` closes; `Control-o` in Commits searches history with `-S` or `-G` through delta and leaves `y` for copying).
+  - Five Git lists from Neovim, scoped to the current file or Oil folder's repository: `<Space>gs` changed files (status), `<Space>gd` changed hunks (diff), `<Space>gl` repository commits (log), `<Space>gf` commits for this file, and `<Space>gL` commits for this line.
+  - Outside a repository, all six keys show a warning and start nothing. In Oil or an unnamed buffer, `<Space>gf` and `<Space>gL` also warn and start nothing because there is no file to inspect.
 - [x] Find and jump: `snacks.nvim` picker and `dropbar.nvim` ([ADR 0003](docs/decisions/0003-find-code-with-snacks-picker.md))
   - `<Space><Space>` finds a file. Files I open often come first, also before I type. The number on the left of each file is its score in this order. `<Space>/` searches text in all files, and `<Space>fr` lists recent files.
   - `<Space>,` lists the open buffers. It starts in normal mode: `j` and `k` move, `<Enter>` opens, `d` closes the buffer.
@@ -91,7 +93,7 @@
   - Each pair of brackets has the colour of its depth: blue, rose, copper, mint, then blue again.
   - The violet line marks the block around the cursor. In Clojure that is the form that starts on the cursor's line, or else the nearest form around it. It looks only at the line, so moving left and right does not change it.
   - To hide the guides for a moment: `:lua Snacks.indent.disable()`.
-- [x] Tools that this config needs, on a new machine: `mise use -g stylua@2.7.0 lua-language-server@3.19.4 terraform-ls@0.39.1 github:weavejester/cljfmt@0.16.6 github:clojure-lsp/clojure-lsp@2026.10.15-11.42.38 github:jesseduffield/lazygit@0.69.0 terraform`, and `brew install tree-sitter-cli ripgrep yazi`
+- [x] Tools that this config needs, on a new machine: `mise use -g stylua@2.7.0 lua-language-server@3.19.4 terraform-ls@0.39.1 github:weavejester/cljfmt@0.16.6 github:clojure-lsp/clojure-lsp@2026.10.15-11.42.38 github:dandavison/delta@0.25.0 github:jesseduffield/lazygit@0.69.0 terraform`, and `brew install tree-sitter-cli ripgrep yazi`
   - `tree-sitter-cli` builds the parsers behind highlighting and selection. It also needs a C compiler: `xcode-select --install`. Without them, the parsers do not build.
   - `ripgrep` runs the text search on `<Space>/`.
 - [x] Sessions: `persistence.nvim`
@@ -135,7 +137,7 @@ The keys on the left are the VS Code defaults on a Mac. In this file `Ctrl` is t
 
 When I forget a key, `<Space>sk` searches all of them by what they do.
 
-To learn the keys, keep the [cheatsheet](docs/cheatsheet.html) open in a browser beside Neovim: `open ~/.config/nvim/docs/cheatsheet.html`. It finds a key by the task or by its VS Code key, marks ten keys for the first week, and shows how a verb and an object combine. Click a row marked "story" to read where its key comes from, with the help page that says so. Two more sheets on the same page teach the keys of herdr and Ghostty, and the search looks in all three.
+To learn the keys, keep the [cheatsheet](docs/cheatsheet.html) open in a browser beside Neovim: `open ~/.config/nvim/docs/cheatsheet.html`. It finds a key by the task or by its VS Code key, marks ten keys for the first week, and shows how a verb and an object combine. Click a row marked "story" to read where its key comes from, with the help page that says so. Three more sheets on the same page teach the keys of lazygit, herdr and Ghostty, and the search looks in all four.
 
 ## After an upgrade
 

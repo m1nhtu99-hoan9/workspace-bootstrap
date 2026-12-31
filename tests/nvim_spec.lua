@@ -624,6 +624,74 @@ case('lazygit+repository', function()
   k.stop()
 end)
 
+-- The history that the five Git lists show:
+--   "add both"    creates one.lua and two.lua
+--   "change one"  changes line 2 of one.lua
+--   "change two"  changes two.lua
+-- Then line 2 of one.lua is edited and new.lua is created, and neither is committed.
+case('git-lists', function()
+  local repo = tmp .. '/history'
+  local one, two = repo .. '/src/one.lua', repo .. '/src/two.lua'
+  local function commit(message) git(repo, 'add', '.'); git(repo, 'commit', '-q', '-m', message) end
+  write(one, { 'local a = 1', 'local b = 2' }); write(two, { 'return 2' })
+  git(repo, 'init', '-q', '-b', 'main'); commit 'add both'
+  write(one, { 'local a = 1', 'local b = 3' }); commit 'change one'
+  write(two, { 'return 3' }); commit 'change two'
+  write(one, { 'local a = 1', 'local b = 4' }); write(repo .. '/src/new.lua', { 'return 0' })
+
+  local k = child_new { cwd = notes } -- Neovim starts in another folder, as it does in my terminal
+  track({ 'git-log-file', 'git-log-line', 'git-log', 'git-diff', 'git-status' })
+  for _, key in ipairs { ' gf', ' gL', ' gl', ' gd', ' gs' } do track({}, key) end
+
+  -- What I can read in the list on the screen. The preview beside it does not count.
+  k.lua [[
+    function _G.list_text()
+      for _, win in ipairs(vim.api.nvim_tabpage_list_wins(0)) do
+        local buf = vim.api.nvim_win_get_buf(win)
+        if vim.bo[buf].filetype == 'snacks_picker_list' then return table.concat(vim.api.nvim_buf_get_lines(buf, 0, -1, false), '\n') end
+      end
+      return ''
+    end
+    function _G.list_shows(words)
+      local text = _G.list_text()
+      return vim.iter(words):all(function(word) return text:find(word, 1, true) ~= nil end)
+    end
+  ]]
+  local everything = { 'add both', 'change one', 'change two', 'one.lua', 'two.lua', 'new.lua' }
+  local function shows(key, place, wanted)
+    press(key, ('list_shows(%s)'):format(vim.inspect(wanted)), 'from ' .. place, k)
+    local text = k.lua 'return list_text()'
+    for _, word in ipairs(everything) do
+      ok(vim.list_contains(wanted, word) or not text:find(word, 1, true), ('%s from %s also shows "%s":\n%s'):format(key, place, word, text))
+    end
+    k.input '<Esc><Esc>'
+    k.need("list_text() == ''", 'list closed')
+  end
+  local function refuses(key, place, reason)
+    k.lua 'vim.cmd("messages clear")'
+    press(key, ("vim.fn.execute('messages'):find(%q, 1, true) ~= nil"):format(reason), 'from ' .. place, k)
+    ok(k.lua 'return list_text()' == '', key .. ' opened a list from ' .. place)
+  end
+  local function go(name) k.lua('vim.cmd("silent edit! " .. ...)', name); k.need(('vim.api.nvim_buf_get_name(0) == %q'):format(name), 'opened ' .. name) end
+
+  for _, key in ipairs { ' gf', ' gL', ' gl', ' gd', ' gs' } do refuses(key, 'outside a repository', 'No git repository here') end
+
+  go(one); k.lua 'vim.api.nvim_win_set_cursor(0, { 2, 0 })'
+  shows(' gl', 'one.lua', { 'add both', 'change one', 'change two' })
+  shows(' gf', 'one.lua', { 'add both', 'change one' })
+  shows(' gL', 'line 2', { 'add both', 'change one' })
+  shows(' gd', 'one.lua', { 'one.lua' })
+  shows(' gs', 'one.lua', { 'one.lua', 'new.lua' })
+  k.lua 'vim.api.nvim_win_set_cursor(0, { 1, 0 })'
+  shows(' gL', 'line 1', { 'add both' })
+
+  go('oil://' .. repo .. '/src/')
+  shows(' gl', 'a folder', { 'add both', 'change one', 'change two' })
+  shows(' gs', 'a folder', { 'one.lua', 'new.lua' })
+  for _, key in ipairs { ' gf', ' gL' } do refuses(key, 'a folder', 'This window has no file') end
+  k.stop()
+end)
+
 case('on-its-own', function()
   -- Stand-in formatters that add their own name, so the text shows which ones ran on save.
   local bin = tmp .. '/bin'
