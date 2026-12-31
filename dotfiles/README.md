@@ -34,9 +34,9 @@ This setup requires a reviewed local build at `~/.tokeneconomizer/src` that is n
 
 | Harness | State | How it was tested | Limits |
 |---|---|---|---|
-| `omp` | Supported | Isolated hook tests (`tools/tests/test_hooks.py`) and stub-model session replay | Token savings unmeasured; requires the reviewed local build at `~/.tokeneconomizer/src` |
-| Claude Code | Supported | Isolated `CLAUDE_CONFIG_DIR` plugin load, status check and stub-model session replay | Project `.claude/settings.json` `TE_*` env vars can override global settings |
-| Antigravity (`agy`) | Supported | Bundle build, plugin install/validate and synthetic hook replay | Real signed-in `agy` session untested in isolation; bundle carries its own copy |
+| `omp` | Supported | Hook tests (`tools/tests/test_hooks.py`) and real sessions: a learned fact reached a later session | Token savings unmeasured; requires the reviewed local build at `~/.tokeneconomizer/src` |
+| Claude Code | Supported | Real sessions: a learned fact reached a later session | Project `.claude/settings.json` `TE_*` env vars can override global settings; keeps its own copy of the code |
+| Antigravity (`agy`) | Supported | Real sessions: a learned fact reached a later session | Learns from a session only after ten quiet minutes; keeps its own copy of the code |
 | GitHub Copilot (CLI and Visual Studio Code) | Alpha | Not tested in this setup | Nobody has run Copilot with this config on this machine |
 
 Always sync the facts-only settings **before** enabling any harness plugin so the first session never runs with upstream defaults:
@@ -48,9 +48,18 @@ tools/dotfiles-sync.py push tokeneconomizer
 Then enable the harnesses you use from your reviewed local clone at `~/.tokeneconomizer/src`:
 
 - For `omp`, run `tools/dotfiles-sync.py push omp` and restart open `omp` sessions. Check with `/te status`. Remove by deleting `~/.omp/agent/hooks/pre/tokeneconomizer.ts`.
-- For Claude Code, add the local clone as a plugin marketplace (`claude plugin marketplace add ~/.tokeneconomizer/src` and `claude plugin install tokeneconomizer`). Check with `te --host claude status`. Remove with `claude plugin uninstall tokeneconomizer` and `claude plugin marketplace remove tokeneconomizer`.
-- For Antigravity (`agy`), build the plugin bundle into a temporary directory from the reviewed checkout (`scripts/build_plugin.py`) so the clone stays clean, then run `agy plugin install <bundle-dir>`. Check with `te --host antigravity status`. Remove with `agy plugin uninstall tokeneconomizer`.
-- For GitHub Copilot (alpha, untested here), sync `tokeneconomizer` settings first, then follow upstream's `plugin/README.md` for Copilot CLI or Visual Studio Code pointing at the reviewed local clone. Check with `te --host copilot status` and remove through Copilot's plugin uninstall command.
+- For Claude Code, add the local clone as a plugin marketplace (`claude plugin marketplace add ~/.tokeneconomizer/src` and `claude plugin install tokeneconomizer`). Check with `/tokeneconomizer:status`. Remove with `claude plugin uninstall tokeneconomizer` and `claude plugin marketplace remove tokeneconomizer`.
+- For Antigravity (`agy`), run the commands below. They build the plugin outside the clone. Check with `~/.tokeneconomizer/bin/te --host antigravity status`, run in a repository. Remove with `agy plugin uninstall tokeneconomizer`.
+- For GitHub Copilot (alpha, untested here), sync `tokeneconomizer` settings first, then follow upstream's `plugin/README.md` for Copilot CLI or Visual Studio Code pointing at the reviewed local clone. Check with `~/.tokeneconomizer/bin/te --host copilot status` and remove through Copilot's plugin uninstall command.
+
+```sh
+bundle=$(mktemp -d)
+git -C ~/.tokeneconomizer/src archive HEAD | tar -xf - -C "$bundle"
+(cd "$bundle" && python3 scripts/build_plugin.py --out market)
+agy plugin install "$bundle/market/tokeneconomizer"
+```
+
+After a change in the local clone, uninstall the Claude Code and Antigravity plugins and install them again.
 
 To remove TokenEconomizer completely after uninstalling harness plugins, delete `~/.tokeneconomizer`.
 
