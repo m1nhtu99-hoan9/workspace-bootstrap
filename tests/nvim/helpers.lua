@@ -25,7 +25,10 @@ local M = {}
 local uv, fn = vim.uv, vim.fn
 local repo = assert(vim.env.CHECK_REPO, 'CHECK_REPO not set')
 local cfg, data_home = repo .. '/dotfiles/nvim', assert(vim.env.CHECK_DATA_HOME, 'CHECK_DATA_HOME not set')
+-- The real path, as the old suite resolved its own folder: macOS keeps /var/folders under /private,
+-- and the child resolves it, so buffer names and the fixture paths must agree.
 local sandbox = assert(vim.env.CHECK_SANDBOX, 'CHECK_SANDBOX not set')
+sandbox = assert(uv.fs_realpath(sandbox))
 
 -- A ceiling, not a delay: a wait ends as soon as its state holds, so a busy machine only makes the suite slower.
 local WAIT = tonumber(vim.env.CHECK_WAIT) or 20000
