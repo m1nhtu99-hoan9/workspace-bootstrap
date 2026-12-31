@@ -1,0 +1,157 @@
+:root {
+  color-scheme: dark;
+
+  /* Spacing scale */
+  --space-3xs: 2px;
+  --space-2xs: 4px;
+  --space-xs: 8px;
+  --space-sm: 12px;
+  --space-md: 16px;
+  --space-lg: 24px;
+  --space-xl: 36px;
+  --space-2xl: 56px;
+
+  /* Type scale: one job per size */
+  --text-meta: 0.75rem;      /* 12px: table column heads, TOC eyebrow, tags, counts, story cue */
+  --text-ui: 0.875rem;       /* 14px: controls, TOC links, notes, VS Code/Remember, subtitle, footer */
+  --text-key: 0.875rem;      /* 14px: monospace keycap chips */
+  --text-task: 0.96875rem;   /* 15.5px: task names, search input, story body */
+  --text-section: 1.1875rem; /* 19px: section h2 headings */
+  --text-combo: 1.5rem;      /* 24px: combined key readout in grammar panel */
+  --text-title: 1.5rem;      /* 24px: page h1 title */
+
+  /* Motion & geometry */
+  --dur-micro: 120ms;
+  --dur-short: 200ms;
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --container: 1480px;
+  --gutter: 24px;
+  --sticky-offset: 16px;
+  --z-sticky: 200;
+  --z-drawer: 260;
+
+  /* Celestial palette (lua/themes/celestial.lua) */
+  --color-paper: #1C1722;        /* editor canvas */
+  --color-paper-2: #14101A;      /* header bar, story well, subtle surface */
+  --color-paper-3: #272031;      /* raised panels, inputs, idle chips */
+  --color-chip: #322940;         /* keycaps, hover fills */
+  --color-accent-soft: #261E36;  /* quiet violet wash: active TOC & included-by-All chips */
+  --color-accent-edge: #6B5799;  /* quiet violet border: included-by-All chips */
+  --color-ink: #DFD8E7;          /* quartz: 12.65:1 on paper, 11.49:1 on accent-soft */
+  --color-ink-2: #C4B6D1;        /* secondary text: 9.33:1 on paper, 7.82:1 on paper-3 */
+  --color-muted: #AEA2C0;        /* silver: 7.30:1 on paper, 6.53:1 on paper-3, 8.21:1 on paper-2 */
+  --color-rule: #2D243B;         /* quiet hairlines */
+  --color-edge: #8E80A1;         /* control borders: 4.50:1 on paper */
+  --color-accent: #A78BFA;       /* violet: selected choice, active tab, active section */
+  --color-accent-ink: #14101A;   /* 6.90:1 on violet */
+  --color-key: #F7D259;          /* gold: keys, 9.38:1 on chip */
+  --color-mark: #F7D259;         /* search match highlight */
+  --color-mark-ink: #14101A;     /* 12.80:1 on gold */
+  --color-focus: #F7D259;        /* focus ring: 11.98:1 on paper */
+  --color-server: #7BC8D4;       /* cyan */
+  --color-clojure: #8AD2A8;      /* mint */
+  --color-untested: #F0B27A;     /* warm amber: explicit "Untested" label, 9.5:1 on paper */
+  --color-untested-bg: #292026;  /* quiet warm well for untested statements */
+  --color-untested-edge: #7A5847;/* quiet warm border for untested block */
+  --color-remember: #D6C7F0;     /* soft lavender ink for memory aids, 10.6:1 on paper */
+  --color-error: #F07587;
+  --color-error-bg: #38222C;
+
+  /* Engineering-design role tokens */
+  --canvas: var(--color-paper);
+  --surface: var(--color-paper-3);
+  --ink: var(--color-ink);
+  --ink-muted: var(--color-muted);
+  --ink-on-fill: var(--color-accent-ink);
+  --select: var(--color-accent);
+  --attention: var(--color-key);
+  --border: var(--color-rule);
+  --focus: var(--color-focus);
+
+  /* Fonts & radii */
+  --font-body: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  --font-display: var(--font-body);
+  --font-key: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --radius-chip: 5px;
+  --radius-control: 6px;
+  --radius-panel: 8px;
+  --radius-pill: 999px;
+  --rule-hair: 1px;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+html, body { overflow-x: clip; }
+html {
+  scrollbar-color: var(--color-muted) var(--color-paper);
+  scroll-padding-top: var(--sticky-offset); /* the only rule for this: a scroll-margin on a target would add to it */
+}
+body {
+  margin: 0;
+  background: var(--color-paper);
+  color: var(--color-ink);
+  font-family: var(--font-body);
+  font-size: var(--text-task);
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  caret-color: var(--color-key);
+}
+::selection { background: var(--color-chip); color: var(--color-ink); }
+:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+a {
+  color: inherit;
+  cursor: pointer;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.18em;
+}
+a:hover { color: var(--color-key); }
+h1, h2, h3 {
+  margin: 0;
+  font-family: var(--font-display);
+  color: var(--color-ink);
+  overflow-wrap: break-word;
+  min-width: 0;
+  text-wrap: balance;
+}
+strong { font-weight: 600; }
+p { margin: 0; text-wrap: pretty; }
+[hidden] { display: none !important; }
+button, input { font: inherit; }
+
+.container {
+  width: 100%;
+  max-width: var(--container);
+  margin-inline: auto;
+  padding-inline: var(--gutter);
+}
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.svg-defs {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+}
+
+.skip {
+  position: absolute;
+  left: var(--space-md);
+  top: -4rem;
+  z-index: 999;
+  min-height: 36px;
+  display: inline-flex;
+  align-items: center;
+  background: var(--color-key);
+  color: var(--color-mark-ink);
+  font-size: var(--text-ui);
+  font-weight: 600;
+  padding: 0 var(--space-md);
+  border-radius: var(--radius-control);
+  text-decoration: none;
+}
+.skip:focus-visible { top: var(--space-md); }

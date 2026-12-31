@@ -1,0 +1,126 @@
+/* lazygit: the panel map stands where the group pills are, laid out like lazygit's own screen */
+body[data-sheet="lazygit"] .finder { position: static; gap: var(--space-md); padding-bottom: var(--space-lg); } /* the map is too tall to stay on screen */
+.choices.map {
+  display: grid;
+  grid-template-columns: minmax(8.5rem, 12rem) minmax(0, 1fr);
+  grid-template-rows: auto repeat(5, 2rem);
+  align-items: stretch;
+  gap: 6px var(--space-xs);
+  max-width: 30rem;
+}
+.map .choice-sep { display: none; }
+.map .choice { display: grid; grid-column: 1; }
+.map .choice-all { grid-column: 1 / -1; grid-row: 1; justify-self: start; }
+.map .choice[data-box="diff"] { grid-column: 2; grid-row: 2 / span 5; }
+.map .choice span { border-radius: var(--radius-control); min-height: 2rem; padding-inline: var(--space-sm); }
+.map .choice span::after { content: none; }
+.map .choice:hover span { border-color: var(--color-edge); }
+.map .choice[data-box="diff"] span { justify-content: center; }
+.mapnum {
+  font-family: var(--font-key);
+  font-size: var(--text-meta);
+  font-weight: 700;
+  line-height: 1.4;
+  padding: 0 5px;
+  border-radius: var(--radius-chip);
+  background: var(--color-paper-2);
+  color: var(--color-key);
+}
+.panel-summary { font-size: var(--text-ui); color: var(--color-ink-2); }
+@media (max-height: 35rem) {
+  .finder .choices.map { display: flex; gap: 6px; max-width: none; }
+  .finder .map .choice span { min-height: 1.75rem; padding-inline: 10px; } /* the pills of the other sheets at this height */
+  .finder .map-set legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}
+@media (max-width: 37.49rem) {
+  .finder .choices.map {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-rows: none;
+    max-width: none;
+  }
+  .map .choice:not(.choice-all), .map .choice[data-box="diff"] { grid-column: auto; grid-row: auto; }
+  .map .choice-all { grid-column: 1 / -1; grid-row: auto; }
+}
+/* lazygit rows carry a memory aid, a note and often a warning. Four columns of that read as a wall, so at every width the
+   task leads, its keys stand at the right, and the rest follows underneath in a short line, quieter. */
+.sheet-lazygit tbody th { font-weight: 600; }
+.sheet-lazygit td.rem, .sheet-lazygit td.note { line-height: 1.6; max-width: 68ch; }
+.sheet-lazygit td.note { color: var(--color-muted); }
+.sheet-lazygit .undo-note { margin-top: var(--space-xs); color: var(--color-ink-2); }
+.sheet-lazygit .untested-note { background: none; padding-block: 0; margin-top: var(--space-xs); color: var(--color-muted); }
+@media (min-width: 37.5rem) {
+  .sheet-lazygit table, .sheet-lazygit thead, .sheet-lazygit tbody { display: block; }
+  /* "Task" and "Key" say nothing over two columns: kept for screen readers only */
+  .sheet-lazygit thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .sheet-lazygit tbody tr:not(.story-row, .view-row) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) fit-content(18rem);
+    grid-template-rows: auto auto 1fr;
+    gap: 6px var(--space-xl);
+    padding: var(--space-md) 0;
+    border-bottom: var(--rule-hair) solid var(--color-rule);
+  }
+  .sheet-lazygit tbody tr:not(.story-row, .view-row) > * { padding: 0; border: 0; width: auto; }
+  .sheet-lazygit tbody tr:not(.story-row, .view-row) > th { grid-column: 1; grid-row: 1; }
+  .sheet-lazygit tbody tr:not(.story-row, .view-row) > td.k { grid-column: 2; grid-row: 1 / -1; text-align: right; }
+  .sheet-lazygit tbody tr:not(.story-row, .view-row) > td.k .keys { justify-content: flex-end; }
+  .sheet-lazygit tbody tr:not(.story-row, .view-row) > td.rem { grid-column: 1; grid-row: 2; }
+  .sheet-lazygit tbody tr:not(.story-row, .view-row) > td.note { grid-column: 1; grid-row: 3; }
+  .sheet-lazygit td.rem:empty, .sheet-lazygit td.note:empty { display: none; }
+  .sheet-lazygit td.rem:not(:empty)::before { content: "Remember: "; font-style: normal; font-weight: 600; color: var(--color-muted); }
+  .sheet-lazygit tbody tr.story-row { display: block; padding: 0 0 var(--space-md); background: var(--color-paper-2); }
+  .sheet-lazygit .story-row > td { display: block; padding: 0; }
+  .sheet-lazygit tr.is-open { background: var(--color-paper-2); border-bottom-color: transparent; }
+  .sheet-lazygit tbody tr.has-story:hover, .sheet-lazygit tbody tr.is-open:not(.story-row) { box-shadow: inset 2px 0 0 var(--color-accent); }
+  .sheet-lazygit tbody tr.has-story:hover > th:first-child, .sheet-lazygit tbody tr.is-open > th:first-child { box-shadow: none; }
+  .sheet-lazygit tbody tr.has-story:hover, .sheet-lazygit tbody tr.is-open:not(.story-row) { padding-left: var(--space-xs); }
+  .sheet-lazygit tbody tr.has-story:hover > th:first-child, .sheet-lazygit tbody tr.is-open > th:first-child { padding-left: 0; }
+}
+@media (max-width: 37.49rem) {
+  .sheet-lazygit tbody tr:not(.story-row, .view-row) { padding: var(--space-md) 0; row-gap: 6px; }
+}
+
+/* A key that rewrites history or throws work away: said in words, and drawn with a double border */
+.tag.risk { color: var(--color-error); font-weight: 700; }
+td.k.is-risk kbd { border: 3px double var(--color-error); }
+.undo-note { margin-top: var(--space-2xs); color: var(--color-ink); }
+.note-link { color: var(--color-accent); }
+.sheet-extra tbody tr.view-row { display: table-row; padding: 0; }
+.sheet-extra tbody tr.view-row > th {
+  width: auto;
+  padding: var(--space-md) 0 var(--space-2xs);
+  font-size: var(--text-meta);
+  font-weight: 700;
+  color: var(--color-ink-2);
+  border-bottom: var(--rule-hair) solid var(--color-edge);
+}
+@media (max-width: 63.74rem) {
+  .sheet-extra tbody tr.view-row, .sheet-extra tbody tr.view-row > th { display: block; }
+}
+.moved { margin: 0; display: grid; gap: var(--space-2xs) var(--space-sm); grid-template-columns: auto minmax(0, 1fr); font-size: var(--text-task); }
+.moved dt { font-size: var(--text-meta); font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: var(--color-muted); line-height: 1.7; }
+.moved dd { margin: 0; line-height: 1.6; }
+.moved dd.untested { color: var(--color-ink); }
+.steps { margin: 0; padding-left: var(--space-lg); display: grid; gap: var(--space-xs); color: var(--color-ink); font-size: var(--text-task); }
+.step-panel {
+  display: inline-block;
+  margin-right: var(--space-xs);
+  font-size: var(--text-meta);
+  font-weight: 600;
+  color: var(--color-muted);
+}
+.steps .keys { margin-right: var(--space-xs); }
+.left-out { margin-top: var(--space-lg); color: var(--color-muted); font-size: var(--text-ui); }
+.place { color: var(--color-muted); font-size: var(--text-meta); white-space: nowrap; }
+.week-list .place { display: block; white-space: normal; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+  .choice input:active + span, .btn:active { transform: none; }
+}
