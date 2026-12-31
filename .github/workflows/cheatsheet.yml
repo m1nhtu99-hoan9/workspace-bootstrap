@@ -1,0 +1,51 @@
+# Types, unit and parity tests, build and browser tests of apps/dotfiles-cheatsheet, on merge to main.
+name: cheatsheet
+
+on:
+  push:
+    branches: [main]
+    # The old page is listed for the parity test, which holds the two copies together.
+    paths: ['apps/dotfiles-cheatsheet/**', 'dotfiles/nvim/docs/cheatsheet.html', '.github/workflows/cheatsheet.yml']
+  workflow_dispatch: # to try a branch by hand before a merge
+
+permissions: {}
+
+concurrency:
+  group: cheatsheet-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: build and test the cheatsheet
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: apps/dotfiles-cheatsheet
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install the pinned tools
+        uses: jdx/mise-action@52c224d3fd1306f28093070a2459b5ad26d3fcf7 # v5.8.0
+        with:
+          version: 2026.9.12
+          sha256: e79ae57945034903aee8aa2ea66b4c7ca9cd4f4edd5a8a78a589cbae6d0f428a
+          mise_toml: |
+            [tools]
+            bun = "1.4.4"
+            node = "24.21.0"
+
+      - run: bun install --frozen-lockfile
+      - run: bun run typecheck
+      - run: bun run manifest:check
+      - run: bun run test
+      - run: bun run build
+      - run: bunx playwright install --with-deps chromium
+      - run: bun run test:e2e
+
+      - name: Summarise
+        run: echo "Cheatsheet built ($(wc -c < dist/index.html) bytes); unit, parity and browser tests passed." >> "$GITHUB_STEP_SUMMARY"
