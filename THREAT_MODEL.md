@@ -62,15 +62,21 @@ The Application Security Verification Standard (ASVS) targets web services, not 
 
 ## Planned controls for the agent box
 
-[Decision 0001](docs/decisions/0001-run-coding-agents-in-a-box-without-a-network.md) proposes a box without a network for coding agents. Nothing here is built, so no row above relies on it. This section holds the exact versions and limits, because they change more often than the decision. The login rows wait for the choice of login service.
+[Decision 0001](docs/decisions/0001-run-coding-agents-in-a-box-without-a-network.md) proposes a box without a network for coding agents. Nothing here is built, so no row above relies on it. This section holds the exact versions and limits, because they change more often than the decision.
+
+omp on the Mac is part of the trusted base: it is already installed for trusted work, it holds the logins, and a fault in it is not contained by the box. Its version is pinned on purpose. omp inside a box is not trusted.
 
 | Item | Planned value | State |
 |---|---|---|
 | Libraries in `box-guard` | At most 12 in total, no procedural macros | **Not built** |
 | Libraries that may run a `build.rs` | `libc`, `httparse`, `serde_json`, `serde_core`, `zmij`. The outside review left out `httparse`, but version 1.10.1 has one | **Not built** |
 | `unsafe` code | None in `broker.rs`. At most 12 blocks in `tty.rs` | **Not built** |
-| Login service | omp 19.8.14 has the `auth-broker` and `auth-gateway` commands | **On hold** |
-| Claude Code through the gateway | Start with `ENABLE_TOOL_SEARCH=false`, because of an [open bug](https://github.com/can1357/oh-my-pi/issues/23827) | **On hold**, not tested |
+| Login service | omp 19.8.14, `auth-broker` and `auth-gateway`, started on the Mac's loopback only | **Not set up** |
+| Token for `box-guard` | A client entry in the file for `omp auth-gateway serve --clients`, with `models` set. Never `auth-gateway.token` or `auth-broker.token`. No `accounts` entry, because with one omp never uses a stored API key for that client | **Not set up** |
+| Claude login | A paid API key. The file in `OMP_AUTH_BROKER_ACCOUNT_POOL_FILE` holds `"anthropic": {"accounts": [], "apiKeys": true}`, so the gateway cannot see a Claude subscription | **Not set up** |
+| Memory in the box | `memory.backend: off`. No mount of, and no route to, the Mac's Mnemopi, Hindsight or local memory | **Not built** |
+| omp's WebSocket tunnel | `providers.deltaTunnel: false` in the box. The broker refuses `/v1/tunnel` anyway | **Not built** |
+| Claude Code through the gateway | Start with `ENABLE_TOOL_SEARCH=false`, because of an [open bug](https://github.com/can1357/oh-my-pi/issues/23827) | **Not tested** |
 
 ## Verification commands
 
