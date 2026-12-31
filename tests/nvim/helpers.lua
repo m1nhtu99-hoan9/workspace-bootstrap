@@ -235,7 +235,7 @@ function M.fixtures()
     M.git(r, 'add', '.')
     M.git(r, 'commit', '-q', '-m', 'init')
   end
-  return { shop = shop, notes = notes, later = later, other = other }
+  return { shop = shop, notes = notes, later = later, other = other, sandbox = sandbox }
 end
 
 -- A language server inside the child, which answers from a table.

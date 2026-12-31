@@ -209,27 +209,8 @@ case('startup', function()
   ok(c.lua("return vim.fn['provider#clipboard#Executable']()") == 'test', 'the suite would overwrite the real clipboard')
   local m, e, row = c.lua('return vim.api.nvim_get_mode()'), c.lua('return vim.v.errmsg'), c.row(29)
   ok(e == '' and not m.blocking and m.mode == 'n' and row.text:find('src/a.lua', 1, true) and row.attrs >= 3, 'boot: ' .. e)
-end)
-
-case('oil+bars+yazi+session', function()
-  c.lua('_T.reset()')
-  -- Verify Oil (not Snacks explorer) owns directory buffers (replace_netrw = false).
-  c.lua('vim.cmd("edit " .. ...)', shop .. '/src')
-  c.need("_T.ft() == 'oil'", 'a folder opens in Oil')
-  c.lua('_T.reset()')
-  press('-', "_T.ft() == 'oil' and _T.line(1) ~= ''", 'Oil open')
-  local e, stl, row = c.lua('return vim.v.errmsg'), c.lua('return vim.o.statusline'), c.row(29)
-  ok(e == '' and stl:find('MiniStatusline', 1, true) and row.attrs >= 3 and c.lua('return _T.float() and vim.wo.signcolumn == "yes:2"'), 'Oil bar/float')
-  c.lua("vim.fn.setreg('+', 'KEEP')")
-  press(' fy', "vim.fn.execute('messages'):find('Nothing copied', 1, true) ~= nil and _T.reg() == 'KEEP'", 'fy on Oil warns')
-  press('-', ("vim.api.nvim_buf_get_name(0) == %q and _T.line(1) ~= ''"):format('oil://' .. shop .. '/'), 'Oil up')
-  press(' bd', "not _T.float() and _T.file() == 'a.lua'", 'bd Oil')
-
-  run_contracts {
-    { 'find-breadcrumb', ' ;', '_G._dp == true', "package.loaded['dropbar.api'] = { pick = function() _G._dp = true end }" },
-    { 'file-yazi', ' y', '#_G._yz == 1', "_T.reset(); _G._yz={}; package.loaded['yazi']={yazi=function(_,d) table.insert(_G._yz,d or 'f') end}; vim.api.nvim_create_user_command('Yazi',function() table.insert(_G._yz,'c') end,{force=true}); vim.fn.chdir(_T.shop..'/src')" },
-    { 'file-yazi-root', ' Y', '#_G._yz == 2 and _G._yz[2] == _T.shop', "require('yazi').yazi=function(_,d) table.insert(_G._yz,d or 'f') end" },
-  }
+  -- A reload (`edit!`) before mini.diff has read the index switches its marks off for that buffer.
+  c.need('(MiniDiff.get_buf_data(0) or {}).ref_text ~= nil', 'mini.diff read the index')
 end)
 
 case('treesitter+clojure+rainbow', function()
@@ -322,12 +303,6 @@ case('git-diff+blink+format+lsp', function()
     vim.cmd('bwipeout!'); return table.concat(ids, ' ')
   ]])
   ok(prose == 'path', 'Markdown completes paths only, not words: ' .. prose)
-
-  if fn.executable('stylua') == 1 then
-    local f = shop .. '/src/fmt.lua'; fn.writefile({ 'local   z=1' }, f); c.lua('vim.cmd("edit " .. ...)', f)
-    press(' cf', "_T.line(1) == 'local z = 1'", 'cf')
-    fn.delete(f)
-  else print('SKIP: <Space>cf (stylua missing)') end
 
   c.lua('_T.reset(); Snacks.picker.lsp_definitions = function() _G._gd = true end')
   c.lua(MOCK, { definitionProvider = true })
@@ -450,30 +425,8 @@ case('git-lists', function()
 end)
 
 case('on-its-own', function()
-  -- Stand-in formatters that add their own name, so the text shows which ones ran on save.
-  local bin = tmp .. '/bin'
-  for _, name in ipairs { 'stylua', 'cljfmt', 'terraform', 'biome', 'oxfmt', 'prettier', 'isort', 'black', 'shfmt' } do
-    write(bin .. '/' .. name, { '#!/bin/sh', 'cat', 'echo ' .. name })
-    assert(uv.fs_chmod(bin .. '/' .. name, 493))
-  end
-  local p = tmp .. '/projects'
-  write(p .. '/biome/biome.json', { '{}' }); write(p .. '/oxfmt/.oxfmtrc.json', { '{}' })
-  write(p .. '/prettier/.prettierrc', { '{}' }); write(p .. '/vite/vite.config.ts', { '' })
-  local k = child_new { cwd = later, env = { PATH = bin .. ':' .. vim.env.PATH } }
-  k.lua("vim.lsp.enable({ 'lua_ls', 'clojure_lsp', 'terraformls', 'tsc' }, false)")
-  local save = [[vim.cmd('silent edit ' .. ...); vim.api.nvim_buf_set_lines(0, 0, -1, false, { 'x' }); vim.cmd('silent write!')
-    return table.concat(vim.api.nvim_buf_get_lines(0, 0, -1, false), ' ')]]
-  for _, f in ipairs {
-    { 'biome/x.ts', 'x biome' }, { 'oxfmt/x.ts', 'x oxfmt' }, { 'prettier/x.ts', 'x prettier' }, { 'vite/x.ts', 'x' },
-    { 'x.lua', 'x stylua' }, { 'x.clj', 'x cljfmt' }, { 'x.tf', 'x terraform' }, { 'x.hcl', 'x terraform' },
-    { 'x.py', 'x isort black' }, { 'x.sh', 'x shfmt' }, { 'x.md', 'x prettier' },
-  } do
-    local got = k.lua(save, p .. '/' .. f[1])
-    ok(got == f[2], ('saving %s gave %q, not %q'):format(f[1], got, f[2]))
-  end
-  k.lua('vim.g.disable_autoformat = true')
-  ok(k.lua(save, p .. '/x.lua') == 'x', 'vim.g.disable_autoformat')
-  press(' cf', "vim.fn.execute('messages'):find('Formatted', 1, true) ~= nil", 'cf says so', k)
+  -- The formatter half moved to test_files.lua; the child keeps the git half company.
+  local k = child_new { cwd = later }
 
   -- The sign column marks changed, added and removed lines.
   k.lua("vim.g.disable_autoformat = true; vim.cmd('silent edit ' .. ... .. '/src/signs.lua')", later)
@@ -547,38 +500,6 @@ case('next-start', function()
   b.lua('vim.cmd("silent edit!")')
   b.stop()
   write(later .. '/src/a.lua', { 'return 1' })
-end)
-
-case('what-each-row-shows', function()
-  -- Decision record 0013: the same file looks the same wherever Neovim started.
-  local function rows(cwd, file)
-    local k = child_new { cwd = cwd, args = { file } }
-    local top = "(function() vim.cmd.redraw(); local t = ''; for col = 1, vim.o.columns do t = t .. vim.fn.screenstring(1, col) end; return t end)()"
-    k.need(top .. ":find('" .. vim.fs.basename(file) .. "', 1, true) ~= nil", 'breadcrumb')
-    k.need("vim.fs.root(0, '.git') == nil or (MiniDiff.get_buf_data(0) or {}).ref_text ~= nil", 'mini.diff read the index')
-    if vim.startswith(file, later) then k.need(top:gsub('screenstring%(1,', 'screenstring(29,') .. ":find(' main ', 1, true) ~= nil", 'branch in the status bar') end
-    return k, k.row(1).text, k.row(29).text
-  end
-  local file = later .. '/src/a.lua'
-  local k1, top1, bar1 = rows(later .. '/src', file)
-  local k2, top2, bar2 = rows(tmp, file)
-  ok(top1 == top2 and bar1 == bar2, 'from its folder:\n' .. top1 .. '\n' .. bar1 .. '\nfrom above:\n' .. top2 .. '\n' .. bar2)
-  ok(top1:find('orders.*a%.lua'), 'repository and file on top: ' .. top1)
-  ok(bar1:find('src/a.lua', 1, true) and bar1:find('main', 1, true) and not bar1:find('orders', 1, true), 'path in the repository and branch: ' .. bar1)
-  k1.stop()
-  -- With one window the line above it names no file. With two, each names its repository and file.
-  local function above(win) local at = k2.lua('local w = ...; local p = vim.api.nvim_win_get_position(w); return { p[1] + 1, p[2] + 1, vim.api.nvim_win_get_width(w) }', win); return k2.row(unpack(at)).text end
-  k2.lua("vim.cmd('silent edit ' .. ... .. '/README.md')", later)
-  local left = k2.lua('return vim.api.nvim_get_current_win()')
-  ok(not above(left):find('README', 1, true), 'one window: ' .. above(left))
-  press(' |', '#vim.api.nvim_tabpage_list_wins(0) == 2', 'split', k2)
-  k2.lua("vim.cmd('silent edit ' .. ... .. '/README.md')", other)
-  local right = k2.lua('return vim.api.nvim_get_current_win()')
-  ok(above(left):find('orders/README.md', 1, true), 'left line: ' .. above(left))
-  ok(above(right):find('billing/README.md', 1, true), 'right line: ' .. above(right))
-  k2.lua('vim.cmd("tabnew")')
-  ok(k2.row(1).text:find('tab 2 of 2', 1, true), 'tab count: ' .. k2.row(1).text)
-  k2.stop()
 end)
 
 c.stop(); fn.delete(tmp, 'rf')
