@@ -10,7 +10,7 @@
     "manifest": "bun scripts/export-manifest.ts",
     "manifest:check": "bun scripts/export-manifest.ts --check",
     "install-page": "bun scripts/install-page.ts",
-    "test": "bun test tests/unit tests/parity",
+    "test": "bun test tests/unit",
     "test:e2e": "playwright test"
   },
   "devDependencies": {

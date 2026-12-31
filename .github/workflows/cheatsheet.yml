@@ -1,11 +1,10 @@
-# Types, unit and parity tests, build and browser tests of apps/dotfiles-cheatsheet, on merge to main.
+# Types, unit and browser tests of apps/dotfiles-cheatsheet, on merge to main.
 name: cheatsheet
 
 on:
   push:
     branches: [main]
-    # The old page is listed for the parity test, which holds the two copies together.
-    paths: ['apps/dotfiles-cheatsheet/**', 'dotfiles/nvim/docs/cheatsheet.html', '.github/workflows/cheatsheet.yml']
+    paths: ['apps/dotfiles-cheatsheet/**', '.github/workflows/cheatsheet.yml']
   workflow_dispatch: # to try a branch by hand before a merge
 
 permissions: {}
@@ -48,4 +47,4 @@ jobs:
       - run: bun run test:e2e
 
       - name: Summarise
-        run: echo "Cheatsheet built ($(wc -c < dist/index.html) bytes); unit, parity and browser tests passed." >> "$GITHUB_STEP_SUMMARY"
+        run: echo "Cheatsheet built ($(wc -c < dist/index.html) bytes); unit and browser tests passed." >> "$GITHUB_STEP_SUMMARY"

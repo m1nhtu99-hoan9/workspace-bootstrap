@@ -1,9 +1,8 @@
 # dotfiles-cheatsheet
 
-The key cheatsheet as typed data and small modules, built into one offline HTML file.
-
-**The live page is still `dotfiles/nvim/docs/cheatsheet.html`.** It stays live until a later change retires it.
-Until then, change a key in both places: the parity tests fail on any difference.
+The key cheatsheet as typed data and small modules, built into one offline HTML file. This is the only
+page now: the old `dotfiles/nvim/docs/cheatsheet.html` is gone, so change keys here and run
+`bun run manifest`, which refuses a bad row.
 
 ## Install and bookmark
 

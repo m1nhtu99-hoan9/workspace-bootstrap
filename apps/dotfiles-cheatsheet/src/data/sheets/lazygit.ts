@@ -1,7 +1,7 @@
 import type { LazygitSheetData } from '../schema';
 
 // The lazygit sheet. A row's `binds` names the actions of `lazygit --config` behind its keys, and `menu` the keys a popup
-// offers; tests/cheatsheet.test.mjs holds both against lazygit 0.69.0.
+// offers; tools/tests/test_cheatsheet.py holds both against lazygit 0.69.0.
 export const LAZYGIT = {
   hint: 'stage, fixup, removed text, undo',
   intro: 'Open with Space gg. Keys 1-5 and 0 jump panels; letters depend on the panel.',
