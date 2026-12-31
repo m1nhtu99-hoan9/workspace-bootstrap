@@ -1,5 +1,5 @@
 ---
-status: reviewed # agent-draft | needs-re-review | reviewed
+status: needs-re-review # agent-draft | needs-re-review | reviewed
 reviewed_at: 2026-12-30 # date set by Thomas only
 scope: dotfiles, tools, skills, proposed-ci
 review_triggers:
