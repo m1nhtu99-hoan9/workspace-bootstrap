@@ -26,11 +26,17 @@ local function edit(path) c.lua('vim.cmd("edit! " .. ...)', { path }) end
 local float = "vim.api.nvim_win_get_config(0).relative ~= ''"
 local oil_open = "vim.bo.filetype == 'oil' and vim.api.nvim_buf_get_lines(0, 0, 1, false)[1] ~= '' and " .. float
 
-T['a folder opens in Oil, and <Space>bd closes the Oil window instead of leaving it behind'] = function()
+T['a folder opens in Oil with the status bar in colour, and <Space>bd closes the Oil window'] = function()
   edit(shop .. '/src')
   c.need("vim.bo.filetype == 'oil'", 'a folder opens in Oil, not in the file tree')
   edit(shop .. '/src/a.lua')
   h.press(c, '-', oil_open, 'Oil opens')
+  local colours = c.lua [[
+    vim.cmd.redraw(); local seen = {}
+    for col = 1, vim.o.columns do seen[vim.fn.screenattr(29, col)] = true end
+    return vim.tbl_count(seen)
+  ]]
+  h.ok(c.lua_get("vim.o.statusline:find('MiniStatusline', 1, true) ~= nil") and colours >= 3, 'no coloured status bar while Oil is open')
   h.press(c, ' bd', "not (" .. float .. ") and vim.fn.expand('%:t') == 'a.lua'", 'Oil closes')
 end
 

@@ -7,7 +7,11 @@ local T = MiniTest.new_set {
   hooks = {
     pre_once = function()
       shop = h.shop()
-      c = h.new_child { cwd = shop, args = { shop .. '/src/a.lua' } }
+      -- A stand-in formatter that adds a line, so the text shows that the save ran it.
+      local bin = h.sandbox .. '/bin'
+      h.write(bin .. '/stylua', { '#!/bin/sh', 'cat', "echo '-- formatted'" })
+      assert(vim.uv.fs_chmod(bin .. '/stylua', 493))
+      c = h.new_child { cwd = shop, args = { shop .. '/src/a.lua' }, env = { PATH = bin .. ':' .. vim.env.PATH } }
     end,
     post_once = function()
       if c then c.stop() end
@@ -48,7 +52,7 @@ T['a Clojure file gets its editing keys and the REPL log, and starts no REPL by 
   c.lua 'vim.cmd("only")'
 end
 
-T['Enter takes the word from the completion menu, and makes a new line once the menu is closed'] = function()
+T['Enter takes a word from the menu that a save then formats, and makes a new line once the menu is closed'] = function()
   -- A real server answers when it has read the project, and each answer rebuilds the completion menu.
   c.lua "vim.lsp.enable({ 'lua_ls', 'clojure_lsp', 'terraformls', 'tsc' }, false); vim.lsp.stop_client(vim.lsp.get_clients(), true)"
   c.need('#vim.lsp.get_clients() == 0', 'real language servers stopped')
@@ -64,7 +68,10 @@ T['Enter takes the word from the completion menu, and makes a new line once the 
   h.press(c, 'xylophone_', visible, 'the menu opens again')
   h.press(c, '<C-e>', hidden, 'the menu closes')
   h.press(c, '<CR>', 'vim.api.nvim_buf_line_count(0) > 13', 'Enter makes a line')
-  c.api.nvim_input '<Esc>'
+  h.press(c, '<Esc>', "vim.fn.mode() == 'n'", 'normal mode')
+  c.lua 'vim.cmd("silent write")'
+  local lines = c.api.nvim_buf_get_lines(0, 0, -1, false)
+  h.ok(lines[12]:find 'xylophone_[ab]' and lines[#lines] == '-- formatted', 'the save lost the word or did not format: ' .. table.concat(lines, ' | '))
 end
 
 return T

@@ -9,11 +9,20 @@ package.path = repo .. '/?.lua;' .. package.path
 vim.opt.rtp:prepend(assert(vim.env.CHECK_DATA_HOME, 'CHECK_DATA_HOME not set') .. '/nvim/lazy/mini.test')
 
 local MiniTest = require 'mini.test'
-MiniTest.setup { execute = { reporter = MiniTest.gen_reporter.stdout { group_depth = 2 } } }
-
--- A file that fails to load (a syntax error, a file without a test set) is red, not a silent pass.
--- Files that load report through the reporter, which quits with the exit code of their cases.
 local spec = assert(vim.env.CHECK_SPEC, 'CHECK_SPEC not set')
+-- A file that fails to load (a syntax error, no test set) or has no cases is red, not a silent pass.
+-- Otherwise the reporter quits with the exit code of the cases.
+local reporter = MiniTest.gen_reporter.stdout { group_depth = 2 }
+local start = reporter.start
+---@param cases table[]
+reporter.start = function(cases)
+  if #cases == 0 then
+    io.stdout:write(('FAIL  %s has no test cases\n'):format(spec))
+    vim.cmd 'cquit 1'
+  end
+  start(cases)
+end
+MiniTest.setup { execute = { reporter = reporter } }
 local ok, err = xpcall(MiniTest.run_file, debug.traceback, spec)
 if not ok then
   io.stdout:write(('FAIL  could not load %s\n%s\n'):format(spec, err))
