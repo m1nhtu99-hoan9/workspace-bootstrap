@@ -61,7 +61,7 @@ local children, warned = 0, false
 ---@return table
 function M.new_child(o)
   o = o or {}
-  local dir = sandbox .. '/r' .. uv.hrtime()
+  local dir = ('%s/r%.0f'):format(sandbox, uv.hrtime())
   for _, s in ipairs { 'config', 'state', 'cache' } do fn.mkdir(dir .. '/' .. s, 'p') end
   assert(uv.fs_symlink(cfg, dir .. '/config/nvim'))
   -- A data folder of its own: the installed plugins and parsers, but none of the pickers' history.

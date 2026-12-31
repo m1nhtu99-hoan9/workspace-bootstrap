@@ -117,12 +117,29 @@ def prepare_nvim_data(work: Path) -> Path:
     return iso
 
 
+def kill_tree(pid: int) -> None:
+    """SIGKILL a process group and everything the process started. Neovim gives each job a group of its own,
+    so killing only the group of the test file would leave its child Neovims behind."""
+    table = subprocess.run(["ps", "-A", "-o", "pid=,ppid="], capture_output=True, text=True, check=True).stdout.split()
+    children: dict[int, list[int]] = {}
+    for child, parent in zip(map(int, table[::2]), map(int, table[1::2])):
+        children.setdefault(parent, []).append(child)
+    tree = [pid]
+    for p in tree:
+        tree += children.get(p, [])
+    for kill, p in [(os.killpg, pid), *((os.kill, p) for p in tree)]:
+        try:
+            kill(p, signal.SIGKILL)
+        except ProcessLookupError:
+            pass  # already gone
+
+
 def run_nvim_suite(env: dict[str, str], domain: str | None) -> tuple[int, str]:
     """Run every tests/nvim/test_<area>.lua in its own headless Neovim, in parallel.
 
     One TemporaryDirectory per file (CHECK_SANDBOX), so its child Neovims write state and caches alone.
-    A file that answers nothing for 60 s dies with its whole process group, so no child Neovim stays
-    behind. Seconds per file always print; above 5 s (8 s when CI=true) they warn, never fail.
+    A file that runs for 60 s is killed with all it started, so no child Neovim stays behind.
+    Seconds per file always print; above 5 s (8 s when CI=true) they warn, never fail.
     """
     files = sorted((ROOT / "tests/nvim").glob("test_*.lua"))
     if domain is not None:
@@ -142,10 +159,7 @@ def run_nvim_suite(env: dict[str, str], domain: str | None) -> tuple[int, str]:
             try:
                 out, _ = p.communicate(timeout=60)
             except subprocess.TimeoutExpired:
-                try:
-                    os.killpg(p.pid, signal.SIGKILL)  # the whole group: no child Neovim of the file survives
-                except ProcessLookupError:
-                    pass
+                kill_tree(p.pid)
                 out, _ = p.communicate()
                 out = f"{out or ''}\nTIMEOUT after 60 s: killed {f.name} with all its Neovim children\n"
             return f.name, p.returncode, time.monotonic() - ts, out or ""
