@@ -64,6 +64,8 @@ The Application Security Verification Standard (ASVS) targets web services, not 
 
 [Decision 0001](docs/decisions/0001-run-coding-agents-in-a-box-without-a-network.md) proposes a network-free box for coding agents. The existing rows above do not rely on the controls below. The values apply to v0.1 unless marked v0.2; exact versions and limits live here because they change more often than the decision.
 
+The Rust source has 1,260 lines after default formatting. The estimate of 300 to 350 lines was wrong. The 1,200-line custom-code tripwire was reached before slice 3. Comparison with ready-made tools is running. Thomas decides whether the custom implementation continues.
+
 omp on the Mac is trusted and pinned: it is already installed for trusted work and holds the logins, so the box does not contain a fault in it. omp inside the box is not trusted.
 
 | Item | Planned value | State |
@@ -79,7 +81,7 @@ omp on the Mac is trusted and pinned: it is already installed for trusted work a
 | Broker disconnect and overload | A client gone during upstream silence can hold a slot until the 270-second idle timeout or 600-second total deadline. No extra disconnect watcher. Excess clients receive `503`; client socket-option failures do not end the broker. Transient descriptor or memory exhaustion retries after 100 ms | **Implemented; early disconnect release deferred** |
 | HTTP failure codes | Malformed input `400`, missing path/query `404`, wrong method `405`, client timeout `408`, body over limit `413`, head over limit `431`. Before the response starts: upstream failure `502`, upstream timeout `504`. A broken response after its head is closed, without a second response | **Implemented** |
 | Session socket | Parent must be owned by the user with mode `0700`; socket mode `0600`; an existing socket is not replaced | **Implemented** |
-| Terminal output | Known controls are reconstructed from parsed parts. BEL passes outside strings. Queries, OSC, DCS, APC, PM, SOS and C1 are dropped. Parser storage is fixed; slow input or output uses backpressure, not a write or exit-drain timeout | **Revised; Claude Code main prompt unproven** |
+| Terminal output | Known controls are reconstructed from parsed parts. BEL passes outside strings. Queries, OSC, DCS, APC, PM, SOS and C1 are dropped. Parser storage is fixed; slow input or output uses backpressure, not a write or exit-drain timeout | **OMP typing, resize, exit and restoration passed; Claude Code main prompt unproven** |
 | Terminal buffer limits | **First guess:** 64 KiB pending per direction for bounded paste and output bursts; 4 KiB read batches with 16 KiB rendering reserve for normalized control expansion; 100 ms polling to react promptly to signals | **Implemented** |
 | Terminal restoration | PTY size follows `SIGWINCH`. Exit, signals and panic restore attributes and both descriptor flags. Normal exit queues the display reset. Signal/panic cleanup makes only a nonblocking best-effort display reset if output is stalled. `SIGKILL` needs the slice 3 reset | **Implemented; SIGKILL recovery not built** |
 | Terminal child environment | `UPSTREAM_TOKEN` is removed before the child starts, even if the wrapper inherited the variable | **Implemented** |
