@@ -40,9 +40,16 @@ Upstream headers containing the token are removed; response bodies are not inspe
 
 Each connection carries one request. A declared body length or strict chunked
 framing is required. Chunk extensions and trailers are refused.
-Malformed requests receive a short `400`; excess connections receive `503`.
+Malformed requests receive `400`; other methods receive `405` and unknown paths
+or queries receive `404`. Request bodies over the limit receive `413`.
+Oversized heads receive `431`; stalled clients receive `408`.
+An unreachable or broken upstream receives `502` before the response starts.
+An upstream idle timeout receives `504`. Excess connections receive `503`.
 A stream exceeding a response limit is closed, without a second HTTP response.
 Server-sent events (SSE) pass before the complete answer arrives.
+The upstream idle timeout is 270 seconds, with a 600-second total deadline.
+A disconnected client can keep a slot while the upstream is silent, until the
+idle timeout or total deadline expires. There is no extra disconnect watcher.
 The fixed limits and their first-guess reasons are in
 [`THREAT_MODEL.md`](../../THREAT_MODEL.md#planned-controls-for-the-agent-box).
 
@@ -55,13 +62,20 @@ tools/box-guard/target/debug/box-guard tty -- COMMAND ARGS
 Run from a terminal; redirected stdin or stdout gives exit `2`.
 The child receives keyboard input and window-size changes through a new
 pseudo-terminal. The command's exit status is returned.
-Allowed output includes text, basic cursor and colour controls, alternate screens,
+The child environment does not contain `UPSTREAM_TOKEN`.
+Input and output each have a bounded queue. A full queue pauses its reader;
+a slow child or terminal does not end the session.
+Allowed output includes text, BEL notifications outside strings,
+basic cursor and colour controls, alternate screens,
 mouse and focus modes, bracketed paste, synchronized output and Kitty keyboard settings.
 Terminal queries, all control strings and 8-bit controls are removed.
 Unknown or unfinished sequences are not passed through.
 
 Normal exit, child signals, wrapper `SIGTERM` or `SIGHUP`, and Rust unwinding
-restore the terminal attributes and reset display modes.
+restore terminal attributes and descriptor flags.
+Normal exit drains the output queue and display-reset bytes.
+Signal and panic cleanup must not wait for a stalled terminal, so the emergency
+display reset is best effort when output is blocked.
 A `SIGKILL` leaves no opportunity for cleanup.
 After `SIGKILL`, terminal restoration belongs to the slice 3 start script.
 

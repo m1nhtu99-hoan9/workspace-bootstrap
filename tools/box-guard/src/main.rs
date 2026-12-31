@@ -6,7 +6,15 @@ fn main() -> ExitCode {
     let result = match args.first().and_then(|s| s.to_str()) {
         Some("broker") => broker::run(&args[1..]),
         Some("tty") => tty::run(&args[1..]),
-        _ => Err(std::io::Error::other("usage: box-guard broker SOCKET LOOPBACK_IP:PORT [authorization|x-api-key] | tty -- COMMAND ARGS")),
+        _ => Err(std::io::Error::other(
+            "usage: box-guard broker SOCKET LOOPBACK_IP:PORT [authorization|x-api-key] | tty -- COMMAND ARGS",
+        )),
     };
-    match result { Ok(n) => ExitCode::from(n as u8), Err(e) => { eprintln!("box-guard: {e}"); ExitCode::from(2) } }
+    match result {
+        Ok(n) => ExitCode::from(n as u8),
+        Err(e) => {
+            eprintln!("box-guard: {e}");
+            ExitCode::from(2)
+        }
+    }
 }

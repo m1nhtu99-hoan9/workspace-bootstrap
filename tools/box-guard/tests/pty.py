@@ -11,11 +11,15 @@ import termios
 import time
 
 
-def run(command, action, expected):
+def run(command, action, expected, env=None):
     master, slave = os.openpty()
+    # macOS changes descriptor bookkeeping on first output; a real terminal already has output.
+    os.write(slave, b".")
+    os.read(master, 1)
     original = termios.tcgetattr(slave)
+    original_flags = fcntl.fcntl(slave, fcntl.F_GETFL)
     fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", 24, 80, 0, 0))
-    process = subprocess.Popen(command, stdin=slave, stdout=slave, stderr=slave, start_new_session=True)
+    process = subprocess.Popen(command, stdin=slave, stdout=slave, stderr=slave, start_new_session=True, env=env)
     output = bytearray()
 
     def until(marker, seconds=4):
@@ -45,6 +49,7 @@ def run(command, action, expected):
         restored[3] &= ~getattr(termios, "PENDIN", 0)
         original[3] &= ~getattr(termios, "PENDIN", 0)
         assert restored == original, "terminal attributes were not restored"
+        assert fcntl.fcntl(slave, fcntl.F_GETFL) == original_flags, "terminal flags were not restored"
         assert b"\x1b[?7;25h" in output, "terminal display modes were not reset"
         for pid in re.findall(rb"ready pid=(\d+)", output):
             try:
@@ -65,6 +70,13 @@ def main():
     mode, executable = sys.argv[1:]
     if mode == "panic":
         run([executable, "--exact", "tty::tests::panic_child", "--ignored", "--nocapture"], lambda p, m, until: until(b"about-to-panic"), 101)
+        return
+    if mode == "env":
+        code = 'import os; assert "UPSTREAM_TOKEN" not in os.environ; print("environment-clean", flush=True)'
+        run([executable, "tty", "--", sys.executable, "-u", "-c", code],
+            lambda process, master, until: until(b"environment-clean"), 0,
+            env=os.environ | {"UPSTREAM_TOKEN": "must-not-reach-child"})
+        print("PTY: upstream token excluded from child environment")
         return
     child = '''import os, signal, sys
 signal.signal(signal.SIGINT, lambda *_: sys.exit(23))

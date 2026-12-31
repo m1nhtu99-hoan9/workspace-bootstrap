@@ -63,8 +63,12 @@ def main():
         with broker(folder, "127.0.0.1:9") as (path, process):
             assert stat.S_IMODE(path.stat().st_mode) == 0o600
             sockets = [connect(path) for _ in range(16)]
+            for _ in range(64):
+                disconnected = connect(path)
+                disconnected.close()
             with connect(path) as excess:
                 assert receive(excess).startswith(b"HTTP/1.1 503")
+            assert process.poll() is None
             for connection in sockets:
                 connection.shutdown(socket.SHUT_WR)
                 assert receive(connection).startswith(b"HTTP/1.1 400")
@@ -72,11 +76,11 @@ def main():
             with connect(path) as idle:
                 start = time.monotonic()
                 idle.sendall(b"POST ")
-                assert receive(idle).startswith(b"HTTP/1.1 400")
+                assert receive(idle).startswith(b"HTTP/1.1 408")
                 assert 4 <= time.monotonic() - start <= 7
             with connect(path) as after:
                 after.sendall(b"POST /v1/messages HTTP/1.1\r\nContent-Length: 0\r\n\r\n")
-                assert receive(after).startswith(b"HTTP/1.1 400")
+                assert receive(after).startswith(b"HTTP/1.1 502")
             assert process.poll() is None
         with socket.create_server(("127.0.0.1", 0)) as upstream:
             address = "127.0.0.1:%d" % upstream.getsockname()[1]
@@ -101,7 +105,7 @@ def main():
                         connection.sendall(b"POST /v1/messages HTTP/1.1\r\nContent-Length: 0\r\n\r\n")
                         response = receive(connection)
                     if index == 0:
-                        assert response.startswith(b"HTTP/1.1 400")
+                        assert response.startswith(b"HTTP/1.1 502")
                     elif index == 1:
                         assert response.startswith(b"HTTP/1.1 200") and response.endswith(b"part") and response.count(b"HTTP/1.1") == 1
                     else:
