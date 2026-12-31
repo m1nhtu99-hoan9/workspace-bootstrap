@@ -13,4 +13,5 @@ One command from the repository root (`tools/check.py`) runs every suite, away f
 | `dotfiles` | `tools/check.py` | A new zsh shell and its three `-lms` functions, mise tools, private paths |
 | `leak` | `tools/leak-scan.py` | The private denylist |
 
-Run `tools/check.py --fast` for a run of about 12 seconds (skips `lua-language-server` and Chrome).
+Run `tools/check.py --fast` for a run of about 12 seconds (skips `lua-language-server`). The cheatsheet
+browser tests run separately, with `bun run test:e2e` in `apps/dotfiles-cheatsheet`.

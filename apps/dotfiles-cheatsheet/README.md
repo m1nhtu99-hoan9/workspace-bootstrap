@@ -1,8 +1,8 @@
 # dotfiles-cheatsheet
 
 The key cheatsheet as typed data and small modules, built into one offline HTML file. This is the only
-page now: the old `dotfiles/nvim/docs/cheatsheet.html` is gone, so change keys here and run
-`bun run manifest`, which refuses a bad row.
+page now: change keys here, then run `bun run manifest`, which refuses a bad row, an unknown group or a
+link to nothing, and commit `data.manifest.json` with the change.
 
 ## Install and bookmark
 
