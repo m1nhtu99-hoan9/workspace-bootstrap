@@ -29,6 +29,8 @@ LIVE = {  # a folder is copied whole; a single file leaves the logs and sessions
     "ghostty": HOME / "Library/Application Support/com.mitchellh.ghostty/config.ghostty",
     "zsh": HOME / ".zshrc",
     "mise": HOME / ".config/mise/config.toml",
+    # The settings file only: the same folder holds the clone, learned facts and sessions.
+    "tokeneconomizer": Path(os.environ.get("TOKENECONOMIZER_HOME") or HOME / ".tokeneconomizer") / "config.json",
     "omp": omp_agent_dir(),
     "cursor": HOME / ".cursor",
     "copilot": Path(os.environ.get("COPILOT_HOME") or HOME / ".copilot"),
