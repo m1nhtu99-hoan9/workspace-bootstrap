@@ -22,10 +22,11 @@ local T = MiniTest.new_set {
 local function edit(path) c.lua('vim.cmd("edit! " .. ...)', { path }) end
 
 T['the class and method keys work in Python, although its own file type plugin wants them too'] = function()
-  h.write(shop .. '/src/t.py', { 'class A:', '    def one(self, x, y):', '        return x', '', '    def two(self):', '        return 2', '', '', 'class B:', '    pass' })
+  -- The top-level function between the classes tells the two apart: the file type plugin's ]] stops there.
+  h.write(shop .. '/src/t.py', { 'class A:', '    def one(self, x, y):', '        return x', '', '    def two(self):', '        return 2', '', '', 'def free():', '    return 3', '', '', 'class B:', '    pass' })
   edit(shop .. '/src/t.py')
   c.need("vim.treesitter.highlighter.active[vim.api.nvim_get_current_buf()] ~= nil and vim.fn.maparg(']M', 'n') ~= ''", 'Python Treesitter')
-  for _, m in ipairs { { ']]', 1, 9 }, { '[[', 9, 1 }, { ']M', 2, 3 }, { '[M', 6, 3 }, { '][', 1, 6 }, { '[]', 9, 6 } } do
+  for _, m in ipairs { { ']]', 1, 13 }, { '[[', 13, 1 }, { ']M', 2, 3 }, { '[M', 6, 3 }, { '][', 1, 6 }, { '[]', 13, 6 } } do
     c.api.nvim_win_set_cursor(0, { m[2], 0 })
     h.press(c, m[1], ('vim.api.nvim_win_get_cursor(0)[1] == %d'):format(m[3]), 'from line ' .. m[2])
   end
