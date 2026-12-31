@@ -2,11 +2,11 @@
 """Run the regression suite locally and in CI with the same isolated environment.
 
 Usage:
-  tools/check.py [--fast] [--only static|sync|hooks|dotfiles|nvim|cheatsheet|luals|leak]
+  tools/check.py [--fast] [--only static|sync|hooks|dotfiles|nvim|nvim:<area>|cheatsheet|luals|leak]
 """
 from __future__ import annotations
 
-import argparse, concurrent.futures, json, os, platform, re, shutil, subprocess, sys, tempfile, time, tomllib
+import argparse, concurrent.futures, json, os, platform, re, shutil, signal, subprocess, sys, tempfile, time, tomllib
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -70,6 +70,25 @@ def find_node() -> str | None:
     return None
 
 
+def check_cache_dir() -> Path:
+    return Path(os.environ.get("CHECK_CACHE_DIR", Path(os.environ.get("XDG_CACHE_HOME", tempfile.gettempdir())) / "dotfiles-check-data"))
+
+
+def ensure_mini_test(data: Path) -> None:
+    """The data copied from this machine has every locked plugin but mini.test; install it at the lock's commit."""
+    sha = json.loads((NVIM / "lazy-lock.json").read_text())["mini.test"]["commit"]
+    if (data / "nvim/lazy/mini.test/.git").is_dir():
+        return
+    src, stamp = check_cache_dir() / "nvim/lazy/mini.test", check_cache_dir() / "nvim/.minitest-sha"
+    if not (src / ".git").is_dir() or not stamp.is_file() or stamp.read_text() != sha:
+        shutil.rmtree(src, ignore_errors=True)
+        src.parent.mkdir(parents=True, exist_ok=True)
+        subprocess.run(["git", "clone", "--quiet", "--filter=blob:none", "https://github.com/nvim-mini/mini.test.git", str(src)], check=True)
+        subprocess.run(["git", "-C", str(src), "checkout", "--quiet", sha], check=True)
+        stamp.write_text(sha)
+    subprocess.run(["cp", CP, str(src), str(data / "nvim/lazy/mini.test")], check=True)
+
+
 def prepare_nvim_data(work: Path) -> Path:
     if ov := os.environ.get("CHECK_NVIM_DATA"):
         return Path(ov).resolve()
@@ -77,9 +96,10 @@ def prepare_nvim_data(work: Path) -> Path:
     if (host / "lazy/lazy.nvim").is_dir():
         iso.mkdir(parents=True, exist_ok=True)
         subprocess.run(["cp", CP, str(host), str(iso / "nvim")], check=True)
+        ensure_mini_test(iso)
         return iso
 
-    cache = Path(os.environ.get("CHECK_CACHE_DIR", Path(os.environ.get("XDG_CACHE_HOME", tempfile.gettempdir())) / "dotfiles-check-data"))
+    cache = check_cache_dir()
     lazy_dir, lock = cache / "nvim/lazy/lazy.nvim", (NVIM / "lazy-lock.json").read_text()
     if not (lazy_dir / ".git").exists():
         lazy_dir.parent.mkdir(parents=True, exist_ok=True)
@@ -95,6 +115,54 @@ def prepare_nvim_data(work: Path) -> Path:
     iso.mkdir(parents=True, exist_ok=True)
     subprocess.run(["cp", CP, str(cache / "nvim"), str(iso / "nvim")], check=True)
     return iso
+
+
+def run_nvim_suite(env: dict[str, str], domain: str | None) -> tuple[int, str]:
+    """Run every tests/nvim/test_<area>.lua in its own headless Neovim, in parallel.
+
+    One TemporaryDirectory per file (CHECK_SANDBOX), so its child Neovims write state and caches alone.
+    A file that answers nothing for 60 s dies with its whole process group, so no child Neovim stays
+    behind. Seconds per file always print; above 5 s (8 s when CI=true) they warn, never fail.
+    """
+    files = sorted((ROOT / "tests/nvim").glob("test_*.lua"))
+    if domain is not None:
+        files = [f for f in files if f.stem == f"test_{domain}"]
+        if not files:
+            return 1, f"nvim: no test file for area {domain!r}"
+
+    def one(f: Path) -> tuple[str, int, float, str]:
+        with tempfile.TemporaryDirectory(prefix="nvim-") as td:
+            cmd = ["nvim", "--headless", "--noplugin", "-u", str(ROOT / "scripts/minitest.lua")]
+            pen = env | OFFLINE | {"CHECK_SPEC": str(f), "CHECK_SANDBOX": td}
+            p = subprocess.Popen(
+                cmd, cwd=ROOT, env=pen, stdin=subprocess.DEVNULL,
+                stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, start_new_session=True,
+            )
+            ts = time.monotonic()
+            try:
+                out, _ = p.communicate(timeout=60)
+            except subprocess.TimeoutExpired:
+                try:
+                    os.killpg(p.pid, signal.SIGKILL)  # the whole group: no child Neovim of the file survives
+                except ProcessLookupError:
+                    pass
+                out, _ = p.communicate()
+                out = f"{out or ''}\nTIMEOUT after 60 s: killed {f.name} with all its Neovim children\n"
+            return f.name, p.returncode, time.monotonic() - ts, out or ""
+
+    slow = 8.0 if os.environ.get("CI") else 5.0
+    lines, failed = [], 0
+    with concurrent.futures.ThreadPoolExecutor(max_workers=min(4, os.cpu_count() or 2)) as pool:
+        for name, rc, dt, out in pool.map(one, files):
+            line = f"nvim {name}: {dt:5.2f}s"
+            line += " WARN: slow domain" if dt > slow else ""
+            line += " ok" if rc == 0 else " FAIL"
+            print(line, flush=True)
+            lines.append(line)
+            if rc != 0:
+                failed += 1
+                lines.append(out.strip())
+    return (1 if failed else 0), "\n".join(lines)
 
 
 def check_zsh(rc_file: Path) -> list[str]:
@@ -140,8 +208,14 @@ def check_dotfiles() -> tuple[int, str]:
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--fast", action="store_true")
-    ap.add_argument("--only", choices=SUITES)
+    ap.add_argument("--only", help=f"one of {SUITES}, or nvim:<area> for one tests/nvim/test_<area>.lua")
     args = ap.parse_args()
+    domain = None
+    if args.only and args.only.startswith("nvim:"):
+        domain = args.only.split(":", 1)[1]
+        args.only = "nvim"
+    if args.only and args.only not in SUITES:
+        ap.error(f"invalid --only {args.only!r}: choose from {', '.join(SUITES)} or nvim:<area>")
     selected = [args.only] if args.only else [k for k in SUITES if not (args.fast and k == "luals")]
     # Each suite asks only for what it needs, so the sync tests also run on a machine with nothing but Python.
     needs_node = not {"nvim", "cheatsheet"}.isdisjoint(selected)
@@ -207,13 +281,22 @@ def main() -> int:
             rc, out = run(["nvim", "-l", "scripts/check-types.lua"], NVIM, env)
             return (rc, f"[check-types]\n{out}") if rc else (0, "\n".join(skips) or "ok")
 
+        def suite_nvim(env: dict[str, str], dom: str | None) -> tuple[int, str]:
+            """The old single file runs beside the new ones until every case has moved to tests/nvim/."""
+            legacy, parts, failed = ROOT / "tests/nvim_spec.lua", [], 0
+            if legacy.is_file():
+                rc, out = run(["nvim", "-l", str(legacy)], ROOT, env | OFFLINE)
+                failed, parts = failed | rc, parts + [out]
+            rc, out = run_nvim_suite(env, dom)
+            return failed | rc, "\n".join(parts + [out])
+
         py = [sys.executable, "-I"]
         suites = {
             "static": suite_static,
             "sync": lambda: run([*py, str(ROOT / "tools/tests/test_dotfiles_sync.py")], ROOT, env),
             "hooks": lambda: run([*py, str(ROOT / "tools/tests/test_hooks.py")], ROOT, env),
             "dotfiles": check_dotfiles,
-            "nvim": lambda: run(["nvim", "-l", str(ROOT / "tests/nvim_spec.lua")], ROOT, env | OFFLINE),
+            "nvim": lambda: suite_nvim(env, domain),
             "cheatsheet": lambda: run([node, "--test", str(ROOT / "tests/cheatsheet.test.mjs")], ROOT, env),
             "luals": lambda: (0, "SKIP_ALL: lua-language-server missing") if not shutil.which("lua-language-server") else run(["lua-language-server", "--check=.", "--checklevel=Warning", f"--configpath={luarc}"], NVIM, env),
             "leak": lambda: run([*py, str(ROOT / "tools/leak-scan.py")], ROOT, env),
