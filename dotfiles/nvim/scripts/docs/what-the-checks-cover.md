@@ -6,7 +6,7 @@ One command from the repository root (`tools/check.py`) runs every suite, away f
 |---|---|---|
 | `static` | `dotfiles/nvim/scripts/check-types.lua` + `stylua` | Formatting and full LuaLS type annotations on every named function |
 | `luals` | `lua-language-server` | Type correctness across the config with dynamically resolved runtime and plugin paths |
-| `nvim` | `tests/nvim_spec.lua` | Embedded child Neovim over RPC: clean boot, `-` Oil flow and coloured statusline, TopBar, help/C#/Mermaid queries, theme switching and WCAG/OKLab contrast, cheatsheet keys, the keys inside lists, what survives a restart, what happens on save and in the sign column, the names on splits, and offline install/lock/log invariants |
+| `nvim` | `tests/nvim_spec.lua` | Embedded child Neovim over RPC: clean boot, `-` Oil flow and coloured statusline, TopBar, help/C#/Mermaid queries, theme switching and WCAG/OKLab contrast, cheatsheet keys, the keys inside lists, what survives a restart, what happens on save and in the sign column, the names on splits, lazygit and the Git lists. A first install runs for real on Linux before this suite; the background installer's lock, log and notices have no test |
 | `cheatsheet` | `tests/cheatsheet.test.mjs` | Story quotes in exact help topics, repo herdr/Ghostty key bindings, and single-Chrome landings/TOC/search/filters/Back/Forward and the phone layout |
 | `sync` | `tools/tests/test_dotfiles_sync.py` | `dotfiles-sync.py`: pull, push, backups and refusals |
 | `hooks` | `tools/tests/test_hooks.py` | Cursor, Copilot and omp secret hooks against `tests/secret_cases.json` |

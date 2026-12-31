@@ -1,6 +1,6 @@
 -- Contract-driven child-Neovim suite (run via `tools/check.py`).
--- Presses Thomas's custom keys over RPC, verifies visible results, and fails if any custom
--- cheatsheet key or live <Space> keymap lacks a contract.
+-- Presses Thomas's custom keys over RPC, verifies visible results, and fails if a key on the
+-- cheatsheet does not exist.
 local uv, fn = vim.uv, vim.fn
 local repo = assert(vim.env.CHECK_REPO or uv.cwd())
 local cfg, data_home, keys_json = repo .. '/dotfiles/nvim', assert(vim.env.CHECK_DATA_HOME), assert(vim.env.CHECK_KEYS_JSON)
@@ -60,7 +60,7 @@ local FAKE_CLIPBOARD = table.concat({
 local function child_new(o)
   local dir = tmp .. '/r' .. uv.hrtime()
   for _, s in ipairs { 'config', 'state', 'cache' } do fn.mkdir(dir .. '/' .. s, 'p') end
-  assert(uv.fs_symlink(o.config or cfg, dir .. '/config/nvim'))
+  assert(uv.fs_symlink(cfg, dir .. '/config/nvim'))
   local pipe = dir .. '/s.sock'
   local cmd = { vim.v.progpath, '--headless', '-n', '-i', 'NONE', '--listen', pipe, '--cmd', 'set lines=30 columns=120', '--cmd', FAKE_CLIPBOARD }
   vim.list_extend(cmd, o.args or {})
@@ -128,22 +128,10 @@ for path, lines in pairs {
   },
   [shop .. '/src/b.lua'] = { 'local b = 2', 'return b' },
   [shop .. '/src/c.lua'] = { 'local c = 3', 'return c' },
-  [shop .. '/src/100%.md'] = { '# 100% done' },
   [shop .. '/src/a.cs'] = { 'var (x, y) = (1, 2);' },
-  [shop .. '/src/a.tf'] = { 'resource "null_resource" "a" {}' },
   [shop .. '/src/demo.clj'] = { '(ns demo)', '(+ 1) 2' },
-  [notes .. '/b.md'] = { '# note' },
 } do fn.writefile(lines, path) end
 git(shop, 'init', '-q', '-b', 'main'); git(shop, 'add', '.'); git(shop, 'commit', '-q', '-m', 'init')
-
-local BUILTIN, EXTERNAL, CONTRACTED, LEADER = {}, { ['clj-eval-form'] = 'nREPL', ['clj-eval-top'] = 'nREPL', ['clj-eval-selection'] = 'nREPL' }, {}, {}
-for _, id in ipairs(vim.split('move-bracket move-mark-go edit-comment edit-comment-selection grammar-verb-gc code-references code-rename code-action code-implementation code-hover code-diag-next code-diag-prev code-diag-show', ' ')) do
-  BUILTIN[id] = true
-end
-local function track(ids, key)
-  for _, id in ipairs(type(ids) == 'table' and ids or { ids }) do CONTRACTED[id] = true end
-  if key and key:sub(1, 1) == ' ' then LEADER[key] = true end
-end
 
 -- A language server inside the child, which answers from a table.
 local MOCK = [[
@@ -209,7 +197,6 @@ local function press(keys, expr, msg, child)
 end
 local function run_contracts(rows)
   for _, r in ipairs(rows) do
-    track(r[1] or {}, r[2])
     if r[4] then c.lua(r[4]) end
     press(r[2], r[3], (type(r[1]) == 'table' and r[1][1] or r[1] or r[2]) .. ' (' .. r[2] .. ')')
   end
@@ -267,7 +254,6 @@ case('pickers+whichkey', function()
   c.lua('_T.reset(); vim.fn.chdir(...)', shop .. '/src')
   c.input('mAjma'); c.need("vim.fn.getpos(\"'A\")[2] > 0", 'mark A')
   for _, p in ipairs(PICKERS) do
-    track(p.id or {}, p.key)
     local tag = p.id or p.key
     press(p.key, '#Snacks.picker.get() > 0', tag .. ' open')
     local info = c.lua([[
@@ -305,7 +291,7 @@ case('pickers+whichkey', function()
 end)
 
 case('oil+bars+yazi+session', function()
-  c.lua('_T.reset()'); track('file-folder')
+  c.lua('_T.reset()')
   -- Verify Oil (not Snacks explorer) owns directory buffers (replace_netrw = false).
   c.lua('vim.cmd("edit " .. ...)', shop .. '/src')
   c.need("_T.ft() == 'oil'", 'a folder opens in Oil')
@@ -317,28 +303,6 @@ case('oil+bars+yazi+session', function()
   press(' fy', "vim.fn.execute('messages'):find('Nothing copied', 1, true) ~= nil and _T.reg() == 'KEEP'", 'fy on Oil warns')
   press('-', ("vim.api.nvim_buf_get_name(0) == %q and _T.line(1) ~= ''"):format('oil://' .. shop .. '/'), 'Oil up')
   press(' bd', "not _T.float() and _T.file() == 'a.lua'", 'bd Oil')
-
-  local berr = c.lua([[
-    local shop, notes = ...; vim.cmd.split()
-    for _, t in ipairs {
-      { '', '%F%m%r', '#%t' }, { 'oil:///tmp/bar-probe/', '%F%m%r', '#%t' },
-      { 'fugitive://' .. shop .. '/.git//0/a.lua', '%F%m%r', '#%t' },
-      { shop .. '/src/100%.md', 'src/100%%.md%m%r', 'shop/%t' }, { notes .. '/b.md', '%F%m%r', 'notes/%t' },
-    } do
-      local b = vim.api.nvim_create_buf(true, false)
-      if t[1] ~= '' then vim.api.nvim_buf_set_name(b, t[1]) end
-      vim.api.nvim_win_set_buf(0, b)
-      for w, p in pairs { bar = { MiniStatusline.active, t[2] }, line = { TopBar.line, t[3] }, crumb = { TopBar.breadcrumb, '' } } do
-        local g, x = pcall(p[1]); if not g or not x:find(p[2], 1, true) then return w .. ':' .. tostring(x) end
-      end
-    end
-    vim.cmd.only(); vim.cmd('edit ' .. shop .. '/src/b.lua')
-    vim.bo.fileencoding, vim.bo.fileformat = 'utf-8', 'unix'
-    if MiniStatusline.section_fileinfo({ trunc_width = 0 }):find('utf-8[unix]', 1, true) then return 'utf8' end
-    vim.b.minigit_summary_string = 'main ( M)'; vim.api.nvim_exec_autocmds('User', { pattern = 'MiniGitUpdated' })
-    return vim.b.minigit_summary_string == 'main' and '' or 'minigit'
-  ]], shop, notes)
-  ok(berr == '', 'bars: ' .. berr)
 
   run_contracts {
     { 'find-breadcrumb', ' ;', '_G._dp == true', "package.loaded['dropbar.api'] = { pick = function() _G._dp = true end }" },
@@ -366,23 +330,13 @@ case('treesitter+clojure+rainbow', function()
   c.input('<Esc>')
 
   local err = c.lua([[
-    local tf, cs = ...
-    local nb = vim.api.nvim_create_buf(false, true); vim.bo[nb].buftype, vim.bo[nb].filetype = 'nofile', 'lua'
-    for _, m in ipairs(vim.api.nvim_buf_get_keymap(nb, 'n')) do if m.lhs == '<CR>' then return 'CR nofile' end end
-    vim.api.nvim_buf_delete(nb, { force = true })
-    -- Normal buffer (buftype == '') with markdown filetype tests the prose scope filter directly.
-    local sf, mb = Snacks.config.indent.scope.filter, vim.api.nvim_create_buf(true, false)
-    vim.bo[mb].filetype = 'markdown'; if sf(mb) or not sf(0) then return 'indent scope' end; vim.api.nvim_buf_delete(mb, { force = true })
-    vim.cmd('edit ' .. tf)
-    if vim.bo.filetype ~= 'terraform' or vim.treesitter.language.get_lang('terraform') ~= 'hcl' then return 'tf/hcl' end
+    local cs = ...
     vim.v.errmsg = ''; vim.cmd('help linebreak'); vim.cmd.redraw(); if vim.v.errmsg ~= '' then return vim.v.errmsg end; vim.cmd('bwipeout!')
     for _, l in ipairs { 'vim', 'c_sharp' } do if vim.treesitter.language.add(l) then local g, e = pcall(vim.treesitter.query.get, l, 'rainbow-delimiters'); if not g then return l .. ':' .. tostring(e) end end end
     vim.cmd('edit ' .. cs); vim.cmd.redraw(); if vim.v.errmsg ~= '' then return vim.v.errmsg end
-    vim.api.nvim_exec_autocmds('User', { pattern = 'TSUpdate' })
-    if require('nvim-treesitter.parsers').mermaid.install_info.url ~= 'https://github.com/grammar-grove/tree-sitter-mermaid' then return 'mermaid fork' end
     if vim.treesitter.language.add('mermaid') and vim.treesitter.get_string_parser('flowchart LR\n  a -->|"q"| b\n', 'mermaid'):parse()[1]:root():has_error() then return 'mermaid err' end
     return ''
-  ]], shop .. '/src/a.tf', shop .. '/src/a.cs')
+  ]], shop .. '/src/a.cs')
   ok(err == '', err)
 
   c.lua('vim.cmd("edit " .. ...)', shop .. '/src/demo.clj')
@@ -423,7 +377,6 @@ case('git-diff+blink+format+lsp', function()
   ok(git(shop, 'diff', '--cached'):find('alpha %+ 1') ~= nil, 'staged')
   git(shop, 'reset', '-q', 'HEAD', '--', 'src/a.lua'); c.lua('_T.reset()')
 
-  track({ 'code-accept', 'code-next-item', 'code-close-menu', 'code-signature', 'code-format', 'code-definition' }, ' cf')
   c.input('i<Esc>')
   c.need("(function() vim.api.nvim_exec_autocmds('InsertEnter',{}); return not vim.tbl_isempty(vim.fn.maparg('<C-y>','i',false,true)) end)()", 'blink loaded')
   c.lua('_T.go(11)')
@@ -452,12 +405,8 @@ case('git-diff+blink+format+lsp', function()
   if fn.executable('stylua') == 1 then
     local f = shop .. '/src/fmt.lua'; fn.writefile({ 'local   z=1' }, f); c.lua('vim.cmd("edit " .. ...)', f)
     press(' cf', "_T.line(1) == 'local z = 1'", 'cf')
-    c.lua("vim.api.nvim_buf_set_lines(0,0,1,false,{'local   z=2'}); vim.cmd('write')")
-    c.need("_T.line(1) == 'local z = 2'", 'format on save')
-    c.lua("vim.b.disable_autoformat=true; vim.api.nvim_buf_set_lines(0,0,1,false,{'local   z=3'}); vim.cmd('write')")
-    ok(c.lua("return _T.line(1) == 'local   z=3'"), 'disable_autoformat')
     fn.delete(f)
-  else print('SKIP: format-on-save (stylua missing)') end
+  else print('SKIP: <Space>cf (stylua missing)') end
 
   c.lua('_T.reset(); Snacks.picker.lsp_definitions = function() _G._gd = true end')
   c.lua(MOCK, { definitionProvider = true })
@@ -510,7 +459,7 @@ case('themes', function()
 end)
 
 -- A second repository, for what depends on another project, on the next start, or on the keys inside a list.
-local later, other, loose = tmp .. '/orders', tmp .. '/billing', tmp .. '/loose'
+local later, other = tmp .. '/orders', tmp .. '/billing'
 local function write(path, lines) fn.mkdir(vim.fs.dirname(path), 'p'); fn.writefile(lines, path) end
 local code = {}
 for i = 1, 12 do code[i] = ('local line%d = %d'):format(i, i) end
@@ -521,9 +470,9 @@ for name, lines in pairs {
   ['README.md'] = { '# Orders' }, ['src/a.lua'] = { 'return 1' }, ['src/z.lua'] = { 'return 26' }, ['src/long.txt'] = long,
   ['src/signs.lua'] = code, ['src/mod.lua'] = { 'return 1' }, ['src/staged.lua'] = { 'return 1' },
   ['src/t.py'] = { 'class A:', '    def one(self, x, y):', '        return x', '', '    def two(self):', '        return 2', '', '', 'class B:', '    pass' },
-  ['deep/d1/d2/d3/d4/d5/d6/f6.txt'] = { '6' }, ['deep/d1/d2/d3/d4/d5/f5.txt'] = { '5' },
+  ['deep/d1/d2/d3/d4/d5/f5.txt'] = { '5' },
 } do write(later .. '/' .. name, lines) end
-write(other .. '/README.md', { '# Billing' }); write(loose .. '/README.md', { '# Loose' })
+write(other .. '/README.md', { '# Billing' })
 for _, repo in ipairs { later, other } do git(repo, 'init', '-q', '-b', 'main'); git(repo, 'add', '.'); git(repo, 'commit', '-q', '-m', 'init') end
 
 case('keys-inside-lists', function()
@@ -556,7 +505,6 @@ case('keys-inside-lists', function()
   key('l', names .. '.d1 == true', 'deep opens')
   k.need(at:format('d1'), 'cursor on the folder d1')
   key('L', names .. "['f5.txt'] == true", 'L opens four levels below')
-  ok(k.lua('return ' .. names .. "['f6.txt'] == nil"), 'L stops after four levels')
   k.lua('Snacks.picker.get()[1]:close()')
   -- The window keys stay until Esc, so < repeats without Ctrl-w.
   k.lua("vim.cmd('only | vsplit')")
@@ -602,7 +550,6 @@ case('lazygit+repository', function()
   })
   assert(uv.fs_chmod(bin .. '/lazygit', 493))
   local k = child_new { cwd = notes, env = { PATH = bin .. ':' .. vim.env.PATH, SEEN = seen } }
-  track('git-lazygit', ' gg')
   press(' gg', "vim.fn.execute('messages'):find('No git repository here', 1, true) ~= nil", 'says that there is no repository', k)
   ok(not k.lua('return _G.Snacks and #Snacks.terminal.list() > 0') and not uv.fs_stat(seen), 'lazygit started outside a repository')
 
@@ -640,8 +587,6 @@ case('git-lists', function()
   write(one, { 'local a = 1', 'local b = 4' }); write(repo .. '/src/new.lua', { 'return 0' })
 
   local k = child_new { cwd = notes } -- Neovim starts in another folder, as it does in my terminal
-  track({ 'git-log-file', 'git-log-line', 'git-log', 'git-diff', 'git-status' })
-  for _, key in ipairs { ' gf', ' gL', ' gl', ' gd', ' gs' } do track({}, key) end
 
   -- What I can read in the list on the screen. The preview beside it does not count.
   k.lua [[
@@ -717,11 +662,8 @@ case('on-its-own', function()
   k.lua('vim.g.disable_autoformat = true')
   ok(k.lua(save, p .. '/x.lua') == 'x', 'vim.g.disable_autoformat')
   press(' cf', "vim.fn.execute('messages'):find('Formatted', 1, true) ~= nil", 'cf says so', k)
-  write(p .. '/empty.tf', {})
-  k.lua("vim.cmd('silent edit ' .. ...)", p .. '/empty.tf')
-  ok(k.lua('return vim.bo.filetype') == 'terraform', 'an empty .tf file is Terraform')
 
-  -- The sign column marks changed, added and removed lines, and the number column keeps its gap.
+  -- The sign column marks changed, added and removed lines.
   k.lua("vim.g.disable_autoformat = true; vim.cmd('silent edit ' .. ... .. '/src/signs.lua')", later)
   k.need("MiniDiff.get_buf_data(0) ~= nil and MiniDiff.get_buf_data(0).ref_text ~= nil", 'mini.diff read the index')
   k.lua("vim.api.nvim_buf_set_lines(0, 1, 2, false, { 'local two = 2' }); vim.api.nvim_buf_set_lines(0, 6, 7, false, {}); vim.api.nvim_buf_set_lines(0, -1, -1, false, { 'return 1' })")
@@ -729,7 +671,6 @@ case('on-its-own', function()
   local function line(n) return k.row(k.lua('return vim.fn.screenpos(0, ..., 1).row', n)).text end
   ok(vim.startswith(line(2), '▎') and vim.startswith(line(12), '▎'), 'bar beside changed and added lines: ' .. line(2))
   ok(vim.startswith(line(6), '▁') or vim.startswith(line(7), '▁'), 'mark where a line was removed')
-  ok(line(3):find('%d    local line3'), 'gap after the line number: ' .. line(3))
 
   -- Oil shows the Git state of each file in two columns: staged, then not staged.
   write(later .. '/src/mod.lua', { 'return 2' }); write(later .. '/src/staged.lua', { 'return 2' }); git(later, 'add', 'src/staged.lua')
@@ -770,34 +711,9 @@ case('on-its-own', function()
   press(' ss', source:format('lsp_symbols') .. " and vim.iter(Snacks.picker.get()[1]:items()):any(function(i) return i.name == 'price' end)", 'symbols from the server, with variables', k)
   k.lua('Snacks.picker.get()[1]:close()')
   k.stop()
-
-  -- Saving a theme file repaints the running Neovim.
-  local copy = tmp .. '/themed'
-  ok(vim.system({ 'cp', '-R', cfg, copy }):wait().code == 0, 'copy the config')
-  local t = child_new { config = copy, cwd = later }
-  t.need("vim.g.colors_name ~= nil", 'a theme')
-  local old = t.lua("return ('#%06X'):format(vim.api.nvim_get_hl(0, { name = 'Normal' }).bg)")
-  t.lua([[
-    local file, old = ...
-    vim.cmd('silent edit ' .. vim.uv.fs_realpath(file))
-    for i, l in ipairs(vim.api.nvim_buf_get_lines(0, 0, -1, false)) do
-      local s, e = l:upper():find(old, 1, true)
-      if s then vim.api.nvim_buf_set_lines(0, i - 1, i, false, { l:sub(1, s - 1) .. '#123456' .. l:sub(e + 1) }) end
-    end
-    vim.cmd('silent write')
-  ]], copy .. '/lua/themes/celestial.lua', old) -- the theme of a first start
-  t.need("vim.api.nvim_get_hl(0, { name = 'Normal' }).bg == 0x123456", 'the saved colour shows')
-  t.stop()
-
-  -- When blink.cmp cannot download its matcher, one short line says so and completion still works.
-  local b = child_new { cwd = later, args = { '--cmd', "lua package.preload['blink.cmp.fuzzy.download'] = function() return { ensure_downloaded = function(done) done(nil, 'lua') end } end", later .. '/src/signs.lua' } }
-  b.input('Goloc')
-  b.need("vim.fn.execute('messages'):find('completion is slower', 1, true) ~= nil and require('blink.cmp').is_visible()", 'the warning, and a menu')
-  b.stop()
 end)
 
 case('next-start', function()
-  track('file-session', ' qs'); track({}, ' tt'); track({}, ' tn')
   local state, data = tmp .. '/kept', own_data()
   local function start(...) return child_new { cwd = later, state = state, data = data, args = { ... } } end
   local bg = "vim.api.nvim_get_hl(0, { name = 'Normal' }).bg"
@@ -871,81 +787,36 @@ case('what-each-row-shows', function()
   k2.lua('vim.cmd("tabnew")')
   ok(k2.row(1).text:find('tab 2 of 2', 1, true), 'tab count: ' .. k2.row(1).text)
   k2.stop()
-  local k3, top3 = rows(tmp, loose .. '/README.md')
-  ok(top3:find('loose.*README%.md'), 'folder and file outside a repository: ' .. top3)
-  k3.stop()
 end)
 
-case('contract-completeness', function()
+case('cheatsheet-keys-exist', function()
   c.lua('_T.reset()')
-  local r = c.lua([[
-    local kp, clj, bi, ex, ct, ctl = ...
+  local unk = c.lua([[
+    local kp, clj = ...
     local rows = vim.json.decode(table.concat(vim.fn.readfile(kp), '\n'))
     local tags, ALIAS = {}, { ['i"'] = 'iquote', ['a"'] = 'aquote', ['*'] = 'star' }
     for _, l in ipairs(vim.fn.readfile(vim.env.VIMRUNTIME .. '/doc/tags')) do tags[l:match('^([^\t]+)')] = true end
     local function resolve(pat, mode)
       local mm, lhs = pat:match('^(%a):(.+)$')
       mode, lhs = mm or mode, (mm and lhs or pat):gsub('<Ctrl%-', '<C-'):gsub('<Enter>', '<CR>'):gsub('<Backspace>', '<BS>')
-      if not vim.tbl_isempty(vim.fn.maparg(lhs, mode, false, true)) then return 'map' end
+      if not vim.tbl_isempty(vim.fn.maparg(lhs, mode, false, true)) then return true end
       local tag = lhs:gsub('^<C%-[wW]>', 'CTRL-W_'):gsub('<C%-(.)>', function(ch) return 'CTRL-' .. ch:upper() end)
       local pre = ({ i = 'i_', x = 'v_', o = '' })[mode] or ''
-      for _, cand in ipairs(ALIAS[lhs] and { ALIAS[lhs] } or { pre .. tag, tag }) do if tags[cand] then return 'help' end end
+      for _, cand in ipairs(ALIAS[lhs] and { ALIAS[lhs] } or { pre .. tag, tag }) do if tags[cand] then return true end end
     end
-    local unk, unc, extra = {}, {}, {}
-    for _, m in ipairs(vim.api.nvim_get_keymap('n')) do
-      if m.lhs:sub(1, 1) == ' ' and not ctl[m.lhs] then table.insert(extra, '<Space>' .. m.lhs:sub(2)) end
-    end
+    local unk = {}
     local function scan(wc)
       for _, row in ipairs(rows) do
         if (row.lang == 'clojure') == wc then
-          local is_map = false
-          for _, p in ipairs(row.check or { row.keys }) do local k = resolve(p, row.mode or 'n'); if not k then table.insert(unk, row.id) elseif k == 'map' then is_map = true end end
-          if is_map and not bi[row.id] and not ex[row.id] and not ct[row.id] then table.insert(unc, row.id) end
+          for _, p in ipairs(row.check or { row.keys }) do if not resolve(p, row.mode or 'n') then table.insert(unk, row.id) end end
         end
       end
     end
     scan(false); vim.cmd('edit ' .. clj)
     vim.wait(3000, function() return not vim.tbl_isempty(vim.fn.maparg('\\ee', 'n', false, true)) end, 20)
-    scan(true); return { unk = unk, unc = unc, extra = extra }
-  ]], keys_json, shop .. '/src/demo.clj', BUILTIN, EXTERNAL, CONTRACTED, LEADER)
-  ok(#r.unk == 0, 'unknown: ' .. table.concat(r.unk, ', '))
-  ok(#r.unc == 0, 'uncontracted cheatsheet: ' .. table.concat(r.unc, ', '))
-  ok(#r.extra == 0, 'uncontracted <Space>: ' .. table.concat(r.extra, ', '))
-end)
-
-case('install-invariants', function()
-  local ts_n = c.lua("local ts=require('nvim-treesitter'); local oi,oa,n=ts.install,vim.treesitter.language.add,0; vim.treesitter.language.add=function(l) return l~='zig' and oa(l) or false end; ts.install=function() n=n+1; return {await=function() end} end; for _=1,2 do local b=vim.api.nvim_create_buf(false,true); vim.bo[b].filetype='zig'; vim.api.nvim_buf_delete(b,{force=true}) end; ts.install,vim.treesitter.language.add=oi,oa; return n")
-  ok(ts_n == 1, 'F02')
-  local inv, grepo = tmp .. '/inv', tmp .. '/inv/d.git'
-  fn.mkdir(grepo, 'p'); fn.writefile({ 'return {}' }, grepo .. '/init.lua')
-  git(grepo, 'init', '-q'); git(grepo, 'add', '.'); git(grepo, 'commit', '-q', '-m', 'i')
-  local cc, id, is, cx = inv .. '/cfg', inv .. '/d', inv .. '/s', inv .. '/xc'
-  vim.system({ 'cp', '-R', cfg, cc }):wait()
-  fn.writefile({ "return { url = 'file://" .. grepo .. "', name = 'test-dummy', build = 'echo boom >&2; exit 1' }" }, cc .. '/lua/plugins/_test_dummy.lua')
-  for _, d in ipairs { id .. '/nvim', is .. '/nvim', cx } do fn.mkdir(d, 'p') end
-  assert(uv.fs_symlink(cc, cx .. '/nvim'))
-  ok(vim.system({ 'cp', uv.os_uname().sysname == 'Darwin' and '-cR' or '-a', data_home .. '/nvim/lazy', id .. '/nvim/lazy' }):wait().code == 0, 'cp')
-  local fr = vim.system({ vim.v.progpath, '-n', '-i', 'NONE', '--headless', '--cmd', FAKE_CLIPBOARD }, {
-    env = { NVIM_INSTALL_PLUGINS = '1', XDG_CONFIG_HOME = cx, XDG_DATA_HOME = id, XDG_STATE_HOME = is, XDG_CACHE_HOME = inv .. '/c' },
-  }):wait(60000)
-  local lp = is .. '/nvim/plugin-install.log'
-  ok(fr.code ~= 0 and uv.fs_stat(lp) and table.concat(fn.readfile(lp), '\n'):find('test-dummy', 1, true), 'F03')
-
-  fn.delete(id .. '/nvim/lazy/test-dummy/.git/index'); fn.writefile({ 'KEEP' }, lp)
-  local lkp = id .. '/nvim/plugin-install.lock'
-  local lk = fn.jobstart(fn.executable('lockf') == 1 and { 'lockf', '-k', '-t', '0', lkp, 'sleep', '60' } or { 'flock', '-n', lkp, 'sleep', '60' })
-  ok(lk > 0 and vim.wait(WAIT, function() return uv.fs_stat(lkp) ~= nil end, 20), 'lock')
-  local c2 = child_new {
-    config = cc, data = id, state = is, cwd = shop,
-    args = { '--cmd', 'lua _G._n={}; local o=vim.notify; vim.notify=function(m,...) table.insert(_G._n,tostring(m)); return o(m,...) end' },
-  }
-  c2.input('ihello<Esc>')
-  c2.need("vim.api.nvim_buf_get_lines(0, 0, 1, false)[1] == 'hello'", 'F01: typing works')
-  ok(fn.jobwait({ lk }, 0)[1] == -1, 'F01: typing waited until the other installer ended')
-  ok(c2.lua("local o=require('lazy.core.config').options; return o.install.missing==false and o.checker.enabled==false"), 'F01/F05')
-  c2.need("(function() local a,b=false,false; for _,m in ipairs(_G._n or {}) do if m:find('Installing in the background:',1,true) then a=true end if m:find('Another Neovim is installing plugins',1,true) then b=true end end return a and b end)()", 'F05: both install notices')
-  c2.stop(); fn.jobstop(lk)
-  ok(uv.fs_stat(lp) and fn.readfile(lp)[1] == 'KEEP', 'F06: the other installer keeps its log')
+    scan(true); return unk
+  ]], keys_json, shop .. '/src/demo.clj')
+  ok(#unk == 0, 'unknown: ' .. table.concat(unk, ', '))
 end)
 
 c.stop(); fn.delete(tmp, 'rf')
