@@ -1,0 +1,9 @@
+memory:
+  backend: off
+providers:
+  deltaTunnel: false
+startup:
+  setupWizard: false
+  checkUpdate: false
+modelRoles:
+  default: box/claude-sonnet-5-6
