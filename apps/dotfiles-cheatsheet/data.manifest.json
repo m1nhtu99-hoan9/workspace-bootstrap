@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "sourcesHash": "a7f8f96553fb16df210433aa8c02dbcefd05e8e81649ef5f00ecedbb5d8967ee",
+  "sourcesHash": "3d5ed2bef5c7571904966fb76d55b7baad4b5cef37254e413931b6f110f1a778",
   "grammar": {
     "verbs": [
       {
@@ -1042,7 +1042,7 @@
           "task": "List changed files in this repository",
           "keys": "<Space>gs",
           "vscode": "",
-          "note": "Tab stages or unstages; Ctrl-r asks first, then throws away unstaged changes to the file (staged changes stay). Works from a file or Oil folder inside a repository.",
+          "note": "Tab stages the whole file if it has unstaged changes, even if some edits are already staged. Tab unstages only a fully staged file. Ctrl-r asks first, then restores the file on disk from the staged version. For an untracked file, Git returns an error. Works from a file or Oil folder inside a repository.",
           "words": "git status modified staged untracked snacks picker"
         },
         {
@@ -1051,7 +1051,7 @@
           "task": "List changed hunks in this repository",
           "keys": "<Space>gd",
           "vscode": "",
-          "note": "Tab stages or unstages; Ctrl-r asks first, then throws away an unstaged hunk (on a staged hunk it only unstages it). Works from a file or Oil folder inside a repository.",
+          "note": "Tab stages or unstages the selected hunk. Ctrl-r asks first, then throws away an unstaged hunk (on a staged hunk it only unstages it). Works from a file or Oil folder inside a repository.",
           "words": "git diff hunks changes snacks picker"
         },
         {
@@ -1069,7 +1069,7 @@
           "task": "List commits that touched this file",
           "keys": "<Space>gf",
           "vscode": "",
-          "note": "Needs a real file inside a repository (not Oil or an empty buffer). Enter restores the file from the chosen commit in the worktree and the index, without asking; edits to the file are lost.",
+          "note": "Needs a real file inside a repository (not Oil or an empty buffer). Enter restores the file from the chosen commit at its current path, without asking; it fails if that path did not exist in the commit. If it succeeds, edits to the file are lost.",
           "words": "git log file history commits snacks picker"
         },
         {
@@ -1078,7 +1078,7 @@
           "task": "List commits that touched this line",
           "keys": "<Space>gL",
           "vscode": "",
-          "note": "Needs a real file inside a repository (not Oil or an empty buffer). Enter restores the file from the chosen commit in the worktree and the index, without asking; edits to the file are lost.",
+          "note": "Needs a real file inside a repository (not Oil or an empty buffer). Enter restores the file from the chosen commit at its current path, without asking; it fails if that path did not exist in the commit. If it succeeds, edits to the file are lost.",
           "words": "git log line blame history commits snacks picker"
         },
         {
@@ -2180,7 +2180,7 @@
           "plain": "gn selects the next match of your last search, and cgn changes it. The search is part of the change, so each . finds the next match and changes it too. To check first, press n to go to the next match, then . to change it or n again to skip it."
         },
         "git-lazygit": {
-          "text": "Use Neovim's Git lists for a quick read: `<Space>gf` shows this file's commits, `<Space>gL` its line history, `<Space>gl` the repo log, and `<Space>gs` or `<Space>gd` changed files or hunks. In `<Space>gs` and `<Space>gd`, `Tab` stages an unstaged row or unstages a staged one; in `<Space>gd` close hunks can merge, so a staged row can hold more than the last stage. `Ctrl-r` asks first, then throws away unstaged changes; in `<Space>gd` it throws away an unstaged hunk, and on a staged hunk it only unstages it. `Enter` asks nothing: in `<Space>gl` it checks out the commit and detaches HEAD; in `<Space>gf` or `<Space>gL` it restores the file from that commit in the worktree and the index, so staged and unstaged edits to the file are lost. Open lazygit with `<Space>gg` for line staging, side-by-side diffs, commit rewrites, removed-text search, branches, stashes or push. The Git keys require a repository; `<Space>gf` and `<Space>gL` also require a file.",
+          "text": "Open lazygit with `<Space>gg` for line staging, commit rewrites, branches, stashes or push. In the Git lists, read the row before you press a key: some keys change the staged version, your file or the checked-out commit without asking.",
           "sources": [
             {
               "kind": "config",
@@ -2220,7 +2220,7 @@
             "git-log-file",
             "git-log-line"
           ],
-          "plain": "Use Neovim's Git lists for a quick read: <Space>gf shows this file's commits, <Space>gL its line history, <Space>gl the repo log, and <Space>gs or <Space>gd changed files or hunks. In <Space>gs and <Space>gd, Tab stages an unstaged row or unstages a staged one; in <Space>gd close hunks can merge, so a staged row can hold more than the last stage. Ctrl-r asks first, then throws away unstaged changes; in <Space>gd it throws away an unstaged hunk, and on a staged hunk it only unstages it. Enter asks nothing: in <Space>gl it checks out the commit and detaches HEAD; in <Space>gf or <Space>gL it restores the file from that commit in the worktree and the index, so staged and unstaged edits to the file are lost. Open lazygit with <Space>gg for line staging, side-by-side diffs, commit rewrites, removed-text search, branches, stashes or push. The Git keys require a repository; <Space>gf and <Space>gL also require a file."
+          "plain": "Open lazygit with <Space>gg for line staging, commit rewrites, branches, stashes or push. In the Git lists, read the row before you press a key: some keys change the staged version, your file or the checked-out commit without asking."
         },
         "find-word": {
           "text": "`*` searches for the whole word under the cursor, so on map it does not stop inside maps. `#` does the same backward. With a selection, Neovim makes `*` search for the selected text.",
