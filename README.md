@@ -16,6 +16,7 @@ It holds four things: two writing skills, the playbooks behind them, the rules I
 | [`evals/`](evals/), [`examples/`](examples/) | Cases that check the playbooks still teach what they claim | `tools/validate_package.py` |
 | [`dotfiles/`](dotfiles/) | My Neovim, herdr, Ghostty, zsh and mise configs, kept in step with the live copies on the machine | [`dotfiles/README.md`](dotfiles/README.md) |
 | [`tools/`](tools/) | `install.sh` links the skills into each harness; `leak-scan.py` guards commits | `tools/install.sh` |
+| [`bin/agent-box`](bin/agent-box), [`lib/`](lib/) | Runs a coding agent in a virtual machine without a network and brings its commits back | [`tools/box-guard/README.md`](tools/box-guard/README.md) |
 | [`THREAT_MODEL.md`](THREAT_MODEL.md) | What could go wrong with outside code, agents, private data and CI, and what Thomas must decide before this is public | the decisions |
 
 ## Set up a machine

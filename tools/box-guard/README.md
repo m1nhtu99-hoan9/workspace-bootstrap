@@ -1,5 +1,43 @@
 # box-guard
 
+`bin/agent-box` runs omp or Claude Code in a virtual machine without a network.
+`box-guard` is the program on the Mac that checks what comes out of that box.
+
+## Run an agent in the box
+
+Start your gateway on the Mac's loopback. In a terminal tab, inside a Git repository:
+
+```sh
+export AGENT_BOX_UPSTREAM=127.0.0.1:4000
+export UPSTREAM_TOKEN=...   # the token for the box, never the gateway's main token
+/path/to/thomas-workspace/bin/agent-box          # omp
+/path/to/thomas-workspace/bin/agent-box claude
+```
+
+For each missing thing, the script prints one line with the command that fixes it,
+including the commands that build `box-guard` and the image.
+
+- The box gets the history of `HEAD`. Uncommitted changes stay on the Mac.
+- When the agent ends with uncommitted changes, or with commits only on other
+  branches, you choose: a shell in the box, destroy the box, or keep it.
+- New commits on the box's branch arrive as `refs/sandboxes/<name>`. The script
+  lists every changed file and prints the command to review. Your branches, index,
+  working tree and settings stay as they are.
+- A closed terminal, a killed script, an export over 100 MiB or a broken export
+  leaves the box in place. The next start names it.
+  `agent-box open NAME` opens a shell in that box and ends the session as above.
+  `agent-box delete NAME` removes it.
+- If the import fails, for example over 400 MiB unpacked, the box goes and the
+  bundle stays in `/tmp`; the script prints its path. macOS empties `/tmp` over time.
+- The box has 4 CPUs and 4 GiB of memory.
+
+The model names in [`image/models.yml`](image/models.yml) must be ones that your
+gateway grants to the token. Claude Code asks for its own default model.
+A change in `image/` changes the image name, so the script asks for a new build.
+Shift+Enter gives a new line; shortcuts that need the Kitty keyboard query do not work.
+
+## What box-guard filters
+
 An untrusted agent can send HTTP requests and terminal codes to the Mac.
 The broker replaces the agent's fake key with a gateway token, and the terminal
 filter passes only known screen codes. JSON bodies pass through unchanged.
@@ -102,8 +140,9 @@ margins, application keypad, Kitty keyboard settings on both screens, mouse and
 paste modes, and text colours. Signal and panic cleanup do not wait for a
 stalled terminal.
 
-A `SIGKILL` leaves no opportunity for cleanup. After restoring terminal
-attributes, the start script can write the same display reset to the terminal:
+A `SIGKILL` leaves no opportunity for cleanup. `bin/agent-box` then restores the
+terminal attributes and runs `box-guard reset`, which prints the same display
+reset. Another start script can do the same:
 
 ```sh
 tools/box-guard/target/debug/box-guard reset > /dev/tty
@@ -126,6 +165,20 @@ stopped. Missing settings give exit `3` with one setup line.
 
 The fake-gateway test checks the script without a login. A real provider call
 and login refresh still need an authorised live test.
+
+## Test the walls and the life cycle
+
+You need the built `box-guard`, the image and `container system start`.
+From the repository root, in a terminal tab that you can watch:
+
+```sh
+tools/box-guard/tests/walls.sh
+tools/box-guard/tests/lifecycle.py
+```
+
+Both use a fake gateway, their own terminals and repositories under `/tmp`.
+No login is used and the Mac's clipboard is not touched. `walls.sh` also runs the
+loopback test below, so it needs Colima.
 
 ## Test the Mac's loopback
 

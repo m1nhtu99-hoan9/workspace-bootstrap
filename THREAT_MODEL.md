@@ -62,7 +62,7 @@ The Application Security Verification Standard (ASVS) targets web services, not 
 
 ## Planned controls for the agent box
 
-[Decision 0001](docs/decisions/0001-run-coding-agents-in-a-box-without-a-network.md) proposes a network-free box for coding agents. The existing rows above do not rely on the controls below. The values apply to v0.1 unless marked v0.2; exact versions and limits live here because they change more often than the decision.
+[Decision 0001](docs/decisions/0001-run-coding-agents-in-a-box-without-a-network.md) proposes a network-free box for coding agents. Rows marked implemented are on a branch that is in review. The existing rows above do not rely on the controls below. The values apply to v0.1 unless marked v0.2; exact versions and limits live here because they change more often than the decision.
 
 The Rust source has 1,351 lines after default formatting. The estimate of 300 to 350 lines was wrong. The 1,200-line custom-code tripwire was reached before slice 3. [Decision 0001](docs/decisions/0001-run-coding-agents-in-a-box-without-a-network.md#revisit-when) has the comparison with tmux and Caddy.
 
@@ -70,7 +70,7 @@ omp on the Mac is trusted and pinned: it is already installed for trusted work a
 
 | Item | Planned value | State |
 |---|---|---|
-| Virtual machine | Apple `container` 1.8.0, `--network none` | Installed, tested with the prototype |
+| Virtual machine | Apple `container` 1.8.0, `--network none`, 4 CPUs, 4 GiB. `bin/agent-box` inspects the started box and refuses a network, a published port or socket, SSH forwarding, or any mount besides the session socket | **Implemented; tested with a fake gateway** |
 | `localhost` isolation | [`localhost.sh`](tools/box-guard/tests/localhost.sh) checks for a Colima connection, no connection from the box, and a final reply from the Mac's loopback listener. It creates and deletes a separate Colima profile | **Passed twice on the test Mac; TERM tested during Colima start and both probes** |
 | `box-guard` build | Rust `1.96.0` with the `minimal` profile. Exact pins for `vte` `0.15.0`, `libc` `0.2.192` and `httparse` `1.10.1`. Use the committed `Cargo.lock` and `cargo build --locked`. `libc` and `httparse` run build scripts. Review changes to `Cargo.lock` by hand | **Implemented; slice 2 in review** |
 | `unsafe` code | None in `broker.rs`, enforced by `#![forbid(unsafe_code)]`. PTY and signal calls stay in `tty.rs` | **Implemented** |
@@ -83,20 +83,24 @@ omp on the Mac is trusted and pinned: it is already installed for trusted work a
 | Session socket | Parent must be owned by the user with mode `0700`; socket mode `0600`; an existing socket is not replaced | **Implemented** |
 | Terminal output | Known controls are reconstructed from parsed parts. BEL passes outside strings. Queries, OSC, DCS, APC, PM, SOS and C1 are dropped. Parser storage is fixed; slow input or output uses backpressure, not a write or exit-drain timeout | **OMP typing, resize, exit and restoration passed; Claude Code typing and exit passed** |
 | Terminal buffer limits | **First guess:** 64 KiB pending per direction for bounded paste and output bursts; 4 KiB read batches with 16 KiB rendering reserve for normalized control expansion; 100 ms polling to react promptly to signals | **Implemented** |
-| Terminal restoration | PTY size follows `SIGWINCH`. Exit, signals and panic restore attributes and descriptor flags. The display reset restores the main screen and cursor and clears input and colour modes. If output stalls, signal or panic cleanup cannot wait for the reset. The slice 3 start script can use `box-guard reset` after `SIGKILL` | **Implemented; start script not wired here** |
+| Terminal restoration | PTY size follows `SIGWINCH`. Exit, signals and panic restore attributes and descriptor flags. The display reset restores the main screen and cursor and clears input and colour modes. If output stalls, signal or panic cleanup cannot wait for the reset. After `SIGKILL` of the filter, `bin/agent-box` restores attributes and flags and runs `box-guard reset`. Limit: after `SIGKILL` of the start script itself, a watcher stops the broker and the filter, and nothing else restores the terminal if that fails | **Implemented** |
 | Terminal child | `UPSTREAM_TOKEN` is removed before the child starts. The child gets the PTY only as stdin, stdout and stderr | **Implemented** |
+| Token on the Mac | `bin/agent-box` removes `UPSTREAM_TOKEN` from its exports and gives it to the broker's environment only; `box-guard tty` also removes it. Limit: the script itself got it from the user's shell, and programs running as the same user can read that | **Implemented** |
 | Tools at the provider | v0.2: all refused, with `web_fetch`, `web_search`, `mcp_servers` and `type: "mcp"` as test cases. Web addresses for images and files too. **Open in v0.1:** a hostile agent can send the project's content out this way | **Not built** |
 | Headers | v0.1 replaces authentication and removes hop-by-hop headers and `Set-Cookie` in both directions. Response bodies are not searched for tokens. v0.2: fixed header list; which `anthropic-beta` values Claude Code needs remains open | **v0.1 implemented; v0.2 not built** |
 | Requests and bytes for each session | v0.2: TBD, after 10 real sessions. In v0.1 I will set a spending limit on the Claude API key to stop a loop | **Not built** |
-| Size of the raw Git bundle | TBD, counted while it arrives from the box | **Not built** |
-| Shells in the box | All behind `box-guard tty`, also the one for commits | **Filter implemented; slice 3 wiring not built** |
+| Size of the Git bundle | 100 MiB for the new commits, counted while it arrives; 400 MiB unpacked, checked on the Mac. Limit: the import writes the packed bundle to `/tmp` before it checks the unpacked size | **Implemented** |
+| Shells in the box | All behind `box-guard tty`, also the shell for commits and `agent-box open` | **Implemented** |
 | Package download | v0.2: only `registry.npmjs.org`, `pypi.org` and `files.pythonhosted.org`. No `git+` source, no direct archive link. TBD: how to block private and link-local addresses | **Not built** |
 | Login service | omp 19.8.14, `auth-broker` and `auth-gateway`, started on the Mac's loopback only | **Not set up** |
 | Token for `box-guard` | A client entry in the file for `omp auth-gateway serve --clients`, with `models` set. Never `auth-gateway.token` or `auth-broker.token`. The entry must not contain `accounts`: a client with an `accounts` list can never use a stored API key | **Not set up** |
 | Claude login | A paid API key. The file in `OMP_AUTH_BROKER_ACCOUNT_POOL_FILE` holds `"anthropic": {"accounts": [], "apiKeys": true}`, so the gateway cannot see a Claude subscription | **Not set up** |
-| Memory in the box | `memory.backend: off`. No mount of, and no route to, the Mac's Mnemopi, Hindsight or local memory | **Not built** |
-| omp in the box | A custom provider with `api: anthropic-messages` or `api: openai-responses`, not `transport: pi-native`. `providers.deltaTunnel: false` | **Not tested** |
-| Claude Code through the gateway | Start with `ENABLE_TOOL_SEARCH=false`, because of an [open bug](https://github.com/can1357/oh-my-pi/issues/23827) | **Not tested** |
+| Memory in the box | `memory.backend: off`. No mount of, and no route to, the Mac's Mnemopi, Hindsight or local memory | **Implemented** |
+| omp in the box | A custom provider on `http://127.0.0.1:4000` with `anthropic-messages` and `openai-responses`, not `transport: pi-native`. `providers.deltaTunnel: false` | **Implemented; Anthropic format tested with a fake gateway** |
+| Claude Code through the gateway | `ENABLE_TOOL_SEARCH=false`, because of an [open bug](https://github.com/can1357/oh-my-pi/issues/23827), a fake key, and folder trust answered for `/workspace` only | **Tested with a fake gateway only** |
+| Image | Debian base by digest; Claude Code 2.1.358 and omp 19.8.14 Linux arm64 releases checked by SHA-256. The image name carries a hash of its files, so changed files need a new build. Limit: `git`, `socat` and other Debian packages are not pinned | **Implemented** |
+| Questions at the end of a session | Each answer from the box: 5 seconds, 4 KiB, never printed. No usable answer counts as uncommitted. Closed terminal, `Ctrl-C` or a signal keeps the box. Limit: a hostile box can answer falsely and so lose its own work | **Implemented** |
+| Git import | Temporary bare shared clone, hooks off, `fsckObjects=true`, unpacked size, `AUDIT:` lines for symlinks and submodules, every changed file with quoted names, then only `refs/sandboxes/<name>`. Limit: a person must still review the diff before using it; files such as hooks folders, `package.json` or `AGENTS.md` get no extra mark | **Implemented** |
 
 ## Verification commands
 
@@ -116,3 +120,4 @@ python3 -I tools/leak-scan.py
 | 2026-12-30 | Thomas | Signed off `Proposed: accept` items as `Accepted`, renamed the check script to `tools/check.py`, enabled merge-only CI workflow with Markdown link check. |
 | 2026-12-31 | agent | Added multi-harness TokenEconomizer (`omp`, Claude Code, Antigravity) to `mac-supply-chain` and the nono trial result to `agent-permissions`. |
 | 2027-01-01 | agent | Added planned versions and limits for the proposed agent box, moved from decision 0001. |
+| 2027-01-01 | agent | Marked the controls of the first usable agent box: inspection, token, image, questions and Git import. |
