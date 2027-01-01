@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "sourcesHash": "3d5ed2bef5c7571904966fb76d55b7baad4b5cef37254e413931b6f110f1a778",
+  "sourcesHash": "81cbddc0a5ac74ce76c7de4f58060372ef8d6ed94d31bac8676471af5356cca7",
   "grammar": {
     "verbs": [
       {
@@ -1034,7 +1034,7 @@
             "sheet": "lazygit",
             "text": "the lazygit sheet"
           },
-          "words": "lazygit commit push branch stash rebase source control delta"
+          "words": "lazygit commit push branch stash rebase source control delta side-by-side diff diffs removed-text search line rewrites branches stashes"
         },
         {
           "id": "git-status",
@@ -1042,7 +1042,7 @@
           "task": "List changed files in this repository",
           "keys": "<Space>gs",
           "vscode": "",
-          "note": "Tab stages the whole file if it has unstaged changes, even if some edits are already staged. Tab unstages only a fully staged file. Ctrl-r asks first, then restores the file on disk from the staged version. For an untracked file, Git returns an error. Works from a file or Oil folder inside a repository.",
+          "note": "Use one row at a time: selected rows can race on the Git index lock. Tab stages the whole file if it has unstaged changes, even if part is staged. On a conflict, Tab stages the conflict markers. Tab on a fully staged file unstages it. Ctrl-r asks first, then restores the file on disk from the staged version; Git refuses for untracked and conflicted files. Works from a file or Oil folder inside a repository.",
           "words": "git status modified staged untracked snacks picker"
         },
         {
@@ -1051,7 +1051,7 @@
           "task": "List changed hunks in this repository",
           "keys": "<Space>gd",
           "vscode": "",
-          "note": "Tab stages or unstages the selected hunk. Ctrl-r asks first, then throws away an unstaged hunk (on a staged hunk it only unstages it). Works from a file or Oil folder inside a repository.",
+          "note": "Use one row at a time: selected rows can race on the Git index lock. Tab stages an unstaged hunk or unstages a staged hunk. Ctrl-r asks first, then throws away unstaged hunks; staged hunks it only unstages. Works from a file or Oil folder inside a repository.",
           "words": "git diff hunks changes snacks picker"
         },
         {
@@ -1060,7 +1060,7 @@
           "task": "List commits in this repository",
           "keys": "<Space>gl",
           "vscode": "",
-          "note": "Works from a file or Oil folder inside a repository. Enter checks out the commit and detaches HEAD without asking.",
+          "note": "Enter checks out the commit and detaches HEAD without asking; Git refuses if that would overwrite your edits. Works from a file or Oil folder inside a repository.",
           "words": "git log history commits snacks picker"
         },
         {
@@ -1069,7 +1069,7 @@
           "task": "List commits that touched this file",
           "keys": "<Space>gf",
           "vscode": "",
-          "note": "Needs a real file inside a repository (not Oil or an empty buffer). Enter restores the file from the chosen commit at its current path, without asking; it fails if that path did not exist in the commit. If it succeeds, edits to the file are lost.",
+          "note": "Enter puts the version from the chosen commit on disk and stages it, without asking; staged and unstaged edits to the file are lost. It uses the current path, so it fails for a commit where that path did not exist. Needs a real file inside a repository (not Oil or an empty buffer).",
           "words": "git log file history commits snacks picker"
         },
         {
@@ -1078,7 +1078,7 @@
           "task": "List commits that touched this line",
           "keys": "<Space>gL",
           "vscode": "",
-          "note": "Needs a real file inside a repository (not Oil or an empty buffer). Enter restores the file from the chosen commit at its current path, without asking; it fails if that path did not exist in the commit. If it succeeds, edits to the file are lost.",
+          "note": "Enter puts the version from the chosen commit on disk and stages it, without asking; staged and unstaged edits to the file are lost. It uses the current path, so it fails for a commit where that path did not exist. Needs a real file inside a repository (not Oil or an empty buffer).",
           "words": "git log line blame history commits snacks picker"
         },
         {
