@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "sourcesHash": "3ce7cc83dd37e6ce71829aecffab3f7af668ebd4a64069011d7e31974bfc8f19",
+  "sourcesHash": "d84c5506a3fd2905020d04706be30806a25188b84a885621d1ab6d3f7d14e328",
   "grammar": {
     "verbs": [
       {
@@ -1042,7 +1042,7 @@
           "task": "List changed files in this repository",
           "keys": "<Space>gs",
           "vscode": "",
-          "note": "Use one row at a time: selected rows can race on the Git index lock. Tab stages the whole file if it has unstaged changes, even if part is staged. On a conflict, Tab stages the file as it is, including any markers left, and marks it resolved. Tab on a fully staged file unstages it. Ctrl-r asks first, then restores the file on disk from the staged version; Git refuses for untracked and conflicted files. Works from a file or Oil folder inside a repository.",
+          "note": "Use one row at a time: selected rows can race on the Git index lock. Tab stages the whole file if it has unstaged changes, even if part is staged. On a conflict, Tab stages what is on disk, including any markers left or a deletion, and marks it resolved. Tab on a fully staged file unstages it. Ctrl-r asks first, then restores the file on disk from the staged version; Git refuses for untracked and conflicted files. Works from a file or Oil folder inside a repository.",
           "words": "git status modified staged untracked snacks picker"
         },
         {
@@ -1060,7 +1060,7 @@
           "task": "List commits in this repository",
           "keys": "<Space>gl",
           "vscode": "",
-          "note": "Enter checks out the commit and detaches HEAD without asking; Git refuses if that would overwrite your edits. Works from a file or Oil folder inside a repository.",
+          "note": "Enter checks out the commit and detaches HEAD without asking; Git refuses if that would overwrite edits to tracked files or untracked files, but it overwrites ignored files. Works from a file or Oil folder inside a repository.",
           "words": "git log history commits snacks picker"
         },
         {
