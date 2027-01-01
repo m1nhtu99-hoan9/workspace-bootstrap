@@ -13,12 +13,20 @@ guard=$root/tools/box-guard/target/debug/box-guard
 image=agent-box:$(export LC_ALL=C && cd "$root/tools/box-guard/image" && shasum -a 256 -- * | shasum -a 256 | cut -c1-16)
 limit=$((100 * 1024 * 1024))
 usage='usage: agent-box [omp|claude] | agent-box open NAME | agent-box delete NAME'
-name='' dir='' broker='' watcher='' keep='' repo='' base=''
+name='' dir='' broker='' watcher='' filter='' ended='' lock='' keep='' repo='' base=''
 
 say() { printf 'agent-box: %s\n' "$*" >&2; }
 die() { say "$*"; exit 1; }
 label() { container inspect "$name" 2>/dev/null | jq -r --arg key "$1" '.[0].configuration.labels[$key] // empty'; }
-how() { say "$1 box $2. Open: $root/bin/agent-box open $2  Delete: $root/bin/agent-box delete $2"; }
+# The printed commands must survive copy and paste.
+quoted=$(printf %q "$root")
+how() { say "$1 box $2. Open: $quoted/bin/agent-box open $2  Delete: $quoted/bin/agent-box delete $2"; }
+# One launcher per box. The kernel drops the lock when its holders die, so a killed launcher blocks nobody.
+claim() {
+    lock=/tmp/abx.${name#abx-}.lock
+    exec 9>>"$lock"
+    lockf -s -t 0 9 || die "$name is in use"
+}
 
 mode=${1:-omp}
 case $mode in
@@ -30,9 +38,11 @@ case $mode in
 esac
 command -v jq >/dev/null || die 'jq is not installed. Fix: brew install jq'
 if [[ $mode == delete ]]; then
+    claim
     [[ $(label agent-box) == 1 ]] || die "no box named $name; is container running?"
-    container delete --force "$name" >/dev/null
-    rm -rf "/tmp/abx.${name#abx-}"
+    container delete --force "$name" >/dev/null ||
+        die "could not delete box $name. Try again: $quoted/bin/agent-box delete $name"
+    rm -rf "/tmp/abx.${name#abx-}" "$lock"
     exit 0
 fi
 
@@ -45,9 +55,9 @@ if ! command -v container >/dev/null; then
 elif ! container system status >/dev/null 2>&1; then
     need 'container is not running' 'container system start'
 elif [[ $mode != open ]] && ! container image inspect "$image" >/dev/null 2>&1; then
-    need "image $image is not built" "container build -t $image $root/tools/box-guard/image"
+    need "image $image is not built" "container build -t $image $quoted/tools/box-guard/image"
 fi
-[[ -x $guard ]] || need 'box-guard is not built' "(cd $root/tools/box-guard && cargo build --locked)"
+[[ -x $guard ]] || need 'box-guard is not built' "(cd $quoted/tools/box-guard && cargo build --locked)"
 [[ ${AGENT_BOX_UPSTREAM:-} =~ ^(127\.[0-9]+\.[0-9]+\.[0-9]+|\[::1\]):[0-9]+$ ]] ||
     need 'AGENT_BOX_UPSTREAM is not a loopback IP:port' 'export AGENT_BOX_UPSTREAM=127.0.0.1:4000'
 [[ -n $secret ]] || need 'UPSTREAM_TOKEN is not set' 'export UPSTREAM_TOKEN with the token for the box'
@@ -74,14 +84,24 @@ finish() {
     local status=$?
     set +e
     trap '' HUP INT TERM
+    [[ -z $filter ]] || { kill "$filter"; wait "$filter"; } 2>/dev/null
     restore_terminal 0
     [[ -z $watcher ]] || kill "$watcher" 2>/dev/null
     [[ -z $broker ]] || kill "$broker" 2>/dev/null
     if [[ $keep == yes ]]; then
-        container stop "$name" >/dev/null 2>&1
+        container stop "$name" >/dev/null 2>&1 || {
+            say "could not stop box $name; it may still be running. Stop it: container stop $name"
+            ((status)) || status=1
+        }
         how kept "$name"
     elif [[ $keep == no ]]; then
-        container delete --force "$name" >/dev/null 2>&1 || [[ -z $(label agent-box) ]] || how undeleted "$name"
+        if container delete --force "$name" >/dev/null 2>&1; then
+            rm -f "$lock"
+        else
+            say "could not delete box $name"
+            how undeleted "$name"
+            ((status)) || status=1
+        fi
     fi
     rm -f "$dir/b.sock" "$dir/pid" "$dir/out.bundle"
     rmdir "$dir" 2>/dev/null
@@ -94,16 +114,17 @@ for box in $(container list -a --format json | jq -r '.[].configuration | select
 done
 
 if [[ $mode == open ]]; then
+    claim
     [[ $(label agent-box) == 1 ]] || die "no box named $name"
     repo=$(label abx.repo | xxd -r -p)
     base=$(label abx.base)
     dir=/tmp/abx.${name#abx-}
-    ! kill -0 "$(cat "$dir/pid" 2>/dev/null)" 2>/dev/null || die "$name is in use"
     [[ -d $dir ]] || mkdir -m 700 "$dir"
     rm -f "$dir/b.sock"
 else
     dir=$(mktemp -d /tmp/abx.XXXXXX)
     name=abx-${dir#/tmp/abx.}
+    claim
 fi
 trap finish EXIT
 trap 'exit 129' HUP
@@ -111,7 +132,7 @@ trap 'exit 130' INT
 trap 'exit 143' TERM
 echo $$ >"$dir/pid"
 
-UPSTREAM_TOKEN=$secret "$guard" broker "$dir/b.sock" "$AGENT_BOX_UPSTREAM" </dev/null >/dev/null &
+UPSTREAM_TOKEN=$secret "$guard" broker "$dir/b.sock" "$AGENT_BOX_UPSTREAM" </dev/null >/dev/null 9>&- &
 broker=$!
 unset secret
 # If this script is killed, the broker stops and the screen filter restores the terminal.
@@ -119,7 +140,7 @@ unset secret
     while kill -0 $$; do sleep 1; done
     kill "$broker"
     pkill -f "box-guard tty -- .* $name "
-) </dev/null >/dev/null 2>&1 &
+) </dev/null >/dev/null 2>&1 9>&- &
 watcher=$!
 for _ in 1 2 3 4 5 6 7 8 9 10; do
     [[ -S $dir/b.sock ]] && break
@@ -145,9 +166,16 @@ container inspect "$name" | jq -e --arg socket "$dir/b.sock" '.[0]
 
 in_box() {
     local status=0
+    # In the background, so that a signal to this script alone interrupts the wait. `<&0` keeps the terminal.
     "$guard" tty -- container exec -it --user agent --env TERM=xterm-256color --env COLORTERM=truecolor \
-        -w /workspace "$name" "$@" || status=$?
+        -w /workspace "$name" "$@" <&0 9>&- &
+    filter=$!
+    wait "$filter" || status=$?
+    filter=''
     restore_terminal "$status"
+    # After a signal the session may not be over, so its end asks even if Git is clean.
+    ended=''
+    ((status < 128)) || ended="The session ended abnormally (status $status). "
     # A closed terminal takes no output, also when no SIGHUP arrived: then the box stays.
     printf '\0' 2>/dev/null || exit 129
 }
@@ -179,8 +207,8 @@ while :; do
     others=$(ask rev-list --count --branches --not HEAD) && [[ $others =~ ^[0-9]{1,9}$ ]] ||
         { others=0 question='Uncommitted changes detected.'; }
     [[ $others == 0 ]] || question="$question Commits only on other branches: $others."
-    [[ -n $question ]] || break
-    printf '%s\nShell in the box (s), destroy the box (d; commits on this branch still come back), or keep it (k)? ' "$question"
+    [[ -n $ended$question ]] || break
+    printf '%s\nShell in the box (s), destroy the box (d; commits on this branch still come back), or keep it (k)? ' "$ended$question"
     read -r choice || exit 0
     case $choice in
         s) in_box bash -l ;;
