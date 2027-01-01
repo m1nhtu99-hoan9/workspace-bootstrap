@@ -4,7 +4,7 @@ name: checks
 on:
   push:
     branches: [main]
-    paths: ['**/*.md', 'dotfiles/**', 'tools/**', 'tests/**', '.github/workflows/checks.yml']
+    paths: ['**/*.md', 'dotfiles/**', 'apps/dotfiles-cheatsheet/data.manifest.json', 'tools/**', 'tests/**', '.github/workflows/checks.yml']
   workflow_dispatch: # to try a branch by hand before a merge
 
 permissions: {}
