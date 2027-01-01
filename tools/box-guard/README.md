@@ -21,7 +21,9 @@ including the commands that build `box-guard` and the image.
   or SHA-256 repository is refused.
 - When the agent ends with uncommitted changes, or with commits only on other
   branches, you choose: a shell in the box, destroy the box, or keep it.
-  Destroy still brings back the commits on the box's branch first.
+  Destroy still brings back the commits on the box's branch first. You get the same
+  choice, also with clean Git, when a signal ended the screen filter or
+  `container exec` (exit status 128 or higher).
 - New commits on the box's branch arrive as `refs/sandboxes/<name>`. The script
   lists every changed file and prints the command to review. Your branches, index,
   working tree and settings stay as they are.
@@ -30,6 +32,11 @@ including the commands that build `box-guard` and the image.
   unpacked, or over 60 seconds of CPU time for one Git step) leaves the box in place.
   The next start names it. `agent-box open NAME` opens a shell in that box and ends
   the session as above. `agent-box delete NAME` removes it.
+- A `TERM` or `HUP` signal to the script stops the session and keeps the box.
+- While one `agent-box` uses a box, `open` and `delete` from another one refuse and
+  say that the box is in use.
+- If the box cannot be stopped or deleted, the script says so, prints the box name
+  and the commands to recover, and exits with a status other than 0.
 - The list of changed files is cut at 64 KiB.
 - The box has 4 CPUs and 4 GiB of memory.
 
@@ -39,9 +46,9 @@ A change in `image/` changes the image name, so the script asks for a new build.
 
 ## Known limits
 
-- Two `agent-box open` commands for one box at the same time can disturb each other.
 - Nothing limits the disk space of an import before the unpacked size is checked; the bundle itself is at most 100 MiB.
-- A failure of `box-guard` or of `container exec` has no exit status of its own, so it looks like the agent ending.
+- A failure of `box-guard` or of `container exec` with an exit status below 128 looks like the agent ending.
+- A shell in the box whose last command ended by a signal, for example after `Ctrl-C`, passes that status on, so you get the question.
 - A `git status` answer made only of NUL bytes reads as a clean box.
 - A `url.*.insteadOf` setting in the repository itself that matches `/tmp` makes the import fail. The box stays; remove the setting and run `agent-box open`.
 - The box has no Git LFS, so large files stay as pointer files.
