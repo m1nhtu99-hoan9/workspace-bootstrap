@@ -134,9 +134,9 @@ macOS, Python 3, Colima with Docker, and Apple's `container` with its system
 running. Both runtimes need access to Docker Hub on the first run.
 
 The same root probe must reach the Mac's loopback listener from Colima and leave
-no connection in the log from the Apple box with `--network none`. The probe
+no connection in the log from the Apple box with `--network none`. The test
 creates a fresh Colima profile and deletes its data after the test. The active
-Docker context stays unchanged. The probe reports success only after cleanup
+Docker context stays unchanged. The test reports success only after cleanup
 succeeds.
 
 Exit `1` means the test could not prove isolation. Exit `2` means Colima is
