@@ -17,24 +17,34 @@ export UPSTREAM_TOKEN=...   # the token for the box, never the gateway's main to
 For each missing thing, the script prints one line with the command that fixes it,
 including the commands that build `box-guard` and the image.
 
-- The box gets the history of `HEAD`. Uncommitted changes stay on the Mac.
+- The box gets the history of `HEAD`. Uncommitted changes stay on the Mac. A shallow
+  or SHA-256 repository is refused.
 - When the agent ends with uncommitted changes, or with commits only on other
   branches, you choose: a shell in the box, destroy the box, or keep it.
+  Destroy still brings back the commits on the box's branch first.
 - New commits on the box's branch arrive as `refs/sandboxes/<name>`. The script
   lists every changed file and prints the command to review. Your branches, index,
   working tree and settings stay as they are.
-- A closed terminal, a killed script, an export over 100 MiB or a broken export
-  leaves the box in place. The next start names it.
-  `agent-box open NAME` opens a shell in that box and ends the session as above.
-  `agent-box delete NAME` removes it.
-- If the import fails, for example over 400 MiB unpacked, the box goes and the
-  bundle stays in `/tmp`; the script prints its path. macOS empties `/tmp` over time.
+- The box goes only after the import worked. A closed terminal, a killed script, an
+  export over 100 MiB, a broken export or a failed import (for example over 400 MiB
+  unpacked, or over 60 seconds of CPU time for one Git step) leaves the box in place.
+  The next start names it. `agent-box open NAME` opens a shell in that box and ends
+  the session as above. `agent-box delete NAME` removes it.
+- The list of changed files is cut at 64 KiB.
 - The box has 4 CPUs and 4 GiB of memory.
 
 The model names in [`image/models.yml`](image/models.yml) must be ones that your
 gateway grants to the token. Claude Code asks for its own default model.
 A change in `image/` changes the image name, so the script asks for a new build.
-Shift+Enter gives a new line; shortcuts that need the Kitty keyboard query do not work.
+
+## Known limits
+
+- Two `agent-box open` commands for one box at the same time can disturb each other.
+- Nothing limits the disk space of an import before the unpacked size is checked; the bundle itself is at most 100 MiB.
+- A failure of `box-guard` or of `container exec` has no exit status of its own, so it looks like the agent ending.
+- A `git status` answer made only of NUL bytes reads as a clean box.
+- The box has no Git LFS, so large files stay as pointer files.
+- Shift+Enter gives a new line; shortcuts that need the Kitty keyboard query do not work.
 
 ## What box-guard filters
 
