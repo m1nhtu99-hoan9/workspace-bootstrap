@@ -130,7 +130,7 @@ if [[ $mode == open ]]; then
     dir=/tmp/abx.${name#abx-}
     [[ ! -e $dir && ! -L $dir ]] && mkdir -m 700 "$dir" ||
         [[ ! -L $dir && -O $dir && $(stat -f %Lp "$dir") == 700 ]] ||
-        die "$dir is not a private folder owned by you; refuse to use it"
+        { rm -f "$lock"; die "$dir is not a private folder owned by you; refuse to use it"; }
     rm -f "$dir/b.sock"
 else
     dir=$(mktemp -d /tmp/abx.XXXXXX)
@@ -199,8 +199,8 @@ ask() {
         head -c 4096
 }
 
-# A job left in the box must not commit after the last check, so the agent's processes end first.
-quiet() { perl -e 'alarm shift; exec @ARGV' 5 container exec --user agent "$name" sh -c 'kill -9 -1' </dev/null >/dev/null 2>&1 || true; }
+# A job left in the box must not commit after a check, so the agent's processes end before each one.
+quiet() { perl -e 'alarm shift; exec @ARGV' 5 container exec --user agent "$name" sh -c 'kill -9 -1' </dev/null >/dev/null 2>&1; }
 
 if [[ $mode == open ]]; then
     in_box bash -l
@@ -216,6 +216,8 @@ else
 fi
 
 while :; do
+    # Each check and the export run only after the session's writers have ended.
+    quiet || die "could not stop the processes in box $name"
     question=''
     # A tracked .gitmodules can hide changes in a submodule unless the flag overrides it.
     changes=$(ask status --porcelain --untracked-files=normal --ignore-submodules=none) && [[ -z $changes ]] ||
@@ -233,7 +235,6 @@ while :; do
     esac
 done
 
-quiet
 new=$(ask rev-list --count "$base..HEAD") && [[ $new =~ ^[0-9]{1,9}$ ]] || die 'no usable answer about new commits'
 if [[ $new == 0 ]]; then
     keep=no
