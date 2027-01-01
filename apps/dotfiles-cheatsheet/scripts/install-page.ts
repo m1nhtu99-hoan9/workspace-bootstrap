@@ -3,9 +3,9 @@
 // tools/dotfiles-sync.py push nvim deletes what the repository does not have.
 import { copyFileSync, mkdirSync, renameSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { pathToFileURL } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
-const app = new URL('..', import.meta.url).pathname;
+const app = fileURLToPath(new URL('..', import.meta.url));
 const build = Bun.spawnSync(['bun', 'run', 'build'], { cwd: app, stdout: 'inherit', stderr: 'inherit' });
 if (build.exitCode !== 0) process.exit(build.exitCode ?? 1);
 
