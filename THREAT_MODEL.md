@@ -1,7 +1,7 @@
 ---
 status: needs-re-review # agent-draft | needs-re-review | reviewed
 reviewed_at: 2026-12-30 # date set by Thomas only
-scope: dotfiles, tools, skills, proposed-ci
+scope: dotfiles, tools, skills, proposed-ci, proposed-agent-box
 review_triggers:
   - new download, plugin build hook, or symlink
   - CI gains secrets, write scope, or deploy
@@ -60,6 +60,32 @@ Rows cover Spoofing, Tampering, Repudiation, Information Disclosure, Denial of S
 
 The Application Security Verification Standard (ASVS) targets web services, not local dotfiles. Supply-chain Levels for Software Artifacts (SLSA) provenance does not apply without published artifacts, while dependency checksums and lockfiles still apply.
 
+## Planned controls for the agent box
+
+[Decision 0001](docs/decisions/0001-run-coding-agents-in-a-box-without-a-network.md) proposes a network-free box for coding agents. None of these controls is built, and the existing rows above do not rely on them. The values apply to v0.1 unless marked v0.2; exact versions and limits live here because they change more often than the decision.
+
+omp on the Mac is trusted and pinned: it is already installed for trusted work and holds the logins, so the box does not contain a fault in it. omp inside the box is not trusted.
+
+| Item | Planned value | State |
+|---|---|---|
+| Virtual machine | Apple `container` 1.8.0, `--network none` | Installed, tested with the prototype |
+| Direct libraries in `box-guard` | `vte`, `libc` and `httparse`, with a committed `Cargo.lock`, an exact version in `rust-toolchain.toml`, and `cargo build --locked`. `libc` and `httparse` run a `build.rs`. I read the diff of `Cargo.lock`, and no scanner checks it | **Not built** |
+| `unsafe` code | None in `broker.rs`, enforced by `#![forbid(unsafe_code)]` | **Not built** |
+| API paths in the broker | `/v1/messages`, `/v1/responses` and `/v1/chat/completions`. Not `/v1/pi/stream` or `/v1/tunnel`, and no `Upgrade` header | **Not built** |
+| Size of one request and one answer | TBD, one fixed limit each | **Not built** |
+| Tools at the provider | v0.2: all refused, with `web_fetch`, `web_search`, `mcp_servers` and `type: "mcp"` as test cases. Web addresses for images and files too. **Open in v0.1:** a hostile agent can send the project's content out this way | **Not built** |
+| Headers | v0.2: fixed list. TBD: which `anthropic-beta` values Claude Code needs | **Not built** |
+| Requests and bytes for each session | v0.2: TBD, after 10 real sessions. In v0.1 I will set a spending limit on the Claude API key to stop a loop | **Not built** |
+| Size of the raw Git bundle | TBD, counted while it arrives from the box | **Not built** |
+| Shells in the box | All behind `box-guard tty`, also the one for commits | **Not built** |
+| Package download | v0.2: only `registry.npmjs.org`, `pypi.org` and `files.pythonhosted.org`. No `git+` source, no direct archive link. TBD: how to block private and link-local addresses | **Not built** |
+| Login service | omp 19.8.14, `auth-broker` and `auth-gateway`, started on the Mac's loopback only | **Not set up** |
+| Token for `box-guard` | A client entry in the file for `omp auth-gateway serve --clients`, with `models` set. Never `auth-gateway.token` or `auth-broker.token`. The entry must not contain `accounts`: a client with an `accounts` list can never use a stored API key | **Not set up** |
+| Claude login | A paid API key. The file in `OMP_AUTH_BROKER_ACCOUNT_POOL_FILE` holds `"anthropic": {"accounts": [], "apiKeys": true}`, so the gateway cannot see a Claude subscription | **Not set up** |
+| Memory in the box | `memory.backend: off`. No mount of, and no route to, the Mac's Mnemopi, Hindsight or local memory | **Not built** |
+| omp in the box | A custom provider with `api: anthropic-messages` or `api: openai-responses`, not `transport: pi-native`. `providers.deltaTunnel: false` | **Not tested** |
+| Claude Code through the gateway | Start with `ENABLE_TOOL_SEARCH=false`, because of an [open bug](https://github.com/can1357/oh-my-pi/issues/23827) | **Not tested** |
+
 ## Verification commands
 
 Run from the repository root:
@@ -77,3 +103,4 @@ python3 -I tools/leak-scan.py
 | 2026-12-30 | agent | Initial draft for dotfiles, `tools/check.py`, and proposed CI. |
 | 2026-12-30 | Thomas | Signed off `Proposed: accept` items as `Accepted`, renamed the check script to `tools/check.py`, enabled merge-only CI workflow with Markdown link check. |
 | 2026-12-31 | agent | Added multi-harness TokenEconomizer (`omp`, Claude Code, Antigravity) to `mac-supply-chain` and the nono trial result to `agent-permissions`. |
+| 2027-01-01 | agent | Added planned versions and limits for the proposed agent box, moved from decision 0001. |
