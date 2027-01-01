@@ -191,6 +191,12 @@ def running_box_refuses_delete_and_open(rig):
     assert terminal.wait() == (0, True), bytes(terminal.output[-1500:])
     assert rig.git(repo, "show", f"refs/sandboxes/{name}:work.txt") == "work\n"
     rig.gone(name)
+    # A name without a box leaves no lock file behind.
+    lock = "/tmp/abx." + name.removeprefix("abx-") + ".lock"
+    for verb in ("delete", "open"):
+        terminal = rig.terminal(repo, verb, name)
+        assert terminal.wait()[0] == 1 and f"no box named {name}".encode() in terminal.output
+        assert not os.path.exists(lock), f"{verb} left a lock file"
 
 
 def signal_to_the_launcher_alone_stops_the_session(rig):

@@ -39,7 +39,8 @@ esac
 command -v jq >/dev/null || die 'jq is not installed. Fix: brew install jq'
 if [[ $mode == delete ]]; then
     claim
-    [[ $(label agent-box) == 1 ]] || die "no box named $name; is container running?"
+    # We hold the lock, so removing its file takes it from no other launcher.
+    [[ $(label agent-box) == 1 ]] || { rm -f "$lock"; die "no box named $name; is container running?"; }
     container delete --force "$name" >/dev/null ||
         die "could not delete box $name. Try again: $quoted/bin/agent-box delete $name"
     rm -rf "/tmp/abx.${name#abx-}" "$lock"
@@ -115,7 +116,7 @@ done
 
 if [[ $mode == open ]]; then
     claim
-    [[ $(label agent-box) == 1 ]] || die "no box named $name"
+    [[ $(label agent-box) == 1 ]] || { rm -f "$lock"; die "no box named $name"; }
     repo=$(label abx.repo | xxd -r -p)
     base=$(label abx.base)
     dir=/tmp/abx.${name#abx-}
