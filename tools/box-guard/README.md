@@ -1,58 +1,73 @@
 # box-guard
 
-`bin/agent-box` runs omp or Claude Code in a virtual machine without a network.
-`box-guard` is the program on the Mac that checks what comes out of that box.
+Run an agent in a virtual machine without a network with `bin/agent-box`.
+Choose omp or Claude Code. On the Mac, the program called `box-guard` checks
+the box's output.
 
 ## Run an agent in the box
 
 Start your gateway on the Mac's loopback. In a terminal tab, inside a Git repository:
 
 ```sh
-export AGENT_BOX_UPSTREAM=127.0.0.1:4000
+export AGENT_BOX_UPSTREAM="$gateway_address"   # the gateway loopback IP and port
 export UPSTREAM_TOKEN=...   # the token for the box, never the gateway's main token
 /path/to/thomas-workspace/bin/agent-box          # omp
 /path/to/thomas-workspace/bin/agent-box claude
 ```
 
-For each missing thing, the script prints one line with the command that fixes it,
-including the commands that build `box-guard` and the image.
+For each missing thing, the script prints one line with the command that fixes it.
+The commands include those that build `box-guard` and the image.
 
-- The box gets the history of `HEAD`. Uncommitted changes stay on the Mac. A shallow
-  or SHA-256 repository is refused.
-- When the agent ends with uncommitted changes, or with commits only on other
-  branches, you choose: a shell in the box, destroy the box, or keep it.
-  Destroy still brings back the commits on the box's branch first. You get the same
-  choice, also with clean Git, when a signal ended the screen filter or
-  `container exec` (exit status 128 or higher).
-- New commits on the box's branch arrive as `refs/sandboxes/<name>`. The script
-  lists every changed file and prints the command to review. Your branches, index,
-  working tree and settings stay as they are.
-- The box goes only after the import worked. A closed terminal, a killed script, an
-  export over 100 MiB, a broken export or a failed import (for example over 400 MiB
-  unpacked, or over 60 seconds of CPU time for one Git step) leaves the box in place.
-  The next start names it. `agent-box open NAME` opens a shell in that box and ends
-  the session as above. `agent-box delete NAME` removes it.
-- A `TERM` or `HUP` signal to the script stops the session and keeps the box.
-- While one `agent-box` uses a box, `open` and `delete` from another one refuse and
-  say that the box is in use.
-- If the box cannot be stopped or deleted, the script says so, prints the box name
-  and the commands to recover, and exits with a status other than 0.
-- The list of changed files is cut at 64 KiB.
-- The box has 4 CPUs and 4 GiB of memory.
+The box gets the history of `HEAD`. Uncommitted changes stay on the Mac.
+The script refuses shallow repositories. It also refuses SHA-256 repositories.
+The box has 4 CPUs and 4 GiB of memory.
 
 The model names in [`image/models.yml`](image/models.yml) must be ones that your
-gateway grants to the token. Claude Code asks for its own default model.
+gateway grants to the token. The agent Claude Code requests its own default model.
 A change in `image/` changes the image name, so the script asks for a new build.
+
+### When the session ends
+
+When the agent ends with uncommitted changes or commits only on other branches,
+choose a shell in the box, destroy the box, or keep it. Destroy still brings back
+the commits on the box's branch first. You get the same choice when a signal
+ends the screen filter or `container exec` with exit status 128 or higher,
+even if Git is clean.
+
+New commits on the box's branch arrive as `refs/sandboxes/<name>`. For review,
+you get a list of every changed file and the review command. The list is cut
+at 64 KiB. Your branches, index, working tree and settings stay as they are.
+
+### When the box stays
+
+A box with new commits goes only after the import worked. A box with no new
+commits is deleted without an import. A closed terminal or a killed script
+leaves the box in place. A `TERM` or `HUP` signal to the script stops the
+session and keeps the box.
+
+An export over 100 MiB, a broken export or a failed import also leaves the box
+in place. An import can fail, for example, when it exceeds 400 MiB unpacked
+or 60 seconds of CPU time for one Git step.
+
+The next start names the kept box. Run `agent-box open NAME` to open a shell in
+the box. The session ends in the same way. Run `agent-box delete NAME` to
+remove the box. While one `agent-box` uses a box, another refuses `open` and
+`delete`. It says the box is in use.
+
+If the box cannot be stopped or deleted, the script says so. It prints the box
+name and commands to recover. It exits with a status other than 0.
 
 ## Known limits
 
 - Nothing limits the disk space of an import before the unpacked size is checked; the bundle itself is at most 100 MiB.
 - A failure of `box-guard` or of `container exec` with an exit status below 128 looks like the agent ending.
 - A shell in the box whose last command ended by a signal, for example after `Ctrl-C`, passes that status on, so you get the question.
-- A `git status` answer made only of NUL bytes reads as a clean box.
-- A `url.*.insteadOf` setting in the repository itself that matches `/tmp` makes the import fail. The box stays; remove the setting and run `agent-box open`.
-- The box has no Git LFS, so large files stay as pointer files.
-- Shift+Enter gives a new line; shortcuts that need the Kitty keyboard query do not work.
+- A `git status` answer made only of null (NUL) bytes reads as a clean box.
+- A stash in the box is deleted without a question. Commit the work on a branch first.
+  [Decision 0001](../../docs/decisions/0001-run-coding-agents-in-a-box-without-a-network.md#consequences) accepts this loss.
+- A `url.*.insteadOf` setting in the repository itself that matches `/tmp` makes the import fail. The box stays. Remove the setting and run `agent-box open`.
+- The box has no Git Large File Storage (LFS). Large files stay as pointer files.
+- Shift+Enter gives a new line. Shortcuts that need the Kitty keyboard query do not work.
 
 ## What box-guard filters
 
