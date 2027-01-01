@@ -7,6 +7,8 @@ Needs the built box-guard, the image and `container system start`.
 import hashlib
 import os
 from pathlib import Path
+import shlex
+import shutil
 import signal
 import subprocess
 import time
@@ -176,6 +178,93 @@ def killed_script_keeps_the_box(rig):
     rig.gone(name)
 
 
+def running_box_refuses_delete_and_open(rig):
+    repo = rig.repository()
+    terminal, name = rig.session(repo)
+    terminal.command(COMMIT)
+    delete = subprocess.run([AGENT_BOX, "delete", name], env=rig.env, capture_output=True, text=True, timeout=30)
+    assert delete.returncode == 1 and f"{name} is in use" in delete.stderr, (delete.returncode, delete.stderr)
+    second = rig.terminal(repo, "open", name)
+    assert second.wait()[0] == 1 and f"{name} is in use".encode() in second.output, bytes(second.output[-1500:])
+    assert rig.state(name) == "running"
+    terminal.type("exit")
+    assert terminal.wait() == (0, True), bytes(terminal.output[-1500:])
+    assert rig.git(repo, "show", f"refs/sandboxes/{name}:work.txt") == "work\n"
+    rig.gone(name)
+
+
+def signal_to_the_launcher_alone_stops_the_session(rig):
+    for number in (signal.SIGTERM, signal.SIGHUP):
+        repo = rig.repository()
+        terminal, name = rig.session(repo)
+        folder = "/tmp/abx." + name.removeprefix("abx-")
+        # A resize must not end the session, and a typed Ctrl-C must reach the program in the box.
+        terminal.size(30, 90)
+        terminal.type("sleep 600")
+        time.sleep(1)
+        os.write(terminal.master, b"\x03")
+        time.sleep(1)
+        terminal.command("true")
+        os.kill(int(Path(folder + "/pid").read_text()), number)
+        assert terminal.wait(20) == (128 + number, True), bytes(terminal.output[-1500:])
+        assert rig.state(name) == "stopped" and f"agent-box open {name}".encode() in terminal.output
+        until(lambda: folder not in processes() and name not in processes(), "no process of the session", 10)
+
+
+def failed_stop_or_delete_is_said(rig):
+    shim = rig.work / "shim/container"
+    shim.write_text(shim.read_text().replace("\n", "\ncase $1 in stop | delete) exit 1 ;; esac\n", 1))
+    for keep in (False, True):
+        terminal, name = rig.session(rig.repository())
+        if keep:
+            terminal.command("echo half >half.txt")
+        terminal.type("exit")
+        if keep:
+            terminal.expect("or keep it (k)?")
+            terminal.type("k")
+        assert terminal.wait() == (1, True), bytes(terminal.output[-1500:])
+        said = f"could not {'stop' if keep else 'delete'} box {name}"
+        assert said.encode() in terminal.output and f"agent-box delete {name}".encode() in terminal.output
+    delete = subprocess.run([AGENT_BOX, "delete", name], env=rig.env, capture_output=True, text=True, timeout=30)
+    assert delete.returncode == 1 and f"could not delete box {name}" in delete.stderr, delete.stderr
+
+
+def printed_commands_survive_a_space_in_the_path(rig):
+    copy = Path(os.path.realpath(rig.work)) / "check out"
+    for part in ("bin", "lib", "tools/box-guard/image"):
+        shutil.copytree(box_rig.ROOT / part, copy / part)
+    script = str(copy / "bin/agent-box")
+
+    def printed(env):
+        terminal = box_rig.Terminal([script], str(rig.repository()), env)
+        rig.terminals.append(terminal)
+        return terminal
+
+    # Nothing is built for the copy, and the image counts as missing.
+    shim = rig.work / "shim/container"
+    original = shim.read_text()
+    shim.write_text(original.replace("\n", '\n[ "$1 $2" != "image inspect" ] || exit 1\n', 1))
+    terminal = printed(rig.env)
+    assert terminal.wait()[0] == 1
+    fixes = [shlex.split(line.split("Fix: ")[1]) for line in bytes(terminal.output).decode().split("\r\n")
+             if "Fix: " in line]
+    assert fixes[0][-1] == str(copy / "tools/box-guard/image"), fixes
+    assert fixes[1][1] == str(copy / "tools/box-guard"), fixes
+    shim.write_text(original)
+    (copy / "tools/box-guard/target").symlink_to(box_rig.ROOT / "tools/box-guard/target")
+    terminal = printed(rig.env | {"ABX_PLANT": box_rig.SHELL_AGENT})
+    terminal.expect("AGENT-READY", 60)
+    terminal.command("echo half >half.txt")
+    terminal.type("exit")
+    terminal.expect("or keep it (k)?")
+    terminal.type("k")
+    assert terminal.wait() == (0, True)
+    line = bytes(terminal.output).decode().split("kept box ")[1].split("\r\n")[0]
+    name = line.split(".")[0]
+    opened, deleted = line.split("Open: ")[1].split("  Delete: ")
+    assert shlex.split(opened) == [script, "open", name] and shlex.split(deleted) == [script, "delete", name], line
+
+
 def kept_for_review(rig, repo, terminal, name):
     """The box stays, stopped and named; no bundle and no ref stay on the Mac."""
     assert terminal.wait() == (1, True), bytes(terminal.output[-1500:])
@@ -252,6 +341,9 @@ def dirty_submodule_is_asked(rig):
     terminal.command("git init -q sub && git -C sub commit -qm s --allow-empty && git submodule --quiet add ./sub sub && "
                      "git config -f .gitmodules submodule.sub.ignore all && git add -A && git commit -qm sm && "
                      "echo x >sub/untracked")
+    # Without a real submodule, the untracked folder alone would raise the same question.
+    terminal.command("git ls-files -s sub | grep -q '^160000 ' && echo submodule-$((40+2))")
+    assert b"submodule-42" in terminal.output, bytes(terminal.output[-1500:])
     terminal.type("exit")
     terminal.expect("Uncommitted changes detected.")
     terminal.type("d")
@@ -412,17 +504,21 @@ def file_names_are_shown_harmless(rig):
     rig.gone(name)
 
 
-def killed_filter_leaves_a_usable_terminal(rig):
+def killed_filter_asks_and_leaves_a_usable_terminal(rig):
     repo = rig.repository()
     terminal, name = rig.session(repo)
     terminal.command("printf '\\033[?1049h\\033[?1000h'")
     line = next(l for l in processes().splitlines() if "box-guard tty -- container exec" in l and name in l)
     began = len(terminal.output)
     os.kill(int(line.split()[0]), signal.SIGKILL)
-    assert terminal.wait() == (0, True), "terminal settings or descriptor flags stayed changed"
+    # Git is clean: only the way the filter ended can raise the question.
+    terminal.expect("The session ended abnormally (status 137).")
+    terminal.expect("or keep it (k)?")
     reset = subprocess.check_output([box_rig.ROOT / "tools/box-guard/target/debug/box-guard", "reset"])
     assert reset in terminal.output[began:], "screen modes not reset"
-    rig.gone(name)
+    terminal.type("k")
+    assert terminal.wait() == (0, True), "terminal settings or descriptor flags stayed changed"
+    assert rig.state(name) == "stopped"
 
 
 def a_box_with_a_network_is_refused(rig):
@@ -442,9 +538,11 @@ def a_box_with_a_network_is_refused(rig):
 if __name__ == "__main__":
     box_rig.main([preflight, commit_comes_back, uncommitted_is_asked_and_open_finishes, side_branch_is_asked,
                   destroy_keeps_the_commits, closed_terminal_keeps_the_box, killed_script_keeps_the_box,
+                  running_box_refuses_delete_and_open, signal_to_the_launcher_alone_stops_the_session,
+                  failed_stop_or_delete_is_said, printed_commands_survive_a_space_in_the_path,
                   oversized_bundle_keeps_the_box, failed_import_keeps_the_box, broken_export_keeps_the_box,
                   taken_name_leaves_the_older_box_alone, dirty_submodule_is_asked, import_uses_no_user_settings,
                   unsupported_repositories_are_refused, unpacked_size_is_limited,
                   import_has_a_time_limit, sessions_do_not_mix, hostile_answers_are_asked_and_not_printed,
                   file_names_are_shown_harmless,
-                  killed_filter_leaves_a_usable_terminal, a_box_with_a_network_is_refused])
+                  killed_filter_asks_and_leaves_a_usable_terminal, a_box_with_a_network_is_refused])

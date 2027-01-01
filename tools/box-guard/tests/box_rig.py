@@ -313,6 +313,7 @@ exec {CONTAINER} exec -u 0 "$2" sh -c "$ABX_PLANT" </dev/null >/dev/null
         assert self.state(name) == "absent", ("box left behind", name)
         until(lambda: folder not in processes() and name not in processes(), "no process of the session", 5)
         assert not os.path.exists(folder), ("session folder left behind", os.listdir(folder))
+        assert not os.path.exists(folder + ".lock"), "lock file left behind"
         assert not list(Path("/tmp").glob(f"abx-stage.{name}.*")), "import stage left behind"
 
     def close(self):
@@ -321,6 +322,7 @@ exec {CONTAINER} exec -u 0 "$2" sh -c "$ABX_PLANT" </dev/null >/dev/null
         for name in self.mine():
             run(CONTAINER, "delete", "--force", name, check=False)
             shutil.rmtree("/tmp/abx." + name.removeprefix("abx-"), ignore_errors=True)
+            Path("/tmp/abx." + name.removeprefix("abx-") + ".lock").unlink(missing_ok=True)
         self.gateway.close()
         shutil.rmtree(self.work, ignore_errors=True)
 
