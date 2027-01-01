@@ -168,7 +168,7 @@ tools/box-guard/target/debug/box-guard reset > /dev/tty
 
 In isolated test terminals, omp accepts typing, redraws after resize and exits
 normally through the filter. Claude Code accepts typing in its main prompt, and
-two Ctrl-C presses end it with status 0.
+two quick Ctrl-C presses there end it with status 0.
 
 ## Gateway acceptance test
 
