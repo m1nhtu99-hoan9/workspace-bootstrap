@@ -29,4 +29,4 @@ git -C "$stage" "${safe[@]}" log -m --root --raw --no-renames --format= "$base..
         END { if (used > 65536) print "The list is cut at 64 KiB. Review the whole diff." }'
 git -C "$repo" "${safe[@]}" fetch -q --no-tags --no-write-fetch-head --no-recurse-submodules \
     "$stage" "refs/inbox/result:refs/sandboxes/$name" 2>&1 | printable >&2
-printf 'Imported. Review with:\n  git -C %q log -p --stat %s..refs/sandboxes/%s\n' "$repo" "$base" "$name"
+printf 'Imported. Review with:\n  git -C %q log -p --stat -m %s..refs/sandboxes/%s\n' "$repo" "$base" "$name"

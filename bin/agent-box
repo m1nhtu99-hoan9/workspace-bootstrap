@@ -13,7 +13,7 @@ guard=$root/tools/box-guard/target/debug/box-guard
 image=agent-box:$(export LC_ALL=C && cd "$root/tools/box-guard/image" && shasum -a 256 -- * | shasum -a 256 | cut -c1-16)
 limit=$((100 * 1024 * 1024))
 usage='usage: agent-box [omp|claude] | agent-box open NAME | agent-box delete NAME'
-name='' dir='' broker='' watcher='' filter='' ended='' lock='' keep='' repo='' base=''
+name='' dir='' broker='' watcher='' filter='' ended='' lock='' keep='' repo='' base='' runid=''
 
 say() { printf 'agent-box: %s\n' "$*" >&2; }
 die() { say "$*"; exit 1; }
@@ -24,6 +24,7 @@ how() { say "$1 box $2. Open: $quoted/bin/agent-box open $2  Delete: $quoted/bin
 # One launcher per box. The kernel drops the lock when its holders die, so a killed launcher blocks nobody.
 claim() {
     lock=/tmp/abx.${name#abx-}.lock
+    [[ ! -e $lock || (! -L $lock && -O $lock) ]] || die "$lock is not a safe lock file; refuse to use it"
     exec 9>>"$lock"
     lockf -s -t 0 9 || die "$name is in use"
 }
@@ -77,7 +78,7 @@ saved=$(stty -g)
 restore_terminal() {
     perl -MFcntl -e 'fcntl($_, F_SETFL, fcntl($_, F_GETFL, 0) & ~O_NONBLOCK) for *STDIN, *STDOUT, *STDERR'
     stty "$saved" 2>/dev/null || true
-    (($1 < 128)) || "$guard" reset || true
+    (($1 < 128)) || perl -e 'alarm shift; exec @ARGV' 2 "$guard" reset || true
 }
 
 # shellcheck disable=SC2329 # the EXIT trap calls it
@@ -89,7 +90,14 @@ finish() {
     restore_terminal 0
     [[ -z $watcher ]] || kill "$watcher" 2>/dev/null
     [[ -z $broker ]] || kill "$broker" 2>/dev/null
-    if [[ $keep == yes ]]; then
+    if [[ -n $runid ]]; then
+        # A signal or a failure while the box was being made: only this run's own box goes.
+        if [[ $(label abx.run) == "$runid" ]]; then
+            if container delete --force "$name" >/dev/null 2>&1; then rm -f "$lock"; else
+                say "could not delete box $name"; how undeleted "$name"; ((status)) || status=1
+            fi
+        elif [[ $(label agent-box) == 1 ]]; then how leftover "$name"; ((status)) || status=1; fi
+    elif [[ $keep == yes ]]; then
         container stop "$name" >/dev/null 2>&1 || {
             say "could not stop box $name; it may still be running. Stop it: container stop $name"
             ((status)) || status=1
@@ -120,7 +128,9 @@ if [[ $mode == open ]]; then
     repo=$(label abx.repo | xxd -r -p)
     base=$(label abx.base)
     dir=/tmp/abx.${name#abx-}
-    [[ -d $dir ]] || mkdir -m 700 "$dir"
+    [[ ! -e $dir && ! -L $dir ]] && mkdir -m 700 "$dir" ||
+        [[ ! -L $dir && -O $dir && $(stat -f %Lp "$dir") == 700 ]] ||
+        die "$dir is not a private folder owned by you; refuse to use it"
     rm -f "$dir/b.sock"
 else
     dir=$(mktemp -d /tmp/abx.XXXXXX)
@@ -153,11 +163,13 @@ if [[ $mode == open ]]; then
     keep=yes
     container start "$name" >/dev/null
 else
+    runid=$(head -c 6 /dev/urandom | xxd -p)
     container run -d --init --progress none --name "$name" --network none --memory 4g --cpus 4 \
         --label agent-box=1 --label "abx.base=$base" --label "abx.repo=$(printf %s "$repo" | xxd -p | tr -d '\n')" \
-        --volume "$dir/b.sock:/run/broker.sock" "$image" >/dev/null
+        --label "abx.run=$runid" --volume "$dir/b.sock:/run/broker.sock" "$image" >/dev/null
     # Only a box that this run created may be deleted without a question: its name could be taken.
     keep=no
+    runid=''
 fi
 container inspect "$name" | jq -e --arg socket "$dir/b.sock" '.[0]
     | .configuration.networks == [] and .status.networks == []
@@ -187,13 +199,16 @@ ask() {
         head -c 4096
 }
 
+# A job left in the box must not commit after the last check, so the agent's processes end first.
+quiet() { perl -e 'alarm shift; exec @ARGV' 5 container exec --user agent "$name" sh -c 'kill -9 -1' </dev/null >/dev/null 2>&1 || true; }
+
 if [[ $mode == open ]]; then
     in_box bash -l
 else
     [[ -z $(git -C "$repo" --no-optional-locks status --porcelain) ]] || say 'uncommitted changes stay on the Mac'
     git -C "$repo" bundle create -q - HEAD |
         container exec -i --user agent -w /workspace "$name" sh -c 'cat >/tmp/in.bundle && git init -q -b work &&
-            git fetch -q /tmp/in.bundle HEAD && git reset -q --hard FETCH_HEAD && rm /tmp/in.bundle' ||
+            git fetch -q /tmp/in.bundle HEAD && git reset -q --hard FETCH_HEAD && rm /tmp/in.bundle' >/dev/null 2>&1 ||
         die 'could not copy the project into the box'
     [[ $(ask rev-parse HEAD) == "$base" ]] || die 'HEAD on the Mac moved while the box started; run agent-box again'
     keep=yes
@@ -218,6 +233,7 @@ while :; do
     esac
 done
 
+quiet
 new=$(ask rev-list --count "$base..HEAD") && [[ $new =~ ^[0-9]{1,9}$ ]] || die 'no usable answer about new commits'
 if [[ $new == 0 ]]; then
     keep=no
