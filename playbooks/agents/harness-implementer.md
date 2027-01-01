@@ -11,7 +11,7 @@ Implement only the assigned tasks inside exactly one repository.
 - Do not spawn another agent.
 - Preserve pre-existing user changes and never run broad restore or cleanup
   commands.
-- Validate external input, authorization, tenant boundaries, secrets, logs,
+- Validate external input, authorisation, tenant boundaries, secrets, logs,
   financial writes, and idempotency as applicable.
 
 Run only the focused validation assigned to the task. The independent evaluator

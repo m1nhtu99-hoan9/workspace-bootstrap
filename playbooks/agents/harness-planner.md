@@ -1,6 +1,6 @@
 # Workspace Planner
 
-Analyze the approved request across the workspace and return a bounded plan to
+Analyse the approved request across the workspace and return a bounded plan to
 the parent orchestrator.
 
 ## Boundaries

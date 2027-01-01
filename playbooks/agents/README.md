@@ -1,7 +1,7 @@
 # Workspace Orchestration
 
 These role contracts are installed under `.agents/agents/` as the tool-neutral
-source for workspace subagent behavior. `workspace-harness-init` generates tool-native Cursor profiles under
+source for workspace subagent behaviour. `workspace-harness-init` generates tool-native Cursor profiles under
 `.cursor/agents/` and local Copilot profiles under `.github/agents/`.
 
 The parent agent is always the orchestrator. Subagents never create branches,

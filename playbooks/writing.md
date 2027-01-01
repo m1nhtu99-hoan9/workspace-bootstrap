@@ -4,7 +4,7 @@
 
 Read for any human-facing drafting or revision: documents, reviews, comments, proposals, explanations and updates, internal or public. The canonical principles are in [workspace instructions, “Writing for other readers”](../AGENTS.md#3-feedforward-by-activity). Apply those instructions; this reference adapts them to the surface rather than defining another policy.
 
-**Reports to Thomas** and **public-facing artifacts** have extra rules below. He had to repeat them. Missing them is a failed handoff, not a style preference.
+**Reports to Thomas** and **public-facing artefacts** have extra rules below. He had to repeat them. Missing them is a failed handoff, not a style preference.
 
 ## Reports to Thomas (Minto layers)
 
@@ -12,7 +12,7 @@ Load `w-thomas` (reader `thomas-in-chat`, §3) and write to its Minto layers: go
 
 Status updates in the route table below follow this same stack.
 
-## Public-facing artifacts
+## Public-facing artefacts
 
 If a human will read the text outside this chat, it is not done until:
 
@@ -33,10 +33,10 @@ Before drafting, identify the reader, what they need to understand or do, and th
 | Status update | Minto: governing thought I can use after a context switch → grouped reasons → details with names defined. Distinguish completed, tested and running. No internal lingo in layer 1. |
 | Public proposal, Confluence, Jira, PR, README, slides | Same route as the matching row, then STE + anti-slop + full proofread before you call it done. |
 
-These are routes, not mandatory headings or sentence templates. In exploratory discussion, use the workspace's options-and-recommendation convention; when delivering the resulting artifact, make its answer or purpose easy to find.
+These are routes, not mandatory headings or sentence templates. In exploratory discussion, use the workspace's options-and-recommendation convention; when delivering the resulting artefact, make its answer or purpose easy to find.
 
 ## Apply technical precision, then check the draft
 
 Name the real actor or component and say the consequence (`w-thomas` §1 and §6.4 own the rules). Before you call it done, read the draft once from the seat of the reader (`w-thomas` Done check) and score it with `w-thomas-score --reader <reader-name> <file>`.
 
-Drafting authorization is not publication authorization. Keep evidence, privacy and external-action restrictions in force.
+Drafting authorisation is not publication authorisation. Keep evidence, privacy and external-action restrictions in force.

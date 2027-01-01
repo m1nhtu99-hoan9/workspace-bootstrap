@@ -5,7 +5,7 @@
 
 ## Why this playbook exists
 
-Coding agents fail spikes in two opposite ways. When they rush, they leave broken scripts, stale caches, or passive benchmarks that corrupt the decision. When they optimize only the final number, they strip out the read-eval-print loop (REPL) exploration, mental models, and hands-on fun that help Thomas grow as an engineer.
+Coding agents fail spikes in two opposite ways. When they rush, they leave broken scripts, stale caches, or passive benchmarks that corrupt the decision. When they optimise only the final number, they strip out the read-eval-print loop (REPL) exploration, mental models, and hands-on fun that help Thomas grow as an engineer.
 
 Like `w-engineering-design`, this playbook is a **headless overlay**. It owns the experimental contract (mode, decision, validity, limiters, and promotion) and hands execution mechanics to neighbour skills (`poteto-mode`, language tools, and `w-thomas`) without dictating their internals.
 
@@ -24,13 +24,13 @@ A neighbour skill keeps full control of its own layer unless it breaks one of fo
 1. **Name the mode before code:** state whether the spike is learning, exploratory, or decision-driving before writing a line.
 2. **Active observation:** no performance or correctness claim stands on a passive run without checking errors, work done, and the limiter.
 3. **Reproducible instrument:** any spike whose numbers enter an ADR runs cold from repository-relative inputs with content-addressed caches and explicit cleanup.
-4. **Protect the learning space:** when Thomas is learning a stack or exploring data characteristics, keep the process legible and hands-on rather than hiding everything behind an opaque optimized output.
+4. **Protect the learning space:** when Thomas is learning a stack or exploring data characteristics, keep the process legible and hands-on rather than hiding everything behind an opaque optimised output.
 
 ## Three spike modes (pick one before writing a line)
 
-| Mode | Purpose | Speed vs rigor | Exit artifact |
+| Mode | Purpose | Speed vs rigour | Exit artefact |
 | --- | --- | --- | --- |
-| **Learning spike** | Build intuition from ground zero (new language, cloud primitive, or data shape via REPL) | Intuition first; small runnable steps Thomas can poke at and internalize | Working scratch examples + short mental-model notes |
+| **Learning spike** | Build intuition from ground zero (new language, cloud primitive, or data shape via REPL) | Intuition first; small runnable steps Thomas can poke at and internalise | Working scratch examples + short mental-model notes |
 | **Exploratory spike** | Map an unknown design space or compare 2–3 competing shapes cheaply | Speed first (`poteto-mode` `Prototype`); code quality does not matter | A direction choice + labelled throwaway scratch path |
 | **Decision-driving experiment** | Produce numbers or parity proofs that back an ADR, budget, or technology choice | Scientific rigor first; pre-registered and reproducible | A runnable spike folder + experiment record with decision rule, spread, and limiter |
 
@@ -48,8 +48,8 @@ Use this loop when Thomas is learning a stack from ground zero (such as Terrafor
 ## The Decision-Driving Experiment loop
 
 1. **Pre-register the decision.** Write five lines before coding: the question, Version A (baseline) versus Version B (candidate), the **primary metric** (practical significance threshold, `PS`, or Overall Evaluation Criterion), the **guardrail metrics** (memory footprint, tail latency, or schema fidelity), and what result would falsify the hypothesis.
-2. **Name the confounders up front.** List external factors that could skew A versus B: time, cache warmth, just-in-time (JIT) warmup, idle-host bias, extra refactors bundled into B, or stale artifacts. Control them by alternating runs (A, B, A, B), content-addressing caches by input and config digest, and keeping A and B on identical tuning settings.
-3. **Build an inspectable instrument.** Never auto-run on file load; expose `-main` or CLI flags with a fast `--fixtures-only` smoke path. Resolve paths relative to the repository, materialize temporary slices on demand, and clean up in `finally`. Assert output byte parity (SHA-256) and error counts on every trial. Buffer measurement samples in memory before writing to disk so observer I/O does not perturb timing. Bind spawned servers to loopback only and track process ancestry (`ppid` to `$$`) for cleanup.
+2. **Name the confounders up front.** List external factors that could skew A versus B: time, cache warmth, just-in-time (JIT) warmup, idle-host bias, extra refactors bundled into B, or stale artefacts. Control them by alternating runs (A, B, A, B), content-addressing caches by input and config digest, and keeping A and B on identical tuning settings.
+3. **Build an inspectable instrument.** Never auto-run on file load; expose `-main` or CLI flags with a fast `--fixtures-only` smoke path. Resolve paths relative to the repository, materialise temporary slices on demand, and clean up in `finally`. Assert output byte parity (SHA-256) and error counts on every trial. Buffer measurement samples in memory before writing to disk so observer I/O does not perturb timing. Bind spawned servers to loopback only and track process ancestry (`ppid` to `$$`) for cleanup.
 4. **Run actively, not passively.** Observe the system during steady state using profilers or counters (`Errors`, `Saturation`, `Utilization`) to identify the real limiter ("why not double?"). Apply Twyman's Law: treat any surprisingly huge speedup as a likely measurement bug until verified. Check Sample Ratio Mismatch when splitting traffic, and verify Gregg's six sanity questions: *Why not double? Was it tuned? Did it break limits? Did it error? Does it reproduce? Does it matter? Did it even happen?*
 5. **Report the distribution and test significance, not just the mean.** Use even trial counts for balanced `(A, B)` / `(B, A)` alternation, and report median, tail percentiles (p95 and p99), run count, range, and a bootstrap confidence interval or Mann-Whitney U test before claiming a real difference. Return a non-zero exit code when any contract guardrail fails. Keep raw zero counts visible (never clamp denominators to `1` before printing). Separate `observed` results from `reported` prior runs and `inferred` explanations.
 6. **Account for actual host physics (not just JVM warmup).** On CPython and Apple Silicon, CPU core migration (P-cores versus E-cores), thermal throttling, and cyclic garbage collection (`gc.disable()` during micro-loops) dominate variance more than JIT warmup. Match the runtime's real physics instead of copying JVM boilerplate onto Python.
@@ -59,7 +59,7 @@ Use this loop when Thomas is learning a stack from ground zero (such as Terrafor
 
 | Term | One-line meaning | Persistent source |
 | --- | --- | --- |
-| **Version A / Version B & experimental optimization** | Existing baseline (A) versus proposed change (B), extending from A/B tests to multi-armed bandits, response surface methodology, and Bayesian optimization. | Sweet, [*Experimentation for Engineers*](https://www.manning.com/books/experimentation-for-engineers) (Manning, 2023), Ch. 1–6 |
+| **Version A / Version B & experimental optimisation** | Existing baseline (A) versus proposed change (B), extending from A/B tests to multi-armed bandits, response surface methodology, and Bayesian optimisation. | Sweet, [*Experimentation for Engineers*](https://www.manning.com/books/experimentation-for-engineers) (Manning, 2023), Ch. 1–6 |
 | **Practical significance (`PS`) vs statistical significance (`z`)** | `PS` is the smallest improvement worth acting on; `z` checks that the delta exceeds random noise. | Sweet ([Manning](https://www.manning.com/books/experimentation-for-engineers)), Ch. 2 |
 | **Guardrail metrics, confounder bias & peeking** | Guardrails catch regressions early; bundling extra changes tests "B + confounder"; stopping early when `z` crosses threshold inflates false positives. | Sweet ([Manning](https://www.manning.com/books/experimentation-for-engineers)), Ch. 2, 7–8 |
 | **Twyman's Law, OEC & Sample Ratio Mismatch (SRM)** | "Any figure that looks interesting or different is usually wrong"; Overall Evaluation Criterion (OEC) captures long-term value; SRM flags broken traffic splits before analysis. | Kohavi, Tang, Xu, [*Trustworthy Online Controlled Experiments*](https://experimentguide.com/) (Cambridge, 2020) |
@@ -84,7 +84,7 @@ Use this loop when Thomas is learning a stack from ground zero (such as Terrafor
 - Compare an untuned default against a tuned candidate and claim the winner is the technology rather than the configuration.
 - Leave a decision-driving spike dependent on machine-local paths, unverified caches, or undocumented CLI aliases.
 - Force full decision-driving ceremony onto a 15-minute exploratory or learning spike.
-- Turn a learning session into silent auto-optimization that leaves Thomas with working output and zero new intuition.
+- Turn a learning session into silent auto-optimisation that leaves Thomas with working output and zero new intuition.
 
 ## How to grow this playbook
 

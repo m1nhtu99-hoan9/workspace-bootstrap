@@ -174,7 +174,7 @@ Not the same Ford as *Software Architecture: The Hard Parts* (Neal Ford). "Harne
   Source: Ford, Figure 2-1, as above. Use it when: The control rules something out before code exists. Typical misuse: Calling a blocking test a guard; in Ford's sense that is a check.
 - **Sensor** [G needs checking]: Feedback and descriptive: a reading taken after generation, such as observability or a profile.  
   Source: Ford, Figure 2-1, as above. Böckeler uses "sensor" for every feedback control, so name whose sense you mean. Use it when: The control informs after the agent acts. Typical misuse: Letting a sensor block a build.
-- **Check** [G needs checking]: Feedback and normative: a judgment after generation, such as a unit test, a linter, an assertion or a performance SLA.  
+- **Check** [G needs checking]: Feedback and normative: a judgement after generation, such as a unit test, a linter, an assertion or a performance SLA.  
   Source: Ford, Figure 2-1, as above. Use it when: The control passes or fails the result. Typical misuse: A check that rules nothing out.
 - **Specification (Ford's sense)** [G needs checking]: The normative harnesses, guards plus checks; "a specification is a harness with a judgment". Its value is what it rules out: "If it's not clear what a specification disallows, it's not a good specification."  
   Source: Ford, chapter 2 "Harness Engineering", as above. Use it when: Testing whether a rule, ADR or test earns its place. Typical misuse: Prose rules with no stated disallowed outcome.
@@ -515,7 +515,7 @@ Not the same Ford as *Software Architecture: The Hard Parts* (Neal Ford). "Harne
   Source: Barbara Minto, *The Pyramid Principle*; I did not re-read a publisher page this session. Use it when: Status, handoff, "what happened?", any report he must read after other work. Typical misuse: A diary of steps, or a conclusion buried under files and slang.
 - **ASD-STE100 (Simplified Technical English)** [G needs checking]: A controlled-language specification for technical documentation (ASD). Workspace public-facing drafts use a working subset: short sentences, one idea each, one term per meaning, active voice, names defined at first use. This is not the licensed dictionary.  
   Source: ASD-STE100, public description of the standard; spec body and dictionary not held here. Use it when: Text a human will read outside this chat. Typical misuse: Inventing STE rule numbers, or calling chat notes "STE-compliant".
-- **Humanizer** [G needs checking]: A de-slop / author-voice pass on public prose (plain English, complete sentences, neighboring-engineer reader). The pass is `w-thomas` §7, then pstack `unslop` as a second check; score the result with `w-thomas-score --reader <reader-name> <file>`. Never claim a skill ran unless it was loaded this session.  
+- **Humanizer** [G needs checking]: A de-slop / author-voice pass on public prose (plain English, complete sentences, neighbouring-engineer reader). The pass is `w-thomas` §7, then pstack `unslop` as a second check; score the result with `w-thomas-score --reader <reader-name> <file>`. Never claim a skill ran unless it was loaded this session.  
   Source: Thomas's steer (conversation, 2026-10-18). Use it when: After the STE pass on public-facing text. Typical misuse: Claiming the skill ran when it was not loaded.
 
 ## Entries that need checking (G)
