@@ -80,9 +80,8 @@ A `SIGKILL` leaves no opportunity for cleanup.
 After `SIGKILL`, terminal restoration belongs to the slice 3 start script.
 
 In isolated test terminals, omp accepts typing, redraws after resize and exits
-normally through the filter. Claude Code shows a readable onboarding screen
-and restores the terminal on exit. Typing in Claude Code's main prompt remains
-unproven because the empty configuration stops at the folder-trust question.
+normally through the filter. Claude Code accepts typing in its main prompt,
+and two Ctrl-C presses end it with status 0.
 
 ## Gateway acceptance test
 

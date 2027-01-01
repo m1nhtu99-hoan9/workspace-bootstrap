@@ -266,6 +266,6 @@ The prototype stays available as a private backup; most of its tests can also te
 ## Revisit when
 
 - A maintained open-source tool runs several agents in a VM and refreshes their logins on the Mac.
-- Custom code passes 1,200 lines, counted over all files without tests. Then stop and compare tools again. The earlier v0.1 estimate of 440 to 490 lines was wrong: Rust source alone has 1,260 formatted lines before slice 3. Comparison with ready-made tools is running. Thomas decides whether the custom implementation continues.
+- Custom code passes 1,200 lines, counted over all files without tests. Then stop and compare tools again. The earlier v0.1 estimate of 440 to 490 lines was wrong: Rust source alone has 1,260 formatted lines before slice 3. The comparison on 2027-01-01 put the same hostile input through tmux 3.8b and Caddy 2.11.9. tmux passed every screen case, but it loses the terminal's own scrollback and the exit status. Caddy passed no forbidden path, but it has no limit for answers or connections and accepts some malformed requests. Whether to replace one part is my decision, and it is still open.
 - I lose a commit that a branch still held, even once, or lose uncommitted work more than twice.
 - Apple's `container` changes how `--network none` or socket mounts work.
