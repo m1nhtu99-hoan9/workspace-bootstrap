@@ -56,7 +56,7 @@ fn signals_interrupt_both_backpressure_directions() {
 }
 
 #[test]
-fn upstream_token_never_enters_terminal_child_environment() {
+fn terminal_child_gets_no_upstream_token_or_extra_terminal_descriptor() {
     let status = Command::new("python3")
         .args(["tests/pty.py", "env", env!("CARGO_BIN_EXE_box-guard")])
         .status()

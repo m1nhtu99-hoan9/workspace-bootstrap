@@ -10,6 +10,12 @@ import sys
 import termios
 import time
 
+RESET = (
+    b"\x1b7\x1b[?1049l\x1b[?1049h\x1b[<8u\x1b[0m\x1b[?1049l\x1b[<8u"
+    b"\x1b[r\x1b8\x1b[?1;12;1000;1002;1003;1004;1006;1015;1016;2004l"
+    b"\x1b>\x1b[?7;25h\x1b[0 q\x1b[0m\x1b[?2026l"
+)
+
 
 def run(command, action, expected, env=None):
     master, slave = os.openpty()
@@ -50,7 +56,7 @@ def run(command, action, expected, env=None):
         original[3] &= ~getattr(termios, "PENDIN", 0)
         assert restored == original, "terminal attributes were not restored"
         assert fcntl.fcntl(slave, fcntl.F_GETFL) == original_flags, "terminal flags were not restored"
-        assert b"\x1b[?7;25h" in output, "terminal display modes were not reset"
+        assert RESET in output, "terminal display modes were not reset"
         for pid in re.findall(rb"ready pid=(\d+)", output):
             try:
                 os.kill(int(pid), 0)
@@ -72,12 +78,20 @@ def main():
         run([executable, "--exact", "tty::tests::panic_child", "--ignored", "--nocapture"], lambda p, m, until: until(b"about-to-panic"), 101)
         return
     if mode == "env":
-        code = 'import os; assert "UPSTREAM_TOKEN" not in os.environ; print("environment-clean", flush=True)'
+        code = '''
+import os
+assert "UPSTREAM_TOKEN" not in os.environ
+assert all(os.isatty(fd) for fd in range(3))
+assert not any(os.isatty(fd) for fd in range(3, 256)), "child inherited an extra terminal descriptor"
+print("environment-clean", flush=True)
+'''
         run([executable, "tty", "--", sys.executable, "-u", "-c", code],
             lambda process, master, until: until(b"environment-clean"), 0,
             env=os.environ | {"UPSTREAM_TOKEN": "must-not-reach-child"})
-        print("PTY: upstream token excluded from child environment")
+        print("PTY: no upstream token or extra terminal descriptor in child")
         return
+    reset = subprocess.run([executable, "reset"], capture_output=True, timeout=2)
+    assert reset.returncode == 0 and reset.stdout == RESET and not reset.stderr
     child = '''import os, signal, sys
 signal.signal(signal.SIGINT, lambda *_: sys.exit(23))
 signal.signal(signal.SIGWINCH, lambda *_: print("size=%dx%d" % (os.get_terminal_size().lines, os.get_terminal_size().columns), flush=True))

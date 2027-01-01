@@ -13,13 +13,14 @@ use std::{
 use vte::{Params, Parser, Perform};
 
 const MODES: &[u16] = &[
-    1, 7, 12, 25, 47, 1000, 1002, 1003, 1004, 1006, 1015, 1016, 1047, 1048, 1049, 2004, 2026,
+    1, 7, 12, 25, 1000, 1002, 1003, 1004, 1006, 1015, 1016, 1049, 2004, 2026,
 ];
+// Ghostty restores the saved cursor on 1049l even if the main screen is active.
+// Revisit the alternate screen to clear its separate keyboard stack even after a normal exit.
 const RESET: &[u8] = concat!(
-    "\x1b[=0u\x1b[<u",
-    "\x1b[?1;7;12;47;1000;1002;1003;1004;1006l",
-    "\x1b[?1015;1016;1047;1048;1049;2004;2026l",
-    "\x1b[?7;25h\x1b[0 q\x1b[0m",
+    "\x1b7\x1b[?1049l\x1b[?1049h\x1b[<8u\x1b[0m\x1b[?1049l\x1b[<8u",
+    "\x1b[r\x1b8\x1b[?1;12;1000;1002;1003;1004;1006;1015;1016;2004l",
+    "\x1b>\x1b[?7;25h\x1b[0 q\x1b[0m\x1b[?2026l",
 )
 .as_bytes();
 const PENDING_BYTES: usize = 64 * 1024;
@@ -404,13 +405,15 @@ fn open_pty() -> io::Result<(File, File)> {
     }
     // SAFETY: successful openpty returned two uniquely owned descriptors, transferred to File.
     let (master, slave) = unsafe { (File::from_raw_fd(master), File::from_raw_fd(slave)) };
-    // SAFETY: fcntl changes only the owned PTY master's flags.
+    // SAFETY: fcntl changes only the flags of the two owned PTY descriptors.
     unsafe {
-        check(libc::fcntl(
-            master.as_raw_fd(),
-            libc::F_SETFD,
-            libc::FD_CLOEXEC,
-        ))?;
+        for file in [&master, &slave] {
+            check(libc::fcntl(
+                file.as_raw_fd(),
+                libc::F_SETFD,
+                libc::FD_CLOEXEC,
+            ))?;
+        }
         check(libc::fcntl(
             master.as_raw_fd(),
             libc::F_SETFL,
@@ -613,6 +616,11 @@ impl Relay {
             }
         }
     }
+}
+
+pub fn reset() -> io::Result<i32> {
+    io::stdout().lock().write_all(RESET)?;
+    Ok(0)
 }
 
 pub fn run(args: &[OsString]) -> io::Result<i32> {

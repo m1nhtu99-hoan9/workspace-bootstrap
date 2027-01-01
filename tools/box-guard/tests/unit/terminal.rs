@@ -64,6 +64,10 @@ fn terminal_queries_and_unknown_commands_never_pass() {
         "\x1b[5i",
         "\x1b[?9999h",
         "\x1b[?25;9999h",
+        "\x1b[?47h",
+        "\x1b[?1047h",
+        "\x1b[?1048h",
+        "\x1b[?2048h",
         "\x1b[7 q",
         "\x1bZ",
         "\x1bc",
@@ -154,6 +158,114 @@ fn unfinished_and_endless_sequences_use_bounded_storage() {
     split(b"\x1b]52;c;payload\x18visible", b"visible");
     split(b"\x1b[999999999999999999999999m", b"\x1b[65535m");
 }
+#[derive(Default)]
+struct Display {
+    active: usize,
+    cursor: [(u16, u16); 2],
+    saved: [((u16, u16), u16); 2],
+    color: [u16; 2],
+    keys: [[u16; 8]; 2],
+    key_index: [usize; 2],
+    margins: (u16, u16),
+    keypad: bool,
+    modes: std::collections::BTreeSet<u16>,
+    cursor_style: u16,
+}
+
+impl Perform for Display {
+    fn esc_dispatch(&mut self, _: &[u8], _: bool, byte: u8) {
+        let active = self.active;
+        match byte {
+            b'7' => self.saved[active] = (self.cursor[active], self.color[active]),
+            b'8' => (self.cursor[active], self.color[active]) = self.saved[active],
+            b'=' | b'>' => self.keypad = byte == b'=',
+            _ => unreachable!(),
+        }
+    }
+
+    fn csi_dispatch(&mut self, params: &Params, kind: &[u8], _: bool, action: char) {
+        let active = self.active;
+        let mut values = params.iter().flatten().copied();
+        let n = values.next().unwrap_or(0);
+        match (kind, action) {
+            (b"?", 'h' | 'l') => {
+                for mode in std::iter::once(n).chain(values) {
+                    match (mode, action) {
+                        (1049, 'h') => {
+                            self.esc_dispatch(b"", false, b'7');
+                            self.active = 1;
+                            self.cursor[1] = self.cursor[0];
+                            self.color[1] = self.color[0];
+                        }
+                        (1049, 'l') => {
+                            self.active = 0;
+                            self.esc_dispatch(b"", false, b'8');
+                        }
+                        (_, 'h') => {
+                            self.modes.insert(mode);
+                        }
+                        _ => {
+                            self.modes.remove(&mode);
+                        }
+                    }
+                }
+            }
+            (b"", 'H') => self.cursor[active] = (n, values.next().unwrap()),
+            (b"", 'r') => {
+                self.margins = (n.max(1), values.next().unwrap_or(24));
+                self.cursor[active] = (1, 1);
+            }
+            (b"", 'm') => self.color[active] = n,
+            (b" ", 'q') => self.cursor_style = n,
+            (b"=", 'u') => self.keys[active][self.key_index[active]] = n,
+            (b">", 'u') => {
+                self.key_index[active] = (self.key_index[active] + 1) % 8;
+                self.keys[active][self.key_index[active]] = n;
+            }
+            (b"<", 'u') => {
+                for _ in 0..n.max(1).min(8) {
+                    self.keys[active][self.key_index[active]] = 0;
+                    self.key_index[active] = (self.key_index[active] + 7) % 8;
+                }
+            }
+            _ => unreachable!(),
+        }
+    }
+}
+
+#[test]
+fn reset_restores_the_main_cursor_and_clears_both_screens_keyboard_modes() {
+    for alternate in [b"".as_slice(), b"\x1b[?1049h", b"\x1b[?1049h\x1b[?1049l"] {
+        let mut parser = Parser::new();
+        let mut display = Display::default();
+        // Seed the inactive screen too: a prior program may have left it dirty.
+        for enter in [b"\x1b[?1049h".as_slice(), b"\x1b[?1049l"] {
+            parser.advance(&mut display, enter);
+            for _ in 0..8 {
+                parser.advance(&mut display, b"\x1b[>31u");
+            }
+        }
+        parser.advance(&mut display, b"\x1b[2;3H\x1b7\x1b[9;11H\x1b[31m");
+        parser.advance(&mut display, alternate);
+        parser.advance(
+            &mut display,
+            b"\x1b[3;6r\x1b[9;11H\x1b[32m\x1b=\x1b[6 q\x1b[?1;12;1000;1002;1003;1004;1006;1015;1016;2004;2026h",
+        );
+        if display.active == 1 {
+            parser.advance(&mut display, b"\x1b[4;5H");
+        }
+        parser.advance(&mut display, RESET);
+        assert_eq!(display.active, 0);
+        assert_eq!(display.cursor[0], (9, 11));
+        assert_eq!(display.keys, [[0; 8]; 2]);
+        assert_eq!(display.margins, (1, 24));
+        assert!(!display.keypad);
+        assert_eq!(display.color, [0; 2]);
+        assert_eq!(display.cursor_style, 0);
+        assert_eq!(display.modes, [7, 25].into());
+    }
+}
+
 #[test]
 #[ignore = "called in an isolated pseudo-terminal by panic_restores_terminal"]
 fn panic_child() {
