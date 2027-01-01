@@ -150,10 +150,10 @@ def run_nvim_suite(env: dict[str, str], domain: str | None, keys_json: Path) -> 
     A file that runs for 60 s is killed with all it started, so no child Neovim stays behind.
     Seconds per file always print; above 5 s (8 s when CI=true) they warn, never fail.
     """
-    # Only the nav tests read the manifest fixture: here a broken manifest fails this suite, and the others still report.
-    if domain in (None, "nav"):
-        if err := write_keys_fixture(keys_json):
-            return 1, err
+    # Only test_nav.lua reads the manifest fixture: a broken or stale manifest fails that one file,
+    # and the other areas still run and report.
+    fixture_err = write_keys_fixture(keys_json) if domain in (None, "nav") else None
+    if domain in (None, "nav") and not fixture_err:
         env = env | {"CHECK_KEYS_JSON": str(keys_json)}
     files = sorted((ROOT / "tests/nvim").glob("test_*.lua"))
     if domain is not None:
@@ -162,6 +162,8 @@ def run_nvim_suite(env: dict[str, str], domain: str | None, keys_json: Path) -> 
             return 1, f"nvim: no test file for area {domain!r}"
 
     def one(f: Path) -> tuple[str, int, float, str]:
+        if f.name == "test_nav.lua" and fixture_err:
+            return f.name, 1, 0.0, fixture_err
         with tempfile.TemporaryDirectory(prefix="nvim-") as td:
             cmd = ["nvim", "--headless", "--noplugin", "-u", str(ROOT / "scripts/minitest.lua")]
             pen = env | OFFLINE | {"CHECK_SPEC": str(f), "CHECK_SANDBOX": td}
