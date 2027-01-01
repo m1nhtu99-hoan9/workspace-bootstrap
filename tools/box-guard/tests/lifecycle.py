@@ -598,33 +598,36 @@ def open_refuses_a_planted_folder_or_lock(rig):
     os.unlink(folder + ".lock")  # a kept box leaves its lock file behind, unlocked
     planted = rig.work / "planted"
     planted.mkdir()
-    (planted / "lock").write_text("")
+    planted.chmod(0o700)  # only the symlink is at fault in the first case
+    # A symlink in the place of the box folder must not be followed.
+    os.symlink(planted, folder)
+    opened = rig.terminal(repo, "open", name)
+    assert opened.wait(20)[0] == 1 and b"refuse" in opened.output, bytes(opened.output[-400:])
+    assert os.listdir(planted) == [] and rig.state(name) == "stopped", os.listdir(planted)
+    os.unlink(folder)
+    # A real folder with the wrong mode is refused as well.
+    os.mkdir(folder, 0o755)
+    opened = rig.terminal(repo, "open", name)
+    assert opened.wait(20)[0] == 1 and b"refuse" in opened.output, bytes(opened.output[-400:])
+    assert os.listdir(folder) == [] and rig.state(name) == "stopped", os.listdir(folder)
+    os.rmdir(folder)
     # A planted lock file is refused before anything is written through it.
+    (planted / "lock").write_text("")
     os.symlink(planted / "lock", folder + ".lock")
     opened = rig.terminal(repo, "open", name)
     assert opened.wait(20)[0] == 1 and b"refuse" in opened.output, bytes(opened.output[-400:])
     assert rig.state(name) == "stopped"
     os.unlink(folder + ".lock")
-    # A symlink or a too-open folder in the place of the box folder is refused.
-    for mode in (0o700, 0o755):
-        os.symlink(planted, folder)
-        planted.chmod(mode)
-        opened = rig.terminal(repo, "open", name)
-        assert opened.wait(20)[0] == 1 and b"refuse" in opened.output, bytes(opened.output[-400:])
-        assert os.listdir(planted) == ["lock"] and rig.state(name) == "stopped", os.listdir(planted)
-        os.unlink(folder)
     delete = subprocess.run([AGENT_BOX, "delete", name], env=rig.env, capture_output=True, timeout=30)
     assert delete.returncode == 0 and rig.state(name) == "absent", delete.stderr
 
 
 def a_job_that_commits_after_the_check_is_stopped_first(rig):
-    # The final count must run after the session's writers are stopped: the planted `git`
-    # answers only when the job of the session is gone.
+    # Every status check must run after the session's writers are stopped: the planted
+    # `git` fails while the job of the session is alive, and answers once it is gone.
     plant = box_rig.SHELL_AGENT + """
 cat >/usr/local/bin/git <<'EOF'
 #!/bin/sh
-[ "$1 $2" != "rev-list --count" ] && exec /usr/bin/git "$@"
-[ "$3" = "--branches" ] && exec /usr/bin/git "$@"
 kill -0 "$(cat /tmp/job.pid 2>/dev/null)" 2>/dev/null && exit 1
 exec /usr/bin/git "$@"
 EOF
