@@ -87,10 +87,19 @@ fn all_control_strings_are_dropped_with_each_ending() {
             b"arbitrary",
         ] {
             for ending in [&b"\x07"[..], b"\x1b\\", b"\x18", b"\x1a", b""] {
+                if ending == b"\x07" && introducer != b']' {
+                    continue;
+                }
+                let expected = if ending.is_empty() {
+                    &b""[..]
+                } else {
+                    b"visible"
+                };
                 let mut seq = vec![27, introducer];
                 seq.extend(payload);
                 seq.extend(ending);
-                split(&seq, b"");
+                seq.extend(expected);
+                split(&seq, expected);
                 let mut c1 = vec![introducer + 64];
                 c1.extend(payload);
                 c1.extend(if ending == b"\x1b\\" {
@@ -98,11 +107,13 @@ fn all_control_strings_are_dropped_with_each_ending() {
                 } else {
                     ending
                 });
-                split(&c1, b"");
+                c1.extend(expected);
+                split(&c1, expected);
                 let mut encoded = vec![0xc2, introducer + 64];
                 encoded.extend(payload);
                 encoded.extend(ending);
-                split(&encoded, b"");
+                encoded.extend(expected);
+                split(&encoded, expected);
             }
         }
     }
@@ -300,6 +311,37 @@ fn bell_is_allowed_only_outside_control_strings() {
             split(&input, b"visible");
         }
     }
+}
+
+#[test]
+fn input_short_read_keeps_the_remainder_pollable() {
+    let mut child = Command::new(std::env::current_exe().unwrap())
+        .args(["--exact", "tty::tests::input_short_read_child", "--ignored"])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    let mut stdin = child.stdin.take().unwrap();
+    stdin.write_all(&[b'x'; 8192]).unwrap();
+    let output = child.wait_with_output().unwrap();
+    assert!(output.status.success(), "{output:?}");
+}
+
+#[test]
+#[ignore = "called with an open input pipe by input_short_read_keeps_the_remainder_pollable"]
+fn input_short_read_child() {
+    let mut pending = VecDeque::from(vec![0; PENDING_BYTES - 1]);
+    let mut bytes = [0; READ_BYTES];
+    assert!(read_stdin(&mut pending, &mut bytes).unwrap());
+    let mut poll = libc::pollfd {
+        fd: 0,
+        events: libc::POLLIN,
+        revents: 0,
+    };
+    // SAFETY: poll borrows one initialised descriptor.
+    assert_eq!(unsafe { libc::poll(&mut poll, 1, 0) }, 1);
+    assert_ne!(poll.revents & libc::POLLIN, 0);
 }
 
 #[test]

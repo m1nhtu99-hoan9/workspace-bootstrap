@@ -492,6 +492,12 @@ fn read_pending(
     }
 }
 
+fn read_stdin(pending: &mut VecDeque<u8>, bytes: &mut [u8]) -> io::Result<bool> {
+    // SAFETY: descriptor 0 stays open; ManuallyDrop prevents File from closing it.
+    let mut stdin = std::mem::ManuallyDrop::new(unsafe { File::from_raw_fd(0) });
+    read_pending(&mut *stdin, pending, bytes)
+}
+
 struct Relay {
     master: File,
     child: Process,
@@ -541,12 +547,6 @@ impl Relay {
         ]
     }
 
-    fn read_input(&mut self, bytes: &mut [u8]) -> io::Result<bool> {
-        // SAFETY: descriptor 0 stays open; ManuallyDrop prevents File from closing it.
-        let mut stdin = std::mem::ManuallyDrop::new(unsafe { File::from_raw_fd(0) });
-        read_pending(&mut *stdin, &mut self.input, bytes)
-    }
-
     fn read_output(&mut self, bytes: &mut [u8]) -> io::Result<()> {
         match self.master.read(bytes) {
             Ok(0) => self.master_closed = true,
@@ -585,7 +585,7 @@ impl Relay {
             if STOP.load(Ordering::Relaxed) != 0 {
                 continue;
             }
-            if polls[0].revents != 0 && !self.read_input(&mut bytes)? {
+            if polls[0].revents != 0 && !read_stdin(&mut self.input, &mut bytes)? {
                 return Ok(2);
             }
             if polls[1].revents & (libc::POLLIN | libc::POLLHUP | libc::POLLERR) != 0

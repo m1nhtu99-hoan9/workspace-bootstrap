@@ -143,10 +143,13 @@ def main():
                 self.send_response(200)
                 self.send_header("Content-Type", "text/event-stream")
                 event = b"response.completed" if self.path == "/v1/responses" else b"message_stop"
-                if mode[0] == "error":
+                target = "responses" if self.path == "/v1/responses" else "messages"
+                if mode[0] == "error-" + target:
                     event = b"error"
+                if mode[0] == "incomplete" and target == "responses":
+                    event = b"response.incomplete"
                 data = b"event: " + event + b"\ndata: {}\n\n"
-                self.send_header("Content-Length", str(len(data) + (10 if mode[0] == "truncated" else 0)))
+                self.send_header("Content-Length", str(len(data) + (10 if mode[0] == "truncated-" + target else 0)))
                 self.end_headers()
                 self.wfile.write(data)
                 self.close_connection = True
@@ -159,7 +162,10 @@ def main():
             assert result.returncode == 0, (result.returncode, result.stdout, result.stderr)
             assert [(p, v["model"]) for p, v, _ in records] == [("/v1/responses", "test-other"), ("/v1/messages?beta=true", "test-claude")]
             assert all(v["stream"] for _, v, _ in records)
-            for failure in ["error", "truncated"]:
+            mode[0] = "incomplete"
+            result = subprocess.run(["bash", "tests/gateway.sh"], env=ENV | {"BOX_GUARD_BIN": BINARY, "GATEWAY_UPSTREAM": "127.0.0.1:%d" % gateway.server_port, "GATEWAY_OTHER_MODEL": "test-other", "GATEWAY_CLAUDE_MODEL": "test-claude"}, capture_output=True, timeout=4)
+            assert result.returncode == 0, (result.stdout, result.stderr)
+            for failure in ["error-responses", "error-messages", "truncated-responses", "truncated-messages"]:
                 mode[0] = failure
                 result = subprocess.run(["bash", "tests/gateway.sh"], env=ENV | {"BOX_GUARD_BIN": BINARY, "GATEWAY_UPSTREAM": "127.0.0.1:%d" % gateway.server_port, "GATEWAY_OTHER_MODEL": "test-other", "GATEWAY_CLAUDE_MODEL": "test-claude"}, capture_output=True, timeout=4)
                 assert result.returncode != 0, failure

@@ -466,10 +466,10 @@ fn forward(
         if !sent.is_finished() {
             let _ = upstream.get_ref().socket.shutdown(Shutdown::Write);
         }
-        let sent = sent
+        let _ = sent
             .join()
             .map_err(|_| io::Error::other("upload thread panicked"))?;
-        result.map_err(|error| sent.err().unwrap_or(error))
+        result
     })
 }
 

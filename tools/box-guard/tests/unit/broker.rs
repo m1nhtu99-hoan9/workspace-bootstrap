@@ -420,6 +420,29 @@ fn early_gateway_refusal_reaches_client_when_request_write_stalls() {
 }
 
 #[test]
+fn stalled_upload_still_reports_upstream_timeout() {
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let mut config = local(&listener, "authorization");
+    config.upstream_idle = Duration::from_millis(100);
+    let (release, wait) = mpsc::channel();
+    let upstream = thread::spawn(move || {
+        let (connection, _) = listener.accept().unwrap();
+        let mut connection = BufReader::new(connection);
+        head(&mut connection).unwrap();
+        wait.recv_timeout(Duration::from_secs(2)).unwrap();
+    });
+    let mut raw = request("/v1/messages", "Content-Length: 16777216\r\n", b"");
+    raw.resize(raw.len() + BODY, b'x');
+    let (mut connection, worker) = client(config, &raw);
+    let mut response = String::new();
+    connection.read_to_string(&mut response).unwrap();
+    release.send(()).unwrap();
+    worker.join().unwrap();
+    upstream.join().unwrap();
+    assert!(response.starts_with("HTTP/1.1 504"), "{response:?}");
+}
+
+#[test]
 fn expired_deadline_still_sends_a_failure_response() {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let config = local(&listener, "authorization");

@@ -130,7 +130,7 @@ Not shown: the bundle that brings the project in, and the omp auth broker that r
 
 | Part | Job | Size |
 |---|---|---|
-| `box-guard broker` | Accepts three API paths, limits the size of each request and answer, replaces the fake key with the real token | 1,308 default-formatted source lines with `tty` and `main`. The 300 to 350 estimate was wrong. No `unsafe` in the broker |
+| `box-guard broker` | Accepts three API paths, limits the size of each request and answer, replaces the fake key with the real token | 1,351 default-formatted source lines with `tty` and `main`. The 300 to 350 estimate was wrong. No `unsafe` in the broker |
 | `box-guard tty` | Passes on only known screen codes, so the box cannot write my clipboard | see above |
 | Shell scripts | Start the box, import the work, run `socat` | about 105 lines |
 | Image and model settings | Fixed versions of the agents and tools | about 35 lines |

@@ -49,9 +49,9 @@ with tempfile.TemporaryDirectory(prefix="box-guard-gateway-") as folder:
                     count += len(line)
                     if line.startswith(b"event:"):
                         event = line[6:].strip()
-                        if event in (b"error", b"response.failed", b"response.incomplete"):
+                        if event in (b"error", b"response.failed"):
                             sys.exit("Gateway probe: the model stream reported an error.")
-                        complete |= event == expected
+                        complete |= event == expected or (api == "/v1/responses" and event == b"response.incomplete")
                 if length is not None and count != length:
                     sys.exit("Gateway probe: the model answer was truncated.")
                 if not complete:
