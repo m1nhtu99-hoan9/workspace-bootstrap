@@ -32,7 +32,9 @@ When the agent ends with uncommitted changes or commits only on other branches,
 choose a shell in the box, destroy the box, or keep it. Destroy still brings back
 the commits on the box's branch first. You get the same choice when a signal
 ends the screen filter or `container exec` with exit status 128 or higher,
-even if Git is clean.
+even if Git is clean. Before the final check, the script stops the agent
+user's processes in the box, so a job left by the session cannot commit
+after the check.
 
 New commits on the box's branch arrive as `refs/sandboxes/<name>`. For review,
 you get a list of every changed file and the review command. The list is cut
@@ -43,16 +45,21 @@ at 64 KiB. Your branches, index, working tree and settings stay as they are.
 A box with new commits goes only after the import worked. A box with no new
 commits is deleted without an import. A closed terminal or a killed script
 leaves the box in place. A `TERM` or `HUP` signal to the script stops the
-session and keeps the box.
+session and keeps the box. A signal while the box is being made deletes the
+box again, but only one that this run created; an older box that took the
+name stays and is named.
 
 An export over 100 MiB, a broken export or a failed import also leaves the box
-in place. An import can fail, for example, when it exceeds 400 MiB unpacked
-or 60 seconds of CPU time for one Git step.
+in place. An import can fail, for example, when the returned commits exceed
+400 MiB unpacked; other objects of the bundle stay in the temporary copy,
+which the import deletes. It can also fail after 60 seconds of CPU time for
+one Git step.
 
 The next start names the kept box. Run `agent-box open NAME` to open a shell in
 the box. The session ends in the same way. Run `agent-box delete NAME` to
 remove the box. While one `agent-box` uses a box, another refuses `open` and
-`delete`. It says the box is in use.
+`delete`. It says the box is in use. Both also refuse a lock file or a folder
+under `/tmp` that is not a private file owned by you.
 
 If the box cannot be stopped or deleted, the script says so. It prints the box
 name and commands to recover. It exits with a status other than 0.
@@ -63,6 +70,8 @@ name and commands to recover. It exits with a status other than 0.
 - A failure of `box-guard` or of `container exec` with an exit status below 128 looks like the agent ending.
 - A shell in the box whose last command ended by a signal, for example after `Ctrl-C`, passes that status on, so you get the question.
 - A `git status` answer made only of null (NUL) bytes reads as a clean box.
+- The terminal reset at the end is best effort and bounded: a stalled terminal delays it by at most two seconds.
+- When the copy of the project into the box fails, the script prints only its own message; the box's error text is dropped.
 - A stash in the box is deleted without a question. Commit the work on a branch first.
   [Decision 0001](../../docs/decisions/0001-run-coding-agents-in-a-box-without-a-network.md#consequences) accepts this loss.
 - A `url.*.insteadOf` setting in the repository itself that matches `/tmp` makes the import fail. The box stays. Remove the setting and run `agent-box open`.
