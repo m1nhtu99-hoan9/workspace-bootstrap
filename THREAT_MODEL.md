@@ -69,7 +69,7 @@ omp on the Mac is trusted and pinned: it is already installed for trusted work a
 | Item | Planned value | State |
 |---|---|---|
 | Virtual machine | Apple `container` 1.8.0, `--network none` | Installed, tested with the prototype |
-| `localhost` isolation | [`localhost.sh`](tools/box-guard/tests/localhost.sh) checks for a Colima connection, no connection from the box, and a final reply from the Mac's loopback listener. It creates and deletes a separate Colima profile | **Requires verification** |
+| `localhost` isolation | [`localhost.sh`](tools/box-guard/tests/localhost.sh) checks for a Colima connection, no connection from the box, and a final reply from the Mac's loopback listener. It creates and deletes a separate Colima profile | **Passed twice on the test Mac; TERM tested during Colima start and both probes** |
 | `box-guard` build | Rust `1.96.0` with the `minimal` profile. Exact pins for `vte` `0.15.0`, `libc` `0.2.192` and `httparse` `1.10.1`. Use the committed `Cargo.lock` and `cargo build --locked`. `libc` and `httparse` run build scripts. Review changes to `Cargo.lock` by hand | **Skeleton only** |
 | `unsafe` code | None in `broker.rs`, enforced by `#![forbid(unsafe_code)]` | **Not built** |
 | API paths in the broker | `/v1/messages`, `/v1/responses` and `/v1/chat/completions`. Not `/v1/pi/stream` or `/v1/tunnel`, and no `Upgrade` header | **Not built** |

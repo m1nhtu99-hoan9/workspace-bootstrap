@@ -17,33 +17,55 @@ name=box-guard-localhost-$$
 profile=bg-$(python3 -c 'import secrets; print(secrets.token_hex(5))')
 listener='' docker_socket='' owned='' apple_started='' child='' watchdog='' result='' error=''
 probe_docker() { env -u DOCKER_CONTEXT docker --host "$docker_socket" "$@"; }
+wait_group() {
+    python3 -c 'import os, sys, time
+group = int(sys.argv[1])
+for _ in range(50):
+    try:
+        os.killpg(group, 0)
+    except ProcessLookupError:
+        sys.exit(0)
+    time.sleep(0.1)
+sys.exit(1)' "$1"
+}
 run_timed() {
     local seconds=$1 output=$2 status
     shift 2
-    "$@" >"$output" 2>&1 &
+    python3 -c 'import os, sys; os.setsid(); os.execvp(sys.argv[1], sys.argv[1:])' "$@" >"$output" 2>&1 &
     child=$!
     python3 -c 'import os, signal, sys, time
 time.sleep(int(sys.argv[2]))
 try:
     open(sys.argv[3], "w").close()
-    os.kill(int(sys.argv[1]), signal.SIGTERM)
+    os.killpg(int(sys.argv[1]), signal.SIGTERM)
     time.sleep(2)
-    os.kill(int(sys.argv[1]), signal.SIGKILL)
+    os.killpg(int(sys.argv[1]), signal.SIGKILL)
 except ProcessLookupError:
     pass' "$child" "$seconds" "$output.timeout" &
     watchdog=$!
     if wait "$child"; then status=0; else status=$?; fi
     kill "$watchdog" 2>/dev/null || :
     wait "$watchdog" 2>/dev/null || :
-    child='' watchdog=''
-    [[ ! -e $output.timeout ]] || status=1
+    if [[ -e $output.timeout ]]; then
+        kill -KILL -- "-$child" 2>/dev/null || :
+        status=1
+        if wait_group "$child"; then child=''; fi
+    else
+        child=''
+    fi
+    watchdog=''
     return "$status"
 }
 cleanup() {
     local status=$? failed=0 ids
     trap '' INT TERM HUP
     if [[ -n $watchdog ]]; then kill "$watchdog" 2>/dev/null || :; wait "$watchdog" 2>/dev/null || :; fi
-    if [[ -n $child ]]; then kill -KILL "$child" 2>/dev/null || :; wait "$child" 2>/dev/null || :; fi
+    if [[ -n $child ]]; then
+        kill -KILL -- "-$child" 2>/dev/null || :
+        kill -KILL "$child" 2>/dev/null || :
+        wait "$child" 2>/dev/null || :
+        wait_group "$child" || failed=1
+    fi
     if [[ -n $apple_started ]]; then
         ids=$(container list -a --quiet) || failed=1
         if grep -Fxq "$name" <<<"$ids"; then container delete --force "$name" || failed=1; fi
@@ -53,7 +75,16 @@ cleanup() {
         if [[ -n $ids ]]; then probe_docker rm -f "$name" >/dev/null || failed=1; fi
     fi
     if [[ -n $listener ]]; then kill "$listener" 2>/dev/null || :; wait "$listener" 2>/dev/null || :; fi
-    if [[ -n $owned ]]; then colima delete "$profile" --force --data >"$work/cleanup" 2>&1 || failed=1; fi
+    if [[ -n $owned ]]; then
+        colima delete "$profile" --force --data >"$work/cleanup" 2>&1 || failed=1
+        if [[ -e $HOME/.colima/_lima/_disks/colima-$profile ]]; then
+            LIMA_HOME="$HOME/.colima/_lima" limactl disk delete --force "colima-$profile" >>"$work/cleanup" 2>&1 || failed=1
+        fi
+        if [[ -e $HOME/.colima/$profile || -e $HOME/.colima/_lima/colima-$profile || -e $HOME/.colima/_lima/_disks/colima-$profile ]] ||
+            compgen -G "$HOME/.colima/_lima/_disks/colima-$profile-*" >/dev/null; then failed=1; fi
+        ids=$(docker context ls --format '{{.Name}}') || failed=1
+        if grep -Fxq "colima-$profile" <<<"$ids"; then failed=1; fi
+    fi
     rm -rf -- "$work" || failed=1
     if ((failed)); then printf 'FAIL: cleanup failed; check profile %s and test container\n' "$profile" >&2; exit 1; fi
     if [[ -n $error ]]; then printf 'FAIL: %s\n' "$error" >&2; fi
