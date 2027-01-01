@@ -251,8 +251,8 @@ Rust is new here, and pinning has a limit. Even pinned libraries can run their o
 
 ## How to undo it
 
-- **Today:** delete this file. Nothing is installed.
-- **After it is built:** remove the scripts, `box-guard` and the image, stop the gateway services, and delete their tokens. The removal takes minutes, because the box changes neither my repositories nor macOS settings.
+- **Today:** `git revert` the merge commit. Nothing is installed.
+- **After it is built:** remove the scripts, `box-guard` and the image, stop the gateway services, and delete their tokens. The box does not change macOS settings. Each import leaves a harmless ref and its objects in the repository. To remove a ref, first save any wanted work on a branch, then list the refs with `git for-each-ref refs/sandboxes/` and delete the chosen ref with `git update-ref -d refs/sandboxes/<name>`. Git later drops objects that nothing else uses.
 - **The expensive part** is the habit. Once I rely on the box for untrusted code, I need a replacement before I remove it.
 
 The prototype stays available as a private backup; most of its tests can also test what the replacement must not do.
