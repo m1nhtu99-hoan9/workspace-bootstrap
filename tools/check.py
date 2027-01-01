@@ -11,6 +11,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 NVIM = ROOT / "dotfiles/nvim"
+sys.path.insert(0, str(ROOT / "tools/tests"))
+from test_cheatsheet import sources_hash  # one freshness recipe, shared with the cheatsheet suite
 CP = "-cR" if platform.system() == "Darwin" else "-a"
 SUITES = ("static", "sync", "hooks", "dotfiles", "nvim", "cheatsheet", "luals", "leak")
 
@@ -125,13 +127,34 @@ def kill_tree(pid: int) -> None:
             pass  # already gone
 
 
-def run_nvim_suite(env: dict[str, str], domain: str | None) -> tuple[int, str]:
+def write_keys_fixture(keys_json: Path) -> str | None:
+    """Write keys.json for the nav tests from the cheatsheet manifest, so they need no Bun and no Node.
+    Returns the reason the manifest is unusable, or None when keys.json is written."""
+    try:
+        manifest = json.loads((ROOT / "apps/dotfiles-cheatsheet/data.manifest.json").read_text())
+        if manifest.get("sourcesHash") != sources_hash():
+            return "manifest: data.manifest.json is stale. Run: bun run manifest"
+        keys = list(manifest["sheets"]["nvim"]["rows"])
+        keys += [{"id": "grammar-verb-" + w["key"], "keys": w["key"], "mode": "n"} for w in manifest["grammar"]["verbs"]]
+        keys += [{"id": "grammar-object-" + w["key"], "keys": w["key"], "mode": "o"} for w in manifest["grammar"]["objects"]]
+    except (OSError, ValueError, KeyError, TypeError) as e:
+        return f"manifest: cannot read apps/dotfiles-cheatsheet/data.manifest.json: {e}"
+    keys_json.write_text(json.dumps(keys))
+    return None
+
+
+def run_nvim_suite(env: dict[str, str], domain: str | None, keys_json: Path) -> tuple[int, str]:
     """Run every tests/nvim/test_<area>.lua in its own headless Neovim, in parallel.
 
     One TemporaryDirectory per file (CHECK_SANDBOX), so its child Neovims write state and caches alone.
     A file that runs for 60 s is killed with all it started, so no child Neovim stays behind.
     Seconds per file always print; above 5 s (8 s when CI=true) they warn, never fail.
     """
+    # Only the nav tests read the manifest fixture: here a broken manifest fails this suite, and the others still report.
+    if domain in (None, "nav"):
+        if err := write_keys_fixture(keys_json):
+            return 1, err
+        env = env | {"CHECK_KEYS_JSON": str(keys_json)}
     files = sorted((ROOT / "tests/nvim").glob("test_*.lua"))
     if domain is not None:
         files = [f for f in files if f.stem == f"test_{domain}"]
@@ -234,18 +257,12 @@ def main() -> int:
         data = prepare_nvim_data(work) if needs_plugins else work
         vimrt = run(["nvim", "--clean", "--headless", "+lua io.write(vim.env.VIMRUNTIME)", "+qa"])[1] if needs_vimrt else ""
         keys_json, luarc = work / "keys.json", work / "luarc.json"
-        # The Neovim tests read the sheet's keys from the manifest, so they need no Bun and no Node.
-        manifest = json.loads((ROOT / "apps/dotfiles-cheatsheet/data.manifest.json").read_text())
-        keys = list(manifest["sheets"]["nvim"]["rows"])
-        keys += [{"id": "grammar-verb-" + w["key"], "keys": w["key"], "mode": "n"} for w in manifest["grammar"]["verbs"]]
-        keys += [{"id": "grammar-object-" + w["key"], "keys": w["key"], "mode": "o"} for w in manifest["grammar"]["objects"]]
-        keys_json.write_text(json.dumps(keys))
         luarc.write_text(json.dumps({
             "runtime.version": "LuaJIT", "runtime.path": ["lua/?.lua", "lua/?/init.lua"],
             "workspace.checkThirdParty": False, "workspace.library": [f"{vimrt}/lua", str(data / "nvim/lazy")],
             "diagnostics.neededFileStatus": {"incomplete-signature-doc": "Any", "missing-global-doc": "Any", "missing-local-export-doc": "Any"},
         }))
-        env = os.environ | {"CHECK_REPO": str(ROOT), "CHECK_DATA_HOME": str(data), "CHECK_KEYS_JSON": str(keys_json), "CHECK_VIMRUNTIME": vimrt, "CHECK_FAST": "1" if args.fast else ""}
+        env = os.environ | {"CHECK_REPO": str(ROOT), "CHECK_DATA_HOME": str(data), "CHECK_VIMRUNTIME": vimrt, "CHECK_FAST": "1" if args.fast else ""}
 
         def check_markdown_links() -> list[str]:
             link_re = re.compile(r'(?<!\!)\[[^\]]+\]\(([^)\s]+)(?:\s+"[^"]*")?\)')
@@ -289,7 +306,7 @@ def main() -> int:
             "sync": lambda: run([*py, str(ROOT / "tools/tests/test_dotfiles_sync.py")], ROOT, env),
             "hooks": lambda: run([*py, str(ROOT / "tools/tests/test_hooks.py")], ROOT, env),
             "dotfiles": check_dotfiles,
-            "nvim": lambda: run_nvim_suite(env, domain),
+            "nvim": lambda: run_nvim_suite(env, domain, keys_json),
             "cheatsheet": lambda: run([*py, str(ROOT / "tools/tests/test_cheatsheet.py")], ROOT, env),
             "luals": lambda: (0, "SKIP_ALL: lua-language-server missing") if not shutil.which("lua-language-server") else run(["lua-language-server", "--check=.", "--checklevel=Warning", f"--configpath={luarc}"], NVIM, env),
             "leak": lambda: run([*py, str(ROOT / "tools/leak-scan.py")], ROOT, env),
