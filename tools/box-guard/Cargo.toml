@@ -1,0 +1,10 @@
+[package]
+name = "box-guard"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+vte = { version = "=0.15.0", default-features = false }
+libc = { version = "=0.2.192", default-features = false }
+httparse = { version = "=1.10.1", default-features = false }
