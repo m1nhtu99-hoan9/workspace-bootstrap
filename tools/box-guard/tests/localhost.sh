@@ -25,16 +25,18 @@ run_timed() {
     python3 -c 'import os, signal, sys, time
 time.sleep(int(sys.argv[2]))
 try:
+    open(sys.argv[3], "w").close()
     os.kill(int(sys.argv[1]), signal.SIGTERM)
     time.sleep(2)
     os.kill(int(sys.argv[1]), signal.SIGKILL)
 except ProcessLookupError:
-    pass' "$child" "$seconds" &
+    pass' "$child" "$seconds" "$output.timeout" &
     watchdog=$!
     if wait "$child"; then status=0; else status=$?; fi
     kill "$watchdog" 2>/dev/null || :
     wait "$watchdog" 2>/dev/null || :
     child='' watchdog=''
+    [[ ! -e $output.timeout ]] || status=1
     return "$status"
 }
 cleanup() {
