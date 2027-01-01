@@ -17,6 +17,7 @@ It holds four things: two writing skills, the playbooks behind them, the rules I
 | [`dotfiles/`](dotfiles/) | My Neovim, herdr, Ghostty, zsh and mise configs, kept in step with the live copies on the machine | [`dotfiles/README.md`](dotfiles/README.md) |
 | [`tools/`](tools/) | `install.sh` links the skills into each harness; `leak-scan.py` guards commits | `tools/install.sh` |
 | [`THREAT_MODEL.md`](THREAT_MODEL.md) | What could go wrong with outside code, agents, private data and CI, and what Thomas must decide before this is public | the decisions |
+| [`CHANGELOG.md`](CHANGELOG.md) | What each version settles and what stays experimental | the newest version heading |
 
 ## Set up a machine
 
