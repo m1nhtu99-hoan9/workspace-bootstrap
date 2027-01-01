@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "sourcesHash": "e4699698fc44c17e66f7d22d1e50d27a2b3b73658b2dae2a4b3af40bf2b016e8",
+  "sourcesHash": "9456fdc50177156902d61cc5906deb3bb70192de8c14e89a699c8810fb1c5e02",
   "grammar": {
     "verbs": [
       {
@@ -2180,7 +2180,7 @@
           "plain": "gn selects the next match of your last search, and cgn changes it. The search is part of the change, so each . finds the next match and changes it too. To check first, press n to go to the next match, then . to change it or n again to skip it."
         },
         "git-lazygit": {
-          "text": "Use Neovim's Git lists for a quick read or a one-off stage: `<Space>gf` shows this file's commits, `<Space>gL` its line history, `<Space>gl` the repo log, and `<Space>gs` or `<Space>gd` changed files or hunks. In those lists, `Tab` stages; `Ctrl-r` confirms before discarding unstaged changes, while in `<Space>gd` it only unstages a staged hunk. Open lazygit with `<Space>gg` for line staging, side-by-side diffs, commit rewrites, removed-text search, branches, stashes or push. The Git keys require a repository; `<Space>gf` and `<Space>gL` also require a file.",
+          "text": "Use Neovim's Git lists for a quick read or a one-off stage: `<Space>gf` shows this file's commits, `<Space>gL` its line history, `<Space>gl` the repo log, and `<Space>gs` or `<Space>gd` changed files or hunks. Only the `<Space>gs` and `<Space>gd` lists act on changes: there `Tab` stages a row, and `Tab` again unstages it. `Ctrl-r` asks first, then throws away unstaged changes; in `<Space>gd` it only unstages a staged hunk. Open lazygit with `<Space>gg` for line staging, side-by-side diffs, commit rewrites, removed-text search, branches, stashes or push. The Git keys require a repository; `<Space>gf` and `<Space>gL` also require a file.",
           "sources": [
             {
               "kind": "config",
@@ -2220,7 +2220,7 @@
             "git-log-file",
             "git-log-line"
           ],
-          "plain": "Use Neovim's Git lists for a quick read or a one-off stage: <Space>gf shows this file's commits, <Space>gL its line history, <Space>gl the repo log, and <Space>gs or <Space>gd changed files or hunks. In those lists, Tab stages; Ctrl-r confirms before discarding unstaged changes, while in <Space>gd it only unstages a staged hunk. Open lazygit with <Space>gg for line staging, side-by-side diffs, commit rewrites, removed-text search, branches, stashes or push. The Git keys require a repository; <Space>gf and <Space>gL also require a file."
+          "plain": "Use Neovim's Git lists for a quick read or a one-off stage: <Space>gf shows this file's commits, <Space>gL its line history, <Space>gl the repo log, and <Space>gs or <Space>gd changed files or hunks. Only the <Space>gs and <Space>gd lists act on changes: there Tab stages a row, and Tab again unstages it. Ctrl-r asks first, then throws away unstaged changes; in <Space>gd it only unstages a staged hunk. Open lazygit with <Space>gg for line staging, side-by-side diffs, commit rewrites, removed-text search, branches, stashes or push. The Git keys require a repository; <Space>gf and <Space>gL also require a file."
         },
         "find-word": {
           "text": "`*` searches for the whole word under the cursor, so on map it does not stop inside maps. `#` does the same backward. With a selection, Neovim makes `*` search for the selected text.",
