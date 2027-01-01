@@ -1,0 +1,21 @@
+FROM docker.io/library/debian:bookworm-slim@sha256:8fc23199a66929a35c183c2592c022cd5a99f07fd512fc0e1b9cee4b7329fe2c
+RUN apt-get update -qq \
+ && apt-get install -y -qq --no-install-recommends ca-certificates curl git less socat \
+ && cd /usr/local/bin \
+ && curl -fsSLo claude https://downloads.claude.ai/claude-code-releases/2.1.358/linux-arm64/claude \
+ && curl -fsSLo omp https://github.com/can1357/oh-my-pi/releases/download/v19.8.14/omp-linux-arm64 \
+ && echo '8e28298e689f84b8fbe66f09ecf9acade601a50383a2bf4631bb33dd1c21c401  claude' | sha256sum -c - \
+ && echo '443d295404a20375635343310c8d74aa1edb95f807e10b70ff26416da48a2432  omp' | sha256sum -c - \
+ && chmod 755 claude omp \
+ && rm -rf /var/lib/apt/lists/* \
+ && useradd --create-home agent \
+ && install -d -o agent -g agent /workspace /home/agent/.omp /home/agent/.omp/agent \
+ && git config --system user.name 'Agent Box' \
+ && git config --system user.email agent-box@example.invalid
+COPY --chmod=755 entrypoint.sh /usr/local/bin/box-entrypoint
+COPY --chown=agent:agent --chmod=644 claude.json /home/agent/.claude.json
+COPY --chown=agent:agent --chmod=644 config.yml models.yml /home/agent/.omp/agent/
+# The key is fake: the broker on the Mac removes it and adds the real token.
+ENV ANTHROPIC_BASE_URL=http://127.0.0.1:4000 ANTHROPIC_API_KEY=not_a_login_this_box_has_a_fake \
+    ENABLE_TOOL_SEARCH=false DISABLE_AUTOUPDATER=1 CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1 LANG=C.UTF-8
+CMD ["/usr/local/bin/box-entrypoint"]

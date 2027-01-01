@@ -1,0 +1,6 @@
+{
+  "hasCompletedOnboarding": true,
+  "theme": "dark",
+  "customApiKeyResponses": { "approved": ["_this_box_has_a_fake"] },
+  "projects": { "/workspace": { "hasTrustDialogAccepted": true } }
+}

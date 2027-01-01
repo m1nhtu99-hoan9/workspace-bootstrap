@@ -1,0 +1,252 @@
+#!/bin/bash
+set -euo pipefail
+
+# Before any child starts: the token becomes a plain shell variable, which no child inherits.
+set +a
+unset secret
+secret=${UPSTREAM_TOKEN:-}
+unset UPSTREAM_TOKEN
+
+root=$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)
+guard=$root/tools/box-guard/target/debug/box-guard
+# The glob order depends on the locale, so the hash is taken in the C locale.
+image=agent-box:$(export LC_ALL=C && cd "$root/tools/box-guard/image" && shasum -a 256 -- * | shasum -a 256 | cut -c1-16)
+limit=$((100 * 1024 * 1024))
+usage='usage: agent-box [omp|claude] | agent-box open NAME | agent-box delete NAME'
+name='' dir='' broker='' watcher='' filter='' ended='' lock='' keep='' repo='' base='' runid=''
+
+say() { printf 'agent-box: %s\n' "$*" >&2; }
+die() { say "$*"; exit 1; }
+label() { container inspect "$name" 2>/dev/null | jq -r --arg key "$1" '.[0].configuration.labels[$key] // empty'; }
+# The printed commands must survive copy and paste.
+quoted=$(printf %q "$root")
+how() { say "$1 box $2. Open: $quoted/bin/agent-box open $2  Delete: $quoted/bin/agent-box delete $2"; }
+# One launcher per box. The kernel drops the lock when its holders die, so a killed launcher blocks nobody.
+claim() {
+    lock=/tmp/abx.${name#abx-}.lock
+    [[ ! -e $lock || (! -L $lock && -O $lock) ]] || die "$lock is not a safe lock file; refuse to use it"
+    exec 9>>"$lock"
+    lockf -s -t 0 9 || die "$name is in use"
+}
+
+mode=${1:-omp}
+case $mode in
+    omp | claude) (($# <= 1)) || die "$usage" ;;
+    open | delete)
+        name=${2:-}
+        [[ $# == 2 && $name =~ ^abx-[A-Za-z0-9]{6}$ ]] || die "$usage" ;;
+    *) die "$usage" ;;
+esac
+command -v jq >/dev/null || die 'jq is not installed. Fix: brew install jq'
+if [[ $mode == delete ]]; then
+    claim
+    # We hold the lock, so removing its file takes it from no other launcher.
+    [[ $(label agent-box) == 1 ]] || { rm -f "$lock"; die "no box named $name; is container running?"; }
+    container delete --force "$name" >/dev/null ||
+        die "could not delete box $name. Try again: $quoted/bin/agent-box delete $name"
+    rm -rf "/tmp/abx.${name#abx-}" "$lock"
+    exit 0
+fi
+
+[[ $(uname) == Darwin ]] || die 'needs macOS'
+[[ -t 0 && -t 1 ]] || die 'needs a terminal; run it in a terminal tab'
+missing=''
+need() { say "$1. Fix: $2"; missing=yes; }
+if ! command -v container >/dev/null; then
+    need 'Apple container is not installed' 'brew install container'
+elif ! container system status >/dev/null 2>&1; then
+    need 'container is not running' 'container system start'
+elif [[ $mode != open ]] && ! container image inspect "$image" >/dev/null 2>&1; then
+    need "image $image is not built" "container build -t $image $quoted/tools/box-guard/image"
+fi
+[[ -x $guard ]] || need 'box-guard is not built' "(cd $quoted/tools/box-guard && cargo build --locked)"
+[[ ${AGENT_BOX_UPSTREAM:-} =~ ^(127\.[0-9]+\.[0-9]+\.[0-9]+|\[::1\]):[0-9]+$ ]] ||
+    need 'AGENT_BOX_UPSTREAM is not a loopback IP:port' 'export AGENT_BOX_UPSTREAM=127.0.0.1:4000'
+[[ -n $secret ]] || need 'UPSTREAM_TOKEN is not set' 'export UPSTREAM_TOKEN with the token for the box'
+if [[ $mode != open ]]; then
+    if ! repo=$(git rev-parse --show-toplevel 2>/dev/null) || ! base=$(git -C "$repo" rev-parse -q --verify 'HEAD^{commit}'); then
+        need 'no Git repository with a commit here' 'cd into one, or run: git init && git commit --allow-empty -m start'
+    elif [[ $(git -C "$repo" rev-parse --is-shallow-repository --show-object-format) != $'false\nsha1' ]]; then
+        need 'the box cannot take a shallow or SHA-256 repository' 'git fetch --unshallow, or use a SHA-1 repository'
+    fi
+fi
+[[ -z $missing ]] || exit 1
+
+saved=$(stty -g)
+
+# box-guard restores the terminal itself unless a signal killed it.
+restore_terminal() {
+    perl -MFcntl -e 'fcntl($_, F_SETFL, fcntl($_, F_GETFL, 0) & ~O_NONBLOCK) for *STDIN, *STDOUT, *STDERR'
+    stty "$saved" 2>/dev/null || true
+    (($1 < 128)) || perl -e 'alarm shift; exec @ARGV' 2 "$guard" reset || true
+}
+
+# shellcheck disable=SC2329 # the EXIT trap calls it
+finish() {
+    local status=$?
+    set +e
+    trap '' HUP INT TERM
+    [[ -z $filter ]] || { kill "$filter"; wait "$filter"; } 2>/dev/null
+    restore_terminal 0
+    [[ -z $watcher ]] || kill "$watcher" 2>/dev/null
+    [[ -z $broker ]] || kill "$broker" 2>/dev/null
+    if [[ -n $runid ]]; then
+        # A signal or a failure while the box was being made: only this run's own box goes.
+        if [[ $(label abx.run) == "$runid" ]]; then
+            if container delete --force "$name" >/dev/null 2>&1; then rm -f "$lock"; else
+                say "could not delete box $name"; how undeleted "$name"; ((status)) || status=1
+            fi
+        elif [[ $(label agent-box) == 1 ]]; then how leftover "$name"; ((status)) || status=1; fi
+    elif [[ $keep == yes ]]; then
+        container stop "$name" >/dev/null 2>&1 || {
+            say "could not stop box $name; it may still be running. Stop it: container stop $name"
+            ((status)) || status=1
+        }
+        how kept "$name"
+    elif [[ $keep == no ]]; then
+        if container delete --force "$name" >/dev/null 2>&1; then
+            rm -f "$lock"
+        else
+            say "could not delete box $name"
+            how undeleted "$name"
+            ((status)) || status=1
+        fi
+    fi
+    rm -f "$dir/b.sock" "$dir/pid" "$dir/out.bundle"
+    rmdir "$dir" 2>/dev/null
+    exit "$status"
+}
+
+for box in $(container list -a --format json | jq -r '.[].configuration | select(.labels["agent-box"] == "1").id'); do
+    pid=$(cat "/tmp/abx.${box#abx-}/pid" 2>/dev/null) || pid=''
+    [[ $box == "$name" ]] || { [[ -n $pid ]] && kill -0 "$pid" 2>/dev/null; } || how leftover "$box"
+done
+
+if [[ $mode == open ]]; then
+    claim
+    [[ $(label agent-box) == 1 ]] || { rm -f "$lock"; die "no box named $name"; }
+    repo=$(label abx.repo | xxd -r -p)
+    base=$(label abx.base)
+    dir=/tmp/abx.${name#abx-}
+    [[ ! -e $dir && ! -L $dir ]] && mkdir -m 700 "$dir" ||
+        [[ ! -L $dir && -O $dir && $(stat -f %Lp "$dir") == 700 ]] ||
+        { rm -f "$lock"; die "$dir is not a private folder owned by you; refuse to use it"; }
+    rm -f "$dir/b.sock"
+else
+    dir=$(mktemp -d /tmp/abx.XXXXXX)
+    name=abx-${dir#/tmp/abx.}
+    claim
+fi
+trap finish EXIT
+trap 'exit 129' HUP
+trap 'exit 130' INT
+trap 'exit 143' TERM
+echo $$ >"$dir/pid"
+
+UPSTREAM_TOKEN=$secret "$guard" broker "$dir/b.sock" "$AGENT_BOX_UPSTREAM" </dev/null >/dev/null 9>&- &
+broker=$!
+unset secret
+# If this script is killed, the broker stops and the screen filter restores the terminal.
+(
+    while kill -0 $$; do sleep 1; done
+    kill "$broker"
+    pkill -f "box-guard tty -- .* $name "
+) </dev/null >/dev/null 2>&1 9>&- &
+watcher=$!
+for _ in 1 2 3 4 5 6 7 8 9 10; do
+    [[ -S $dir/b.sock ]] && break
+    sleep 0.1
+done
+[[ -S $dir/b.sock ]] || die 'the broker did not start'
+
+if [[ $mode == open ]]; then
+    keep=yes
+    container start "$name" >/dev/null
+else
+    runid=$(head -c 6 /dev/urandom | xxd -p)
+    container run -d --init --progress none --name "$name" --network none --memory 4g --cpus 4 \
+        --label agent-box=1 --label "abx.base=$base" --label "abx.repo=$(printf %s "$repo" | xxd -p | tr -d '\n')" \
+        --label "abx.run=$runid" --volume "$dir/b.sock:/run/broker.sock" "$image" >/dev/null
+    # Only a box that this run created may be deleted without a question: its name could be taken.
+    keep=no
+    runid=''
+fi
+container inspect "$name" | jq -e --arg socket "$dir/b.sock" '.[0]
+    | .configuration.networks == [] and .status.networks == []
+    and .configuration.publishedPorts == [] and .configuration.publishedSockets == [] and .configuration.ssh == false
+    and [.configuration.mounts[] | [.source, .destination]] == [[$socket, "/run/broker.sock"]]' >/dev/null ||
+    die 'refusing: the box has a network or a mount besides the socket'
+
+in_box() {
+    local status=0
+    # In the background, so that a signal to this script alone interrupts the wait. `<&0` keeps the terminal.
+    "$guard" tty -- container exec -it --user agent --env TERM=xterm-256color --env COLORTERM=truecolor \
+        -w /workspace "$name" "$@" <&0 9>&- &
+    filter=$!
+    wait "$filter" || status=$?
+    filter=''
+    restore_terminal "$status"
+    # After a signal the session may not be over, so its end asks even if Git is clean.
+    ended=''
+    ((status < 128)) || ended="The session ended abnormally (status $status). "
+    # A closed terminal takes no output, also when no SIGHUP arrived: then the box stays.
+    printf '\0' 2>/dev/null || exit 129
+}
+
+# Answers from the box are hostile: five seconds, 4 KiB, never printed.
+ask() {
+    perl -e 'alarm shift; exec @ARGV' 5 container exec --user agent -w /workspace "$name" git "$@" </dev/null 2>/dev/null |
+        head -c 4096
+}
+
+# A job left in the box must not commit after a check, so the agent's processes end before each one.
+quiet() { perl -e 'alarm shift; exec @ARGV' 5 container exec --user agent "$name" sh -c 'kill -9 -1' </dev/null >/dev/null 2>&1; }
+
+if [[ $mode == open ]]; then
+    in_box bash -l
+else
+    [[ -z $(git -C "$repo" --no-optional-locks status --porcelain) ]] || say 'uncommitted changes stay on the Mac'
+    git -C "$repo" bundle create -q - HEAD |
+        container exec -i --user agent -w /workspace "$name" sh -c 'cat >/tmp/in.bundle && git init -q -b work &&
+            git fetch -q /tmp/in.bundle HEAD && git reset -q --hard FETCH_HEAD && rm /tmp/in.bundle' >/dev/null 2>&1 ||
+        die 'could not copy the project into the box'
+    [[ $(ask rev-parse HEAD) == "$base" ]] || die 'HEAD on the Mac moved while the box started; run agent-box again'
+    keep=yes
+    in_box "$mode"
+fi
+
+while :; do
+    # Each check and the export run only after the session's writers have ended.
+    quiet || die "could not stop the processes in box $name"
+    question=''
+    # A tracked .gitmodules can hide changes in a submodule unless the flag overrides it.
+    changes=$(ask status --porcelain --untracked-files=normal --ignore-submodules=none) && [[ -z $changes ]] ||
+        question='Uncommitted changes detected.'
+    others=$(ask rev-list --count --branches --not HEAD) && [[ $others =~ ^[0-9]{1,9}$ ]] ||
+        { others=0 question='Uncommitted changes detected.'; }
+    [[ $others == 0 ]] || question="$question Commits only on other branches: $others."
+    [[ -n $ended$question ]] || break
+    printf '%s\nShell in the box (s), destroy the box (d; commits on this branch still come back), or keep it (k)? ' "$ended$question"
+    read -r choice || exit 0
+    case $choice in
+        s) in_box bash -l ;;
+        d) break ;;
+        k) exit 0 ;;
+    esac
+done
+
+new=$(ask rev-list --count "$base..HEAD") && [[ $new =~ ^[0-9]{1,9}$ ]] || die 'no usable answer about new commits'
+if [[ $new == 0 ]]; then
+    keep=no
+    say 'no new commits'
+    exit 0
+fi
+bundle=$dir/out.bundle
+if ! { perl -e 'alarm 600; exec @ARGV' container exec --user agent -w /workspace "$name" \
+    git bundle create -q - HEAD "^$base" </dev/null 2>/dev/null | head -c $((limit + 1)) >"$bundle" &&
+    size=$(wc -c <"$bundle") && ((size <= limit)); }; then
+    die "no complete bundle of at most $((limit >> 20)) MiB"
+fi
+# The box goes only after the import worked: until then it is the one sure copy of the commits.
+"$root/lib/git-quarantine-pull.sh" "$bundle" "$repo" "$base" "$name" || die 'import failed'
+keep=no

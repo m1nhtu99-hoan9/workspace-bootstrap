@@ -1,15 +1,15 @@
 # 0001: Run coding agents in a box without a network
 
-- Status: Proposed, 2026-12-31, revised 2027-01-01. I have decided to retire the Python prototype. The replacement is a design only, and none of it is built
+- Status: Proposed, 2026-12-31, revised 2027-01-01. I have decided to retire the Python prototype. The replacement is built as v0.1 and tested with a fake gateway; it has not run with a real login
 - Scope: running omp and Claude Code on my Mac for work on code I do not fully trust. Copilot comes later.
 
 ## Decision
 
 I will run each agent in a small Linux virtual machine (VM) from Apple's [`container`](https://github.com/apple/container), started with `--network none`. I call the VM the box. Its one Unix socket leads to a small program on the Mac, where my logins stay behind a gateway that sends model requests. The box gets a fake key. The first gateway is the one in [omp](https://github.com/can1357/oh-my-pi), and another can replace it.
 
-The boundary has two gaps in v0.1. A hostile agent can send project content out through the model provider, and nothing limits a whole session on a subscription. A project with secret content must wait for v0.2. The `localhost` isolation test is also unproven: until the test passes, the box gets no real login and no untrusted code.
+The boundary has two gaps in v0.1. A hostile agent can send project content out through the model provider, and nothing limits a whole session on a subscription. A project with secret content must wait for v0.2. The `localhost` isolation test passed on the test Mac on 2027-01-01; run it again after an update of `container`.
 
-Work enters and leaves as Git bundles, and I review the result as a separate ref before using it. Only commits on the current branch come back. If files are uncommitted or another branch has commits of its own, the start script asks before deleting the box. Custom code is limited to a Rust program called `box-guard` and three short shell scripts.
+Work enters and leaves as Git bundles, and I review the result as a separate ref before using it. Only commits on the current branch come back. If files are uncommitted or another branch has commits of its own, the start script asks before deleting the box. Custom code is limited to a Rust program called `box-guard` and three shell scripts.
 
 I will build v0.1 first, use it for 10 real sessions, and then decide what v0.2 needs. The [plan for v0.1](0001-v0.1-plan.md) tracks the steps.
 
@@ -132,8 +132,8 @@ Not shown: the bundle that brings the project in, and the omp auth broker that r
 |---|---|---|
 | `box-guard broker` | Accepts three API paths, limits the size of each request and answer, replaces the fake key with the real token | 1,351 default-formatted source lines with `tty` and `main`. The 300 to 350 estimate was wrong. No `unsafe` in the broker |
 | `box-guard tty` | Passes on only known screen codes, so the box cannot write my clipboard | see above |
-| Shell scripts | Start the box, import the work, run `socat` | about 105 lines |
-| Image and model settings | Fixed versions of the agents and tools | about 35 lines |
+| Shell scripts | Start the box, import the work, run `socat` | about 287 lines |
+| Image and model settings | Fixed versions of the agents and tools | about 50 lines |
 
 Two programs here are called a broker. The omp auth broker stores and refreshes my logins. The `box-guard` broker only checks what comes out of the box.
 
@@ -176,7 +176,7 @@ The box has no network, but the model provider does. An attacker can ask the pro
 
 Every interactive shell in the box runs behind `box-guard tty`, including the shell for commits at the end of a session. Without that filter, an attacker could change `/etc/profile` or the box's `git` program and send codes to my terminal when I open the shell.
 
-Using the `vte` state machine, `box-guard tty` passes only codes on its list. It drops terminal queries, clipboard writes (`OSC 52`), links (`OSC 8`), device control strings (DCS), application program commands (APC) and the 8-bit control set (C1). DCS and APC can carry a command for the terminal; Kitty keyboard codes stay because the agents use them for shortcuts. I have read this draft but not run it.
+Using the `vte` state machine, `box-guard tty` passes only codes on its list. It drops terminal queries, clipboard writes (`OSC 52`), links (`OSC 8`), device control strings (DCS), application program commands (APC) and the 8-bit control set (C1). DCS and APC can carry a command for the terminal. Kitty keyboard settings pass because the agents use them for shortcuts, but the filter drops the query `CSI ? u`, so the agents do not turn them on. The filter passes its tests, and omp and Claude Code run behind it.
 
 ### Limits and separate sessions
 
@@ -187,18 +187,21 @@ Each session has its own socket, `/tmp/abx.<id>/b.sock`, in a folder that only I
 When the agent ends, the start script asks the box two things: its `git status`, and how many commits on other branches are missing from the current one (`git rev-list --count --branches --not HEAD`). If something is not committed, I see:
 
 ```text
-Uncommitted changes detected. Drop into a shell in the box to commit, or destroy the box?
+Uncommitted changes detected.
+Shell in the box (s), destroy the box (d; commits on this branch still come back), or keep it (k)?
 ```
 
 If other branches have commits of their own, I get the same choice, with the number of commits.
 
-The shell opens inside the box behind `box-guard tty`; I commit or merge there, and the work leaves in the Git bundle. If the agent stops at a rate limit, I get the question. If the terminal closes or the start script crashes, the box stays, and the next start names it.
+The shell opens inside the box behind `box-guard tty`; I commit or merge there, and the work leaves in the Git bundle. If the agent stops at a rate limit, I get the question. If the terminal closes or the start script crashes, the box stays, and the next start names it. A `TERM` or `HUP` signal to the start script keeps the box too. `agent-box open NAME` opens a shell in such a box and then ends the session in the same way; `agent-box delete NAME` removes it. Both refuse while another `agent-box` uses the box, and both refuse a lock file or a folder under `/tmp` that is not a private file owned by me. If a signal ends the screen filter or `container exec`, I get the question even when Git is clean. Before each status check the script stops the agent user's processes, so a job left by the session cannot commit after a check; a stop that fails keeps the box. A signal while the box is being made deletes only a box that this run created; an older box that took the name stays and is named. A failed stop or delete is reported, with the box name and the recovery commands.
 
 The box can send a false or endless answer. For both questions, the start script reads a few kilobytes at most, stops waiting after a few seconds and never prints the answer unfiltered. No usable answer counts as uncommitted changes.
 
-The start script exports `HEAD` and counts bundle bytes as they arrive, stopping at a fixed limit before the box can fill the Mac's disk. A complete bundle on the Mac holds the commits, so the box may then be deleted; if import fails, the bundle file stays. With no complete bundle, including an oversized one, the script stops the box, keeps it and names it.
+The start script exports `HEAD`, without the history that it sent in, and counts bundle bytes as they arrive, stopping at a fixed limit before the box can fill the Mac's disk. The box is deleted only after the import worked. If the export or the import fails, including an oversized bundle, the script stops the box, keeps it, names it and removes the bundle file, because the box still has the commits.
 
-The import script, `lib/git-quarantine-pull.sh`, fetches the bundle into a temporary repository made with `git clone --bare --shared`. It turns hooks off with `core.hooksPath=/dev/null`, checks total unpacked size and checks every object with `fsckObjects=true`. Each symlink and submodule gets an `AUDIT:` line. The replacement must also show every changed file for review before I use the new ref.
+I changed this rule on 2027-01-01. The earlier rule deleted the box as soon as a complete bundle was on the Mac, and kept the bundle file when the import failed. A stream that ends without an error does not prove that the bundle can be imported, and macOS empties `/tmp` over time.
+
+The import script, `lib/git-quarantine-pull.sh`, ignores the user's and the system's Git settings, limits the CPU time of each Git process and fetches the bundle into a temporary repository made with `git clone --bare --shared`. It turns hooks off with `core.hooksPath=/dev/null`, checks total unpacked size and checks every object with `fsckObjects=true`. Each symlink and submodule gets an `AUDIT:` line. The replacement must also show every changed file for review before I use the new ref.
 
 I ran the draft on 2027-01-01: it ran no planted hook, refused a commit containing a `.git` folder, and reported the symlink and submodule. Without those settings, Git ran the hook and accepted the commit.
 
@@ -251,7 +254,7 @@ Rust is new here, and pinning has a limit. Even pinned libraries can run their o
 
 ## How to undo it
 
-- **Today:** `git revert` the merge commit. Nothing is installed.
+- **Today:** `git revert` the merge commit and delete the `agent-box` image. No login service is set up.
 - **After it is built:** remove the scripts, `box-guard` and the image, stop the gateway services, and delete their tokens. The box does not change macOS settings. Each import leaves a harmless ref and its objects in the repository. To remove a ref, first save any wanted work on a branch, then list the refs with `git for-each-ref refs/sandboxes/` and delete the chosen ref with `git update-ref -d refs/sandboxes/<name>`. Git later drops objects that nothing else uses.
 - **The expensive part** is the habit. Once I rely on the box for untrusted code, I need a replacement before I remove it.
 
@@ -266,6 +269,8 @@ The prototype stays available as a private backup; most of its tests can also te
 ## Revisit when
 
 - A maintained open-source tool runs several agents in a VM and refreshes their logins on the Mac.
-- Custom code passes 1,200 lines, counted over all files without tests. Then stop and compare tools again. The earlier v0.1 estimate of 440 to 490 lines was wrong: Rust source alone has 1,308 formatted lines before slice 3. The comparison on 2027-01-01 put the same hostile input through tmux 3.8b and Caddy 2.11.9. tmux passed every screen case, but it loses the terminal's own scrollback and the exit status. Caddy passed no forbidden path, but it has no limit for answers or connections and accepts some malformed requests. Whether to replace one part is my decision, and it is still open.
+- Custom code passes 1,200 lines, counted over all files without tests. Then stop and compare tools again. The earlier v0.1 estimate of 440 to 490 lines was wrong: Rust source alone has 1,351 formatted lines. The comparison on 2027-01-01 put the same hostile input through tmux 3.8b and Caddy 2.11.9. tmux passed every screen case, but it loses the terminal's own scrollback and the exit status. Caddy passed no forbidden path, but it has no limit for answers or connections and accepts some malformed requests. Whether to replace one part is my decision, and it is still open. With the scripts and the image of slice 3, custom code is 1,688 lines.
 - I lose a commit that a branch still held, even once, or lose uncommitted work more than twice.
+- I miss a shortcut that needs Kitty keys. The filter drops the query `CSI ? u`, so the agents do not turn them on; Shift+Enter still gives a new line.
+- A killed screen filter (`SIGKILL`) leaves the terminal raw until the start script resets it. Without the script, I reset it by hand.
 - Apple's `container` changes how `--network none` or socket mounts work.

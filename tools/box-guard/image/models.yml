@@ -1,0 +1,14 @@
+# The model ids must be ones that your gateway grants to the box's token.
+providers:
+  box:
+    baseUrl: http://127.0.0.1:4000
+    api: anthropic-messages
+    apiKey: not_a_login_this_box_has_a_fake
+    models:
+      - id: claude-sonnet-5-6
+  box-openai:
+    baseUrl: http://127.0.0.1:4000/v1
+    api: openai-responses
+    apiKey: not_a_login_this_box_has_a_fake
+    models:
+      - id: gpt-5.2-codex
