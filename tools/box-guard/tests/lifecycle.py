@@ -420,7 +420,8 @@ def killed_filter_leaves_a_usable_terminal(rig):
     began = len(terminal.output)
     os.kill(int(line.split()[0]), signal.SIGKILL)
     assert terminal.wait() == (0, True), "terminal settings or descriptor flags stayed changed"
-    assert b"\x1b[?1015;1016;1047;1048;1049;2004;2026l" in terminal.output[began:], "screen modes not reset"
+    reset = subprocess.check_output([box_rig.ROOT / "tools/box-guard/target/debug/box-guard", "reset"])
+    assert reset in terminal.output[began:], "screen modes not reset"
     rig.gone(name)
 
 
