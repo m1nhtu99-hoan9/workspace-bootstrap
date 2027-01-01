@@ -32,7 +32,7 @@ SHELL_AGENT = r"""printf '#!/bin/sh\necho AGENT-READY\nexec bash --norc --noprof
 
 def image() -> str:
     folder = ROOT / "tools/box-guard/image"
-    script = 'cd "$1" && shasum -a 256 -- * | shasum -a 256 | cut -c1-16'
+    script = 'export LC_ALL=C && cd "$1" && shasum -a 256 -- * | shasum -a 256 | cut -c1-16'
     return "agent-box:" + subprocess.check_output(["bash", "-c", script, "-", str(folder)], text=True).strip()
 
 

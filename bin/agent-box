@@ -3,7 +3,8 @@ set -euo pipefail
 
 root=$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)
 guard=$root/tools/box-guard/target/debug/box-guard
-image=agent-box:$(cd "$root/tools/box-guard/image" && shasum -a 256 -- * | shasum -a 256 | cut -c1-16)
+# The glob order depends on the locale, so the hash is taken in the C locale.
+image=agent-box:$(export LC_ALL=C && cd "$root/tools/box-guard/image" && shasum -a 256 -- * | shasum -a 256 | cut -c1-16)
 limit=$((100 * 1024 * 1024))
 usage='usage: agent-box [omp|claude] | agent-box open NAME | agent-box delete NAME'
 name='' dir='' broker='' keep='' repo='' base=''

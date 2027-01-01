@@ -17,6 +17,19 @@ COMMIT = "echo work >work.txt && git add work.txt && git commit -qm work"
 
 
 def preflight(rig):
+    # A terminal with another locale must ask for the same image.
+    names = set()
+    for locale in ("C", "en_US.UTF-8"):
+        env = {k: v for k, v in rig.env.items() if not k.startswith("LC_")} | {"LANG": locale, "PATH": rig.env["PATH"]}
+        shim = rig.work / "shim/container"
+        original = shim.read_text()
+        shim.write_text('#!/bin/sh\n[ "$1 $2" != "image inspect" ] || exit 1\n' + original.split("\n", 1)[1])
+        terminal = box_rig.Terminal([AGENT_BOX], str(rig.repository()), env)
+        rig.terminals.append(terminal)
+        assert terminal.wait()[0] == 1
+        shim.write_text(original)
+        names.add(bytes(terminal.output).split(b"image agent-box:")[1].split()[0])
+    assert names == {box_rig.image().split(":")[1].encode()}, names
     env = {k: v for k, v in rig.env.items() if k not in ("UPSTREAM_TOKEN", "AGENT_BOX_UPSTREAM")}
     terminal = box_rig.Terminal([AGENT_BOX], str(rig.work), env)
     rig.terminals.append(terminal)
