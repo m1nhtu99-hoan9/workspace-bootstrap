@@ -132,7 +132,7 @@ Not shown: the bundle that brings the project in, and the omp auth broker that r
 |---|---|---|
 | `box-guard broker` | Accepts three API paths, limits the size of each request and answer, replaces the fake key with the real token | 1,351 default-formatted source lines with `tty` and `main`. The 300 to 350 estimate was wrong. No `unsafe` in the broker |
 | `box-guard tty` | Passes on only known screen codes, so the box cannot write my clipboard | see above |
-| Shell scripts | Start the box, import the work, run `socat` | about 240 lines |
+| Shell scripts | Start the box, import the work, run `socat` | about 270 lines |
 | Image and model settings | Fixed versions of the agents and tools | about 50 lines |
 
 Two programs here are called a broker. The omp auth broker stores and refreshes my logins. The `box-guard` broker only checks what comes out of the box.
@@ -193,7 +193,7 @@ Shell in the box (s), destroy the box (d; commits on this branch still come back
 
 If other branches have commits of their own, I get the same choice, with the number of commits.
 
-The shell opens inside the box behind `box-guard tty`; I commit or merge there, and the work leaves in the Git bundle. If the agent stops at a rate limit, I get the question. If the terminal closes or the start script crashes, the box stays, and the next start names it. `agent-box open NAME` opens a shell in such a box and then ends the session in the same way; `agent-box delete NAME` removes it.
+The shell opens inside the box behind `box-guard tty`; I commit or merge there, and the work leaves in the Git bundle. If the agent stops at a rate limit, I get the question. If the terminal closes or the start script crashes, the box stays, and the next start names it. A `TERM` or `HUP` signal to the start script keeps the box too. `agent-box open NAME` opens a shell in such a box and then ends the session in the same way; `agent-box delete NAME` removes it. Both refuse while another `agent-box` uses the box. If a signal ends the screen filter or `container exec`, I get the question even when Git is clean. A failed stop or delete is reported, with the box name and the recovery commands.
 
 The box can send a false or endless answer. For both questions, the start script reads a few kilobytes at most, stops waiting after a few seconds and never prints the answer unfiltered. No usable answer counts as uncommitted changes.
 
@@ -269,7 +269,7 @@ The prototype stays available as a private backup; most of its tests can also te
 ## Revisit when
 
 - A maintained open-source tool runs several agents in a VM and refreshes their logins on the Mac.
-- Custom code passes 1,200 lines, counted over all files without tests. Then stop and compare tools again. The earlier v0.1 estimate of 440 to 490 lines was wrong: Rust source alone has 1,308 formatted lines before slice 3. The comparison on 2027-01-01 put the same hostile input through tmux 3.8b and Caddy 2.11.9. tmux passed every screen case, but it loses the terminal's own scrollback and the exit status. Caddy passed no forbidden path, but it has no limit for answers or connections and accepts some malformed requests. Whether to replace one part is my decision, and it is still open. With the scripts and the image of slice 3, custom code is 1,599 lines.
+- Custom code passes 1,200 lines, counted over all files without tests. Then stop and compare tools again. The earlier v0.1 estimate of 440 to 490 lines was wrong: Rust source alone has 1,308 formatted lines before slice 3. The comparison on 2027-01-01 put the same hostile input through tmux 3.8b and Caddy 2.11.9. tmux passed every screen case, but it loses the terminal's own scrollback and the exit status. Caddy passed no forbidden path, but it has no limit for answers or connections and accepts some malformed requests. Whether to replace one part is my decision, and it is still open. With the scripts and the image of slice 3, custom code is 1,670 lines.
 - I lose a commit that a branch still held, even once, or lose uncommitted work more than twice.
 - I miss a shortcut that needs Kitty keys. The filter drops the query `CSI ? u`, so the agents do not turn them on; Shift+Enter still gives a new line.
 - A killed screen filter (`SIGKILL`) leaves the terminal raw until the start script resets it. Without the script, I reset it by hand.
