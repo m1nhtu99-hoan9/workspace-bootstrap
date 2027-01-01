@@ -23,8 +23,19 @@ fn client(cfg: Config, raw: &[u8]) -> (UnixStream, thread::JoinHandle<()>) {
         .set_read_timeout(Some(Duration::from_secs(2)))
         .unwrap();
     let worker = thread::spawn(move || handle(server, &cfg));
-    client.write_all(raw).unwrap();
-    client.shutdown(Shutdown::Write).unwrap();
+    // A broker that refuses may close before the client is done sending; its answer stays readable.
+    if let Err(error) = client
+        .write_all(raw)
+        .and_then(|()| client.shutdown(Shutdown::Write))
+    {
+        assert!(
+            matches!(
+                error.kind(),
+                io::ErrorKind::BrokenPipe | io::ErrorKind::NotConnected
+            ),
+            "{error}"
+        );
+    }
     (client, worker)
 }
 #[test]
