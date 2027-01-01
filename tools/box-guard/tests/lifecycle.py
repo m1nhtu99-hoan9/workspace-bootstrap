@@ -72,7 +72,7 @@ def commit_comes_back(rig):
     assert (repo / ".git/config").read_bytes() == config and (repo / ".git/index").read_bytes() == index
     assert not (repo / ".git/FETCH_HEAD").exists() and not (repo / "work.txt").exists()
     assert rig.git(repo, "for-each-ref", "--format=%(refname)").split() == ["refs/heads/main", ref]
-    assert f"log -p --stat {base.strip()}..{ref}".encode() in terminal.output
+    assert f"log -p --stat -m {base.strip()}..{ref}".encode() in terminal.output
     rig.gone(name)
 
 
@@ -527,6 +527,118 @@ def killed_filter_asks_and_leaves_a_usable_terminal(rig):
     assert rig.state(name) == "stopped"
 
 
+def reset_that_blocks_still_ends_the_session(rig):
+    # A stalled terminal must not block the reset: the question still comes.
+    copy = Path(os.path.realpath(rig.work)) / "blocked"
+    for part in ("bin", "lib", "tools/box-guard/image"):
+        shutil.copytree(box_rig.ROOT / part, copy / part)
+    debug = copy / "tools/box-guard/target/debug"
+    debug.mkdir(parents=True)
+    real = box_rig.ROOT / "tools/box-guard/target/debug/box-guard"
+    (debug / "box-guard").write_text(f'#!/bin/sh\n[ "$1" = reset ] && exec sleep 600\nexec {real} "$@"\n')
+    (debug / "box-guard").chmod(0o755)
+    repo = rig.repository()
+    terminal = box_rig.Terminal([str(copy / "bin/agent-box")], str(repo), rig.env | {"ABX_PLANT": box_rig.SHELL_AGENT})
+    rig.terminals.append(terminal)
+    terminal.expect("AGENT-READY", 60)
+    name = rig.box(repo)
+    terminal.command("printf '\\033[?1049h'")
+    line = next(l for l in processes().splitlines() if "box-guard tty" in l and name in l)
+    os.kill(int(line.split()[0]), signal.SIGKILL)
+    began = time.monotonic()
+    terminal.expect("or keep it (k)?", 20)
+    assert time.monotonic() - began < 15, "a blocked reset delayed the session end"
+    terminal.type("k")
+    assert terminal.wait() == (0, True), bytes(terminal.output[-1500:])
+    delete = subprocess.run([AGENT_BOX, "delete", name], env=rig.env, capture_output=True, timeout=30)
+    assert delete.returncode == 0 and rig.state(name) == "absent", delete.stderr
+
+
+def a_signal_during_run_leaves_no_running_box(rig):
+    # A TERM while the box is being made must not leave an unnamed running box.
+    shim = rig.work / "shim/container"
+    original = shim.read_text()
+    shim.write_text(original.replace("\n", '\n[ "$1" = run ] && sleep 4\n', 1))
+    terminal = rig.terminal(rig.repository())
+    until(lambda: next((l for l in processes().splitlines()
+                        if box_rig.CONTAINER in l and " run -d" in l), None), "container run to start")
+    script = next(l for l in processes().splitlines() if "bin/agent-box" in l and " -c " not in l
+                  and box_rig.CONTAINER not in l and int(l.split()[1]) == terminal.process.pid)
+    os.kill(int(script.split()[0]), signal.SIGTERM)
+    assert terminal.wait(30) == (143, True), bytes(terminal.output[-1500:])
+    assert not list(rig.mine()), ("a signal during container run left a box", list(rig.mine()))
+    shim.write_text(original)
+
+
+def setup_failure_writes_no_raw_guest_bytes(rig):
+    # The copy into the box is the one `container exec` whose error text reached the Mac raw.
+    plant = box_rig.SHELL_AGENT + """
+cat >/usr/local/bin/git <<'EOF'
+#!/bin/sh
+case "$*" in 'reset -q --hard FETCH_HEAD') printf '\\033]52;c;WA==\\007GUEST-JUNK' >&2; exit 1 ;; esac
+exec /usr/bin/git "$@"
+EOF
+chmod 755 /usr/local/bin/git /usr/local/bin/omp"""
+    terminal = rig.terminal(rig.repository(), plant=plant)
+    assert terminal.wait() == (1, True), bytes(terminal.output[-800:])
+    assert b"could not copy the project into the box" in terminal.output
+    assert OSC52 not in terminal.output and b"GUEST-JUNK" not in terminal.output, bytes(terminal.output[-300:])
+    assert not rig.mine()
+
+
+def open_refuses_a_planted_folder_or_lock(rig):
+    repo = rig.repository()
+    terminal, name = rig.session(repo)
+    terminal.command("echo half >half.txt")
+    terminal.type("exit")
+    terminal.expect("or keep it (k)?")
+    terminal.type("k")
+    assert terminal.wait() == (0, True)
+    folder = "/tmp/abx." + name.removeprefix("abx-")
+    os.unlink(folder + ".lock")  # a kept box leaves its lock file behind, unlocked
+    planted = rig.work / "planted"
+    planted.mkdir()
+    (planted / "lock").write_text("")
+    # A planted lock file is refused before anything is written through it.
+    os.symlink(planted / "lock", folder + ".lock")
+    opened = rig.terminal(repo, "open", name)
+    assert opened.wait(20)[0] == 1 and b"refuse" in opened.output, bytes(opened.output[-400:])
+    assert rig.state(name) == "stopped"
+    os.unlink(folder + ".lock")
+    # A symlink or a too-open folder in the place of the box folder is refused.
+    for mode in (0o700, 0o755):
+        os.symlink(planted, folder)
+        planted.chmod(mode)
+        opened = rig.terminal(repo, "open", name)
+        assert opened.wait(20)[0] == 1 and b"refuse" in opened.output, bytes(opened.output[-400:])
+        assert os.listdir(planted) == ["lock"] and rig.state(name) == "stopped", os.listdir(planted)
+        os.unlink(folder)
+    delete = subprocess.run([AGENT_BOX, "delete", name], env=rig.env, capture_output=True, timeout=30)
+    assert delete.returncode == 0 and rig.state(name) == "absent", delete.stderr
+
+
+def a_job_that_commits_after_the_check_is_stopped_first(rig):
+    # The final count must run after the session's writers are stopped: the planted `git`
+    # answers only when the job of the session is gone.
+    plant = box_rig.SHELL_AGENT + """
+cat >/usr/local/bin/git <<'EOF'
+#!/bin/sh
+[ "$1 $2" != "rev-list --count" ] && exec /usr/bin/git "$@"
+[ "$3" = "--branches" ] && exec /usr/bin/git "$@"
+kill -0 "$(cat /tmp/job.pid 2>/dev/null)" 2>/dev/null && exit 1
+exec /usr/bin/git "$@"
+EOF
+chmod 755 /usr/local/bin/git /usr/local/bin/omp"""
+    repo = rig.repository()
+    terminal, name = rig.session(repo, plant)
+    terminal.type("nohup sh -c 'echo $$ >/tmp/job.pid; sleep 30' >/dev/null 2>&1 & echo started$((20+22))")
+    terminal.expect("started42")
+    terminal.type("exit")
+    assert terminal.wait(30) == (0, True), bytes(terminal.output[-800:])
+    assert b"no new commits" in terminal.output, bytes(terminal.output[-800:])
+    rig.gone(name)
+
+
 def a_box_with_a_network_is_refused(rig):
     repo = rig.repository()
     shim = rig.work / "shim/container"
@@ -551,4 +663,7 @@ if __name__ == "__main__":
                   unsupported_repositories_are_refused, unpacked_size_is_limited,
                   import_has_a_time_limit, sessions_do_not_mix, hostile_answers_are_asked_and_not_printed,
                   file_names_are_shown_harmless,
-                  killed_filter_asks_and_leaves_a_usable_terminal, a_box_with_a_network_is_refused])
+                  killed_filter_asks_and_leaves_a_usable_terminal, a_box_with_a_network_is_refused,
+                  reset_that_blocks_still_ends_the_session, a_signal_during_run_leaves_no_running_box,
+                  setup_failure_writes_no_raw_guest_bytes, open_refuses_a_planted_folder_or_lock,
+                  a_job_that_commits_after_the_check_is_stopped_first])

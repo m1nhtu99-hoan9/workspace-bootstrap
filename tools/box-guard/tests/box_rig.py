@@ -222,9 +222,26 @@ if os.environ.get("ABX_LINGER"):
             assert time.monotonic() < end, ("the command did not end", bytes(self.output[-1500:]))
             self.pump()
         code, restored = os.read(self.result, 32).split()
-        # The session leader cannot exit before its terminal output is read.
-        while self.process.poll() is None:
-            self.pump()
+        # Drain what the terminal still holds, within the time limit: a controller that
+        # reports its result but never exits must not hang the suite either.
+        while True:
+            assert time.monotonic() < end, "the terminal did not finish"
+            if self.master is None:
+                break
+            if not select.select([self.master], [], [], 0)[0]:
+                if self.process.poll() is not None:
+                    break
+                self.pump()
+                continue
+            try:
+                data = os.read(self.master, 65536)
+            except OSError as error:
+                if error.errno != errno.EIO:
+                    raise
+                data = b""
+            if not data:
+                break
+            self.output.extend(data)
         return int(code), restored == b"1"
 
     def hang_up(self):
