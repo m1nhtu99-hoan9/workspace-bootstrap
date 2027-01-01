@@ -65,7 +65,7 @@ saved=$(stty -g)
 restore_terminal() {
     perl -MFcntl -e 'fcntl($_, F_SETFL, fcntl($_, F_GETFL, 0) & ~O_NONBLOCK) for *STDIN, *STDOUT, *STDERR'
     stty "$saved" 2>/dev/null || true
-    (($1 < 128)) || printf '\033[=0u\033[<u\033[?1;7;12;47;1000;1002;1003;1004;1006l\033[?1015;1016;1047;1048;1049;2004;2026l\033[?7;25h\033[0 q\033[0m' || true
+    (($1 < 128)) || "$guard" reset || true
 }
 
 # shellcheck disable=SC2329 # the EXIT trap calls it
