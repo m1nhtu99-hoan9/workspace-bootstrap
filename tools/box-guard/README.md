@@ -22,7 +22,8 @@ its system running. Both runtimes need access to Docker Hub on the first run.
 
 The same root probe must reach the Mac's loopback listener from Colima and
 leave no connection in the log from the Apple box with `--network none`.
-The test uses only the `agent-test` Colima profile and keeps the active
-Docker context. Exit 1 means the test could not prove isolation.
+The test creates a fresh Colima profile and deletes its data after the test.
+The active Docker context stays unchanged. The test reports PASS only after
+cleanup succeeds. Exit 1 means the test could not prove isolation.
 Exit 2 means Colima is missing; exit 3 means Apple `container` is missing.
 Exit 4 means Docker or Python 3 is missing.

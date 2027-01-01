@@ -1,7 +1,10 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-fail() { printf 'FAIL: %s\n' "$1" >&2; exit "${2:-1}"; }
+fail() {
+    if [[ ${cleanup_active:-} == yes ]]; then error=$1; else printf 'FAIL: %s\n' "$1" >&2; fi
+    exit "${2:-1}"
+}
 command -v colima >/dev/null || fail 'colima is missing' 2
 command -v container >/dev/null || fail 'Apple container is missing' 3
 for tool in docker python3; do
@@ -9,14 +12,36 @@ for tool in docker python3; do
 done
 
 image=docker.io/library/python@sha256:2dafa4c95926379dcc636436837cce19e084c7c42cf65f141e011529febca06e
-profile=agent-test
 work=$(mktemp -d) || fail 'cannot create a temporary directory'
 name=box-guard-localhost-$$
-listener='' docker_socket='' restore='' apple_started=''
+profile=bg-$(python3 -c 'import secrets; print(secrets.token_hex(5))')
+listener='' docker_socket='' owned='' apple_started='' child='' watchdog='' result='' error=''
 probe_docker() { env -u DOCKER_CONTEXT docker --host "$docker_socket" "$@"; }
+run_timed() {
+    local seconds=$1 output=$2 status
+    shift 2
+    "$@" >"$output" 2>&1 &
+    child=$!
+    python3 -c 'import os, signal, sys, time
+time.sleep(int(sys.argv[2]))
+try:
+    os.kill(int(sys.argv[1]), signal.SIGTERM)
+    time.sleep(2)
+    os.kill(int(sys.argv[1]), signal.SIGKILL)
+except ProcessLookupError:
+    pass' "$child" "$seconds" &
+    watchdog=$!
+    if wait "$child"; then status=0; else status=$?; fi
+    kill "$watchdog" 2>/dev/null || :
+    wait "$watchdog" 2>/dev/null || :
+    child='' watchdog=''
+    return "$status"
+}
 cleanup() {
     local status=$? failed=0 ids
-    trap '' INT TERM
+    trap '' INT TERM HUP
+    if [[ -n $watchdog ]]; then kill "$watchdog" 2>/dev/null || :; wait "$watchdog" 2>/dev/null || :; fi
+    if [[ -n $child ]]; then kill -KILL "$child" 2>/dev/null || :; wait "$child" 2>/dev/null || :; fi
     if [[ -n $apple_started ]]; then
         ids=$(container list -a --quiet) || failed=1
         if grep -Fxq "$name" <<<"$ids"; then container delete --force "$name" || failed=1; fi
@@ -26,32 +51,33 @@ cleanup() {
         if [[ -n $ids ]]; then probe_docker rm -f "$name" >/dev/null || failed=1; fi
     fi
     if [[ -n $listener ]]; then kill "$listener" 2>/dev/null || :; wait "$listener" 2>/dev/null || :; fi
-    case $restore in
-        delete) colima delete "$profile" --force --data >"$work/cleanup" 2>&1 || failed=1 ;;
-        stop) colima stop "$profile" >"$work/cleanup" 2>&1 || failed=1 ;;
-    esac
+    if [[ -n $owned ]]; then colima delete "$profile" --force --data >"$work/cleanup" 2>&1 || failed=1; fi
     rm -rf -- "$work" || failed=1
-    if ((failed)); then fail 'cleanup failed; check the test container and agent-test profile'; fi
+    if ((failed)); then printf 'FAIL: cleanup failed; check profile %s and test container\n' "$profile" >&2; exit 1; fi
+    if [[ -n $error ]]; then printf 'FAIL: %s\n' "$error" >&2; fi
+    if ((status == 0)) && [[ -n $result ]]; then printf 'PASS: %s\n' "$result"; fi
     exit "$status"
 }
+cleanup_active=yes
 trap cleanup EXIT
-trap 'exit 130' INT
-trap 'exit 143' TERM
+trap 'error=interrupted; exit 130' INT
+trap 'error=interrupted; exit 143' TERM
+trap 'error=interrupted; exit 129' HUP
 
 profiles=$(colima list --json) || fail 'cannot list Colima profiles'
-state=$(printf '%s' "$profiles" | python3 -c 'import json, sys; print(next((p["status"] for p in map(json.loads, sys.stdin) if p["name"] == sys.argv[1]), "Absent"))' "$profile") || fail 'cannot read the Colima profile state'
-case $state in
-    Running) ;;
-    Stopped) restore=stop ;;
-    Absent) restore=delete ;;
-    *) fail "unexpected agent-test state: $state" ;;
-esac
-if [[ -n $restore ]]; then
-    colima start "$profile" --activate=false --save-config=false --mount none --ssh-agent=false --ssh-config=false >"$work/colima" 2>&1 || fail 'cannot start Colima profile agent-test'
+printf '%s' "$profiles" | python3 -c 'import json, sys
+sys.exit(any(p["name"] == sys.argv[1] for p in map(json.loads, sys.stdin)))' "$profile" || fail 'test profile already exists'
+contexts=$(docker context ls --format '{{.Name}}') || fail 'cannot list Docker contexts'
+if grep -Fxq "colima-$profile" <<<"$contexts" ||
+    [[ -e $HOME/.colima/$profile || -e $HOME/.colima/_lima/colima-$profile || -e $HOME/.colima/_lima/_disks/colima-$profile ]] ||
+    compgen -G "$HOME/.colima/_lima/_disks/colima-$profile-*" >/dev/null; then
+    fail 'test profile already exists'
 fi
-info=$(colima status "$profile" --json) || fail 'cannot read agent-test status'
-socket=$(python3 -c 'import json, sys; print(json.load(sys.stdin)["docker_socket"])' <<<"$info") || fail 'agent-test needs the Docker runtime'
-[[ $socket == unix:///* ]] || fail 'agent-test did not report a local Docker socket'
+owned=yes
+run_timed 600 "$work/colima" colima start "$profile" --activate=false --save-config=false --mount none --ssh-agent=false --ssh-config=false || fail 'cannot start test Colima profile'
+info=$(colima status "$profile" --json) || fail 'cannot read test Colima status'
+socket=$(python3 -c 'import json, sys; print(json.load(sys.stdin)["docker_socket"])' <<<"$info") || fail 'test profile needs the Docker runtime'
+[[ $socket == unix:///* ]] || fail 'test profile did not report a local Docker socket'
 docker_socket=$socket
 domains=$(container system dns list --quiet) || fail 'cannot list Apple container DNS names; check container system status'
 networks=$(container network list --format json) || fail 'cannot list Apple container gateways'
@@ -140,7 +166,8 @@ print(f"probe tried {len(addresses)} addresses")
 PY
 )
 hosts="localhost 127.0.0.1 ::1 192.168.5.2 host.lima.internal host.docker.internal gateway.docker.internal host.container.internal $domains $apple_hosts $hosts"
-probe_docker run --rm --name "$name" --network host --user 0 "$image" python3 -c "$probe" "$port" "$token" control "$hosts" >"$work/control" 2>&1 || fail 'Colima probe did not complete'
+run_timed 180 "$work/control" env -u DOCKER_CONTEXT docker --host "$docker_socket" run --rm --name "$name" --network host --user 0 "$image" python3 -c "$probe" "$port" "$token" control "$hosts" || fail 'Colima probe did not complete'
+grep -Eq '^probe tried [1-9][0-9]* addresses$' "$work/control" || fail 'Colima probe did not report a completed run'
 control=$(awk '$1 == "control" {print $2}' "$work/listener")
 [[ -n $control ]] || fail 'Colima probe did not reach the Mac listener'
 printf 'Colima reached the Mac listener at:\n%s\n' "$control"
@@ -148,11 +175,11 @@ before=$(wc -l <"$work/listener")
 
 apple_started=yes
 hosts+=" $(sed -n 's/.*(\([^()]*\))$/\1/p' <<<"$control")"
-container run --rm --name "$name" --network none --user 0 "$image" python3 -c "$probe" "$port" "$token" box "$hosts" >"$work/box" 2>&1 || :
+run_timed 180 "$work/box" container run --rm --name "$name" --network none --user 0 "$image" python3 -c "$probe" "$port" "$token" box "$hosts" || fail 'box runner failed'
 python3 -c 'import socket, sys
 with socket.create_connection(("127.0.0.1", int(sys.argv[1])), timeout=2) as conn:
     conn.sendall(f"{sys.argv[2]} mac 127.0.0.1\n".encode())
     sys.exit(conn.makefile("rb").readline(3) != b"ok\n")' "$port" "$token" 2>"$work/health" || fail 'Mac listener did not answer after the box probe'
 (( $(wc -l <"$work/listener") == before + 1 )) || fail 'a connection reached the Mac listener during the box probe'
 grep -Ex 'probe tried [1-9][0-9]* addresses' "$work/box" || fail 'box probe did not report a completed run'
-printf 'PASS: no box connection reached the Mac listener\n'
+result='no box connection reached the Mac listener'
