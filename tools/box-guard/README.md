@@ -35,8 +35,9 @@ The optional last argument is `authorization` (the default, with `Bearer`) or
 The broker accepts only `POST` to `/v1/messages`, `/v1/responses` and
 `/v1/chat/completions`. Only `/v1/messages` also accepts `?beta=true`.
 Both inbound key headers are removed. The broker writes a new HTTP head
-and one real key header. Hop-by-hop headers are removed in both directions.
-Upstream headers containing the token are removed; response bodies are not inspected.
+and one real key header. The broker removes hop-by-hop headers and `Set-Cookie`
+in both directions. Upstream headers containing the token are removed;
+response bodies are not inspected.
 
 Each connection carries one request. A declared body length or strict chunked
 framing is required. Chunk extensions and trailers are refused.
@@ -45,9 +46,14 @@ or queries receive `404`. Request bodies over the limit receive `413`.
 Oversized heads receive `431`; stalled clients receive `408`.
 An unreachable or broken upstream receives `502` before the response starts.
 An upstream idle timeout receives `504`. Excess connections receive `503`.
-A stream exceeding a response limit is closed, without a second HTTP response.
+The broker preserves a valid response length or sends the body in chunks.
+The final chunk is sent only after a complete upstream body.
+If an answer fails or exceeds a limit after its head, the client sees an
+incomplete body, not a second HTTP response. For an upstream that uses
+connection close as its delimiter, a clean close is the only completion signal.
 Server-sent events (SSE) pass before the complete answer arrives.
-The upstream idle timeout is 270 seconds, with a 600-second total deadline.
+The broker waits up to 5 seconds for request input. Upstream reads and writes
+and client writes have a 270-second idle timeout. The total deadline is 600 seconds.
 A disconnected client can keep a slot while the upstream is silent, until the
 idle timeout or total deadline expires. There is no extra disconnect watcher.
 The fixed limits and their first-guess reasons are in
@@ -62,7 +68,8 @@ tools/box-guard/target/debug/box-guard tty -- COMMAND ARGS
 Run from a terminal; redirected stdin or stdout gives exit `2`.
 The child receives keyboard input and window-size changes through a new
 pseudo-terminal. The command's exit status is returned.
-The child environment does not contain `UPSTREAM_TOKEN`.
+The child environment does not contain `UPSTREAM_TOKEN`. The child gets
+the pseudo-terminal only as stdin, stdout and stderr.
 Input and output each have a bounded queue. A full queue pauses its reader;
 a slow child or terminal does not end the session.
 Allowed output includes text, BEL notifications outside strings,
@@ -73,11 +80,16 @@ Unknown or unfinished sequences are not passed through.
 
 Normal exit, child signals, wrapper `SIGTERM` or `SIGHUP`, and Rust unwinding
 restore terminal attributes and descriptor flags.
-Normal exit drains the output queue and display-reset bytes.
-Signal and panic cleanup must not wait for a stalled terminal, so the emergency
-display reset is best effort when output is blocked.
-A `SIGKILL` leaves no opportunity for cleanup.
-After `SIGKILL`, terminal restoration belongs to the slice 3 start script.
+Normal exit drains the output queue and restores the main screen and cursor.
+The display reset clears scroll margins, application keypad, Kitty keyboard
+settings on both screens, mouse and paste modes, and text colours.
+Signal and panic cleanup do not wait for a stalled terminal.
+A `SIGKILL` leaves no opportunity for cleanup. After restoring terminal
+attributes, the start script can write the same display reset to the terminal:
+
+```sh
+tools/box-guard/target/debug/box-guard reset > /dev/tty
+```
 
 In isolated test terminals, omp accepts typing, redraws after resize and exits
 normally through the filter. Claude Code accepts typing in its main prompt,
