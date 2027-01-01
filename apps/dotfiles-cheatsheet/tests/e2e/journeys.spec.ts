@@ -1,13 +1,15 @@
+import { SHEETS } from '../../src/data';
 import { TEST_IDS as T } from '../../src/elements/test-ids';
+import { RISK_LABEL } from '../../src/state/search';
 import { expect, test, url } from './page';
-
-const top = (selector: string) => `document.querySelector(${JSON.stringify(selector)}).getBoundingClientRect().top`;
 
 test('typing a task narrows the keys, marks the word and Clear brings all back', async ({ page }) => {
   await test.step('Given the Neovim sheet', () => page.goto(url()));
   await test.step('When I search for "split"', () => page.getByTestId(T.searchInput).fill('split'));
   await test.step('Then only matches are left, and every tab counts its own', async () => {
     await expect.soft(page.getByTestId(T.keyRow('move-word-next'))).toHaveCount(0);
+    const rows = await page.locator('#keys tr[data-testid^="key-row-"]').count();
+    await expect.soft(page.getByTestId(T.resultCount).locator('strong')).toHaveText(new RegExp(`^${rows} of \\d+$`));
     await expect.soft(page.locator('#keys mark').first()).toHaveText(/split/i);
     await expect.soft(page.getByTestId(T.tabBadge('herdr'))).toHaveText(/^[1-9]/);
   });
@@ -15,6 +17,11 @@ test('typing a task narrows the keys, marks the word and Clear brings all back',
     await page.getByTestId(T.clearFilters).click();
     await expect.soft(page.getByTestId(T.keyRow('move-word-next'))).toBeVisible();
     await expect.soft(page.getByTestId(T.searchInput)).toBeFocused();
+  });
+  await test.step('And typing adds no history entry', async () => {
+    const entries = await page.evaluate(() => history.length);
+    await page.getByTestId(T.searchInput).fill('window');
+    expect.soft(await page.evaluate(() => history.length), 'history grew while typing').toBe(entries);
   });
 });
 
@@ -138,23 +145,54 @@ test('Back undoes a filter and a sheet change, and reload keeps my view', async 
   });
 });
 
+test('Back undoes a filter and leaves the focus on it', async ({ page }) => {
+  const git = page.getByTestId(T.groupChoice('git')).locator('input');
+  for (const control of [git, page.getByTestId(T.filterWeek), page.getByTestId(T.filterNoServer), page.getByTestId(T.filterStory)]) {
+    await test.step(`When I turn on ${control} and go Back, then it is off and still has the focus`, async () => {
+      await page.goto(url());
+      await control.focus();
+      await page.keyboard.press('Space');
+      await expect.soft(control).toBeChecked();
+      await page.goBack();
+      await expect.soft(control).not.toBeChecked();
+      await expect.soft(control).toBeFocused();
+    });
+  }
+});
+
 test('a bookmarked story opens on its sheet and in view', async ({ page }) => {
-  await test.step('When I open a lazygit story bookmark', () => page.goto(url('#open=lg-rec-fix-last')));
-  await test.step('Then lazygit shows it on screen', async () => {
-    await expect.soft(page.getByTestId(T.sheetTab('lazygit'))).toHaveAttribute('aria-selected', 'true');
-    await expect.soft(page.getByTestId(T.storyPanel('lg-rec-fix-last'))).toBeInViewport();
-  });
+  for (const size of [{ width: 1440, height: 900 }, { width: 720, height: 900 }, { width: 720, height: 500 }, { width: 390, height: 844 }]) {
+    await test.step(`Given a ${size.width}x${size.height} window`, () => page.setViewportSize(size));
+    await test.step('When I open a lazygit story bookmark', () => page.goto(url('#open=lg-rec-fix-last')));
+    await test.step('Then lazygit shows it on screen', async () => {
+      await expect.soft(page.getByTestId(T.sheetTab('lazygit'))).toHaveAttribute('aria-selected', 'true');
+      await expect.soft(page.getByTestId(T.storyPanel('lg-rec-fix-last'))).toBeInViewport();
+    });
+  }
 });
 
 test('a contents link puts the heading below the search bar and marks where I am', async ({ page }) => {
-  await test.step('Given a wide window', () => page.goto(url()));
-  await test.step('When I pick Git in the contents', () => page.getByTestId(T.tocLink('h-git')).click());
-  await test.step('Then the heading is not covered, and the contents point to it', async () => {
-    const bar = (await page.getByTestId(T.finder).boundingBox())!;
-    expect.soft(await page.evaluate<number>(top('#h-git'))).toBeGreaterThanOrEqual(bar.y + bar.height);
-    await expect.soft(page.getByTestId(T.tocLink('h-git'))).toHaveAttribute('aria-current', 'location');
-    await expect.soft(page).toHaveURL(/#h-git$/);
-  });
+  for (const size of [{ width: 1440, height: 900 }, { width: 720, height: 900 }, { width: 720, height: 500 }, { width: 390, height: 844 }]) {
+    await test.step(`Given a ${size.width}x${size.height} window`, () => page.setViewportSize(size));
+    await test.step('When I pick Git in the contents', async () => {
+      await page.goto(url());
+      const drawer = page.getByTestId(T.tocDrawer);
+      if (await drawer.isVisible()) await drawer.locator('summary').click();
+      const link = (await drawer.isVisible()) ? drawer.locator('a[href="#h-git"]') : page.getByTestId(T.tocLink('h-git'));
+      await link.click();
+    });
+    await test.step('Then the heading sits clear of the bar, and the contents point to it', async () => {
+      const gap = await page.evaluate(() => {
+        const bar = document.querySelector('.finder')!;
+        const below = getComputedStyle(bar).position === 'sticky' ? bar.getBoundingClientRect().bottom : 0;
+        return Math.round(document.querySelector('#h-git')!.getBoundingClientRect().top - below);
+      });
+      expect.soft(gap, `${size.width}x${size.height}`).toBeGreaterThanOrEqual(8);
+      expect.soft(gap, `${size.width}x${size.height}`).toBeLessThanOrEqual(40);
+      await expect.soft(page.getByTestId(T.tocLink('h-git'))).toHaveAttribute('aria-current', 'location');
+      await expect.soft(page).toHaveURL(/#h-git$/);
+    });
+  }
 });
 
 test('a focused row is never hidden under the search bar', async ({ page }) => {
@@ -189,6 +227,90 @@ test('the verb and object picker spells the edit', async ({ page }) => {
   await test.step('Then it reads gcip and says it works on whole lines', async () => {
     await expect.soft(page.getByTestId(T.grammarCombo)).toContainText('gcip');
     await expect.soft(page.getByTestId(T.grammarCombo)).toContainText('whole lines');
+  });
+});
+
+test('the button that lifts my filters shows as many matches as it promises', async ({ page }) => {
+  await test.step('Given a search my group filter hides on this sheet', () => page.goto(url('#q=stash&group=move')));
+  await test.step('When I press it, the promised rows show and the search stays', async () => {
+    const promised = Number((await page.getByTestId(T.unfilterBtn).textContent())!.match(/\d+/)![0]);
+    await page.getByTestId(T.unfilterBtn).click();
+    await expect.soft(page.locator('#keys tr[data-testid^="key-row-"]')).toHaveCount(promised);
+    await expect.soft(page.getByTestId(T.searchInput)).toHaveValue('stash');
+    await expect.soft(page.getByTestId(T.groupChoice('all')).locator('input')).toBeChecked();
+  });
+});
+
+test('an empty search offers the sheets that still match, and Clear starts over', async ({ page }) => {
+  await test.step('Given a word only Ghostty knows', () => page.goto(url('#q=downwards')));
+  await test.step('Then the empty sheet offers Ghostty with its count', async () => {
+    await expect.soft(page.getByTestId(T.emptyState)).toBeVisible();
+    const offer = page.getByTestId(T.crossSwitchBtn('ghostty'));
+    const promised = Number((await offer.textContent())!.match(/\d+/)![0]);
+    await offer.click();
+    await expect.soft(page.getByTestId(T.sheetTab('ghostty'))).toHaveAttribute('aria-selected', 'true');
+    await expect.soft(page.locator('#keys tr[data-testid^="key-row-"]')).toHaveCount(promised);
+    await expect.soft(page.getByTestId(T.searchInput)).toHaveValue('downwards');
+  });
+  await test.step('And a word nothing knows clears the search from the empty state', async () => {
+    await page.goto(url('#q=nosuchkey'));
+    await expect.soft(page.getByTestId(T.emptyState)).toBeVisible();
+    await page.getByTestId(T.emptyState).getByRole('button', { name: 'Clear the search and filters' }).click();
+    await expect.soft(page.getByTestId(T.searchInput)).toHaveValue('');
+    await expect.soft(page.locator('#keys tr[data-testid^="key-row-"]').first()).toBeVisible();
+  });
+});
+
+test('a filter that still works on the next sheet comes with me', async ({ page }) => {
+  await test.step('Given the week filter on Neovim', async () => {
+    await page.goto(url());
+    await page.getByTestId(T.filterWeek).click();
+  });
+  await test.step('When I switch sheets, the week filter and the address keep it', async () => {
+    await page.getByTestId(T.sheetTab('ghostty')).click();
+    await expect.soft(page.getByTestId(T.filterWeek)).toBeChecked();
+    await expect.soft(page).toHaveURL(/#sheet=ghostty&week=1$/);
+  });
+});
+
+test('a word only a story holds shows under the row, and says when it is untested', async ({ page }) => {
+  await test.step('Given a search only a Ghostty story answers', () => page.goto(url('#sheet=ghostty&q=differently')));
+  await test.step('Then the row shows a snippet of that story with the word marked', async () => {
+    const hit = page.locator('#key-gh-paste .story-hit');
+    await expect.soft(hit).toHaveCount(1);
+    await expect.soft(hit.locator('mark').first()).toHaveText(/differently/i);
+    await expect.soft(hit).not.toContainText('Untested');
+  });
+  await test.step('And a word from the untested part carries the Untested label', async () => {
+    await page.getByTestId(T.searchInput).fill('clicked');
+    const hit = page.locator('#key-gh-paste .story-hit');
+    await expect.soft(hit).toHaveCount(1);
+    await expect.soft(hit).toContainText('Untested');
+    await expect.soft(hit.locator('mark').first()).toHaveText(/clicked/i);
+  });
+});
+
+test('a risky lazygit row warns once, visible without opening the story', async ({ page }) => {
+  await test.step('Given the lazygit sheet with no story open', () => page.goto(url('#sheet=lazygit')));
+  await test.step('Then every row says its risk in words, and only the risky ones', async () => {
+    const problems = await page.evaluate(({ rows, label }) => {
+      const out: string[] = [];
+      const plain = (t: string) => t.replace(/\s+/g, ' ').toLowerCase();
+      for (const row of document.querySelectorAll<HTMLElement>('#keys tr[id^="key-"]')) {
+        const text = plain(row.innerText ?? '');
+        const data = rows[row.id.slice(4)] as { risk?: string; undo?: string } | undefined;
+        if (!data) continue;
+        const warns = text.includes('rewrites history') || text.includes('throws away work');
+        if (data.risk && !warns) out.push(`${row.id}: says no risk`);
+        if (data.risk && !text.includes(label[data.risk]!)) out.push(`${row.id}: the risk tag is not ${label[data.risk]}`);
+        if (data.risk === 'rewrites' && !text.includes('only for commits you have not pushed')) out.push(`${row.id}: no pushed-commits sentence`);
+        if (data.risk === 'discards' && !/\bz\b/.test(text)) out.push(`${row.id}: no sentence about z`);
+        if (!data.risk && warns) out.push(`${row.id}: warns for nothing`);
+        if (data.undo && plain(row.textContent ?? '').split(plain(data.undo)).length - 1 !== 1) out.push(`${row.id}: the undo sentence does not show exactly once`);
+      }
+      return out;
+    }, { rows: Object.fromEntries(SHEETS.lazygit.rows.map(r => [r.id, r])), label: RISK_LABEL as Record<string, string> });
+    expect.soft(problems).toEqual([]);
   });
 });
 

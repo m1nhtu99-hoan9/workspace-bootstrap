@@ -60,7 +60,7 @@
   - It has no git blame. `:Git blame -- %`, from `mini-git`, opens the blame of the whole file in a new tab. For line 12 alone, run `:!git blame -L 12,12 %`.
 - [x] Commit, branch, diffs and history: lazygit (`<Space>gg`) and five Snacks Git lists ([ADR 0014](docs/decisions/0014-git-interface.md))
   - `<Space>gg` opens lazygit in the repository of this file, or of the folder in Oil. Both `<Space>gg` and a plain shell read `dotfiles/lazygit/config.yml` (delta renders diffs side by side above 160 columns and inline when narrower; `|` switches to builtin diffs with line numbers and back).
-  - Daily lazygit keys, panel guide and delta tips live on the `lazygit` sheet in [docs/cheatsheet.html](docs/cheatsheet.html) (open lazygit with `<Space>gg`, `?` lists keys for the active panel, `q` closes; `Control-o` in Commits searches history with `-S` or `-G` through delta and leaves `y` for copying).
+  - Daily lazygit keys, panel guide and delta tips live on the `lazygit` sheet of the cheatsheet page (built from `apps/dotfiles-cheatsheet/` in the dotfiles repository) (open lazygit with `<Space>gg`, `?` lists keys for the active panel, `q` closes; `Control-o` in Commits searches history with `-S` or `-G` through delta and leaves `y` for copying).
   - Five Git lists from Neovim, scoped to the current file or Oil folder's repository: `<Space>gs` changed files (status), `<Space>gd` changed hunks (diff), `<Space>gl` repository commits (log), `<Space>gf` commits for this file, and `<Space>gL` commits for this line.
   - Outside a repository, all six keys show a warning and start nothing. In Oil or an unnamed buffer, `<Space>gf` and `<Space>gL` also warn and start nothing because there is no file to inspect.
 - [x] Find and jump: `snacks.nvim` picker and `dropbar.nvim` ([ADR 0003](docs/decisions/0003-find-code-with-snacks-picker.md))
@@ -137,7 +137,7 @@ The keys on the left are the VS Code defaults on a Mac. In this file `Ctrl` is t
 
 When I forget a key, `<Space>sk` searches all of them by what they do.
 
-To learn the keys, keep the [cheatsheet](docs/cheatsheet.html) open in a browser beside Neovim: `open ~/.config/nvim/docs/cheatsheet.html`. It finds a key by the task or by its VS Code key, marks ten keys for the first week, and shows how a verb and an object combine. Click a row marked "story" to read where its key comes from, with the help page that says so. Three more sheets on the same page teach the keys of lazygit, herdr and Ghostty, and the search looks in all four.
+To learn the keys, keep the cheatsheet open in a browser beside Neovim. It is not part of this config folder: on a new machine, build it once from the dotfiles repository with Bun, in `apps/dotfiles-cheatsheet/`: `bun install --frozen-lockfile`, then `bun run install-page`. That puts the page at `~/.local/share/dotfiles-cheatsheet/index.html`; open that file. It finds a key by the task or by its VS Code key, marks ten keys for the first week, and shows how a verb and an object combine. Click a row marked "story" to read where its key comes from, with the help page that says so. Three more sheets on the same page teach the keys of lazygit, herdr and Ghostty, and the search looks in all four.
 
 ## After an upgrade
 

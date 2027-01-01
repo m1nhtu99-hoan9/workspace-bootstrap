@@ -1,5 +1,6 @@
--- Windows and buffers where plugins meet, and the promise that every key on the cheatsheet opens something
--- (a mapping of this config, or Neovim's own key, found in :help).
+-- Windows and buffers where plugins meet, the promise that every key on the cheatsheet opens something
+-- (a mapping of this config, or Neovim's own key, found in :help), and the other direction: every live
+-- <Space> key is on the cheatsheet or on the allowlist below.
 local h = require 'tests.nvim.helpers'
 
 local shop, c
@@ -60,6 +61,49 @@ T['every key on the cheatsheet opens something'] = function()
     scan(true); return unk
   ]], { vim.env.CHECK_KEYS_JSON, shop .. '/src/demo.clj' })
   h.ok(#unk == 0, 'unknown: ' .. table.concat(unk, ', '))
+end
+
+T['every live <Space> key is on the cheatsheet or on the allowlist'] = function()
+  c.lua('vim.cmd("only | edit! " .. ... .. "/src/a.lua")', { shop })
+  local res = c.lua([[
+    local kp = ...
+    local rows = vim.json.decode(table.concat(vim.fn.readfile(kp), '\n'))
+    -- keytrans names the pipe key <Bar>; the sheet writes the character itself.
+    local norm = function(k) return (k:gsub('<Bar>', '|')) end
+    local sheet = {}
+    for _, row in ipairs(rows) do
+      if (row.keys or ''):find('^<Space>') then sheet[norm(row.keys)] = true end
+    end
+    -- A which-key group prefix is not a key: which-key holds it to open its menu, so nothing runs on it.
+    -- The leader itself (<Space>) is one of these triggers, and so is every group below it.
+    local function is_key(m)
+      if type(m.desc) == 'string' and m.desc:find('which-key-trigger', 1, true) == 1 then return false end
+      local r = vim.fn.keytrans(m.rhs or '')
+      return (r ~= '' and r ~= '<Nop>') or m.callback ~= nil
+    end
+    local live = {}
+    for _, maps in ipairs({ vim.api.nvim_get_keymap('n'), vim.api.nvim_buf_get_keymap(0, 'n') }) do
+      for _, m in ipairs(maps) do
+        local k = norm(vim.fn.keytrans(m.lhs))
+        if k:find('^<Space>') and is_key(m) then live[k] = true end
+      end
+    end
+    -- Live keys that stay off the sheet on purpose. One reason each; a gone key fails the test.
+    local allow = {
+      ['<Space>A'] = 'the backwards direction of the swap on the sheet (<Space>a)',
+      ['<Space>ss'] = 'picks a symbol in this file; the sheet covers the jumps it lists',
+      ['<Space>fE'] = 'alias of <Space>E on the sheet',
+      ['<Space>fe'] = 'alias of <Space>e on the sheet',
+      ['<Space>tn'] = 'theme taste key, not a daily lookup',
+      ['<Space>tt'] = 'theme taste key, not a daily lookup',
+    }
+    local unk, stale = {}, {}
+    for k in pairs(live) do if not sheet[k] and not allow[k] then unk[#unk + 1] = k end end
+    for k in pairs(allow) do if not live[k] then stale[#stale + 1] = k end end
+    return { unk = unk, stale = stale }
+  ]], { vim.env.CHECK_KEYS_JSON })
+  h.ok(#res.unk == 0 and #res.stale == 0,
+    'not on the sheet or allowlist: ' .. table.concat(res.unk, ', ') .. '; allowlisted but gone: ' .. table.concat(res.stale, ', '))
 end
 
 return T

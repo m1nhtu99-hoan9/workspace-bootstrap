@@ -9,7 +9,8 @@
     "typecheck": "tsc --noEmit",
     "manifest": "bun scripts/export-manifest.ts",
     "manifest:check": "bun scripts/export-manifest.ts --check",
-    "test": "bun test tests/unit tests/parity",
+    "install-page": "bun scripts/install-page.ts",
+    "test": "bun test tests/unit",
     "test:e2e": "playwright test"
   },
   "devDependencies": {

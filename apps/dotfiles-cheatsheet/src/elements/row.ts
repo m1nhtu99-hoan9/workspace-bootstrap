@@ -60,7 +60,8 @@ function noteCell(r: Row, words: string[]) {
     note.append(highlight(a, r.link.text, words));
     highlight(note, rest, words);
   } else if (r.note) highlight(note, r.note, words);
-  if (r.undo) note.append(highlight(el('p', { class: 'undo-note' }), r.undo, words));
+  // A row with a line already shows its undo sentence as that line; the note would print it twice.
+  if (r.undo && !r.line) note.append(highlight(el('p', { class: 'undo-note' }), r.undo, words));
   if (r.untested) note.append(untestedNote(r.untested, words));
   return note;
 }

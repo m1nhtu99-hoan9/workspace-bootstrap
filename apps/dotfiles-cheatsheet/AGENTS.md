@@ -1,7 +1,7 @@
-# Cheatsheet rules (`docs/cheatsheet.html`)
+# Cheatsheet rules (`apps/dotfiles-cheatsheet`)
 
-Thomas keeps `cheatsheet.html` bookmarked beside his terminal to look up keys across four sheets: Neovim (default), lazygit, herdr, and Ghostty. It is one offline HTML page (`file://`, no build step, no network calls).
-For general config rules, read `../AGENTS.md`. For the interaction contract, token roles, and states, read the `VIEW SPEC` comment at the top of `cheatsheet.html`.
+Thomas keeps the built page bookmarked beside his terminal to look up keys across four sheets: Neovim (default), lazygit, herdr, and Ghostty. It is one offline HTML page (`file://`, no network calls), built from the typed data in this app and installed with `bun run install-page` (see the README).
+For general config rules, read `dotfiles/nvim/AGENTS.md` in the repository. For the interaction contract, token roles, and states, read [VIEW_SPEC.md](VIEW_SPEC.md).
 
 ## Thomas said (hard preferences)
 - Keep the Celestial palette in `:root`: violet (`--color-accent`) marks the selected choice, and gold (`--color-key`) marks keys. Keep borders quiet (`--color-rule`) and spacing uncrowded.
@@ -21,18 +21,18 @@ For general config rules, read `../AGENTS.md`. For the interaction contract, tok
 - Type scale with one job per size: `--text-title` 24px (`h1`), `--text-combo` 24px (grammar readout), `--text-section` 19px (`h2`), `--text-task` 15.5px (task, search, story body), `--text-key` 14px monospace (`kbd`), `--text-ui` 14px (controls, contents, notes, Visual Studio Code or Remember), `--text-meta` 12px (column heads, eyebrows, tags, counts).
 - Keys on herdr and Ghostty render as Mac symbols (`⌃B w`, `⌃B z`, `⇧⌘P`) to match the prose; prefix chords in 2-step sequences use `.mod` styling and gold.
 - On lazygit, sections are the panels of its screen, and a panel map (the group radios, laid out as lazygit is) replaces the group pills. A chosen box also shows "Any panel". The search box is not sticky there, because the map is tall. Keys are written as lazygit prints them (`A`, `Space`, `⌃O`), and a sequence has no prefix styling.
-- A lazygit row that rewrites history or throws work away says so in a tag, has a double border on its keys, and shows without opening: "Only for commits you have not pushed." or what `z` cannot do.
+- A lazygit row that rewrites history or throws work away says so in a tag, has a double border on its keys, and shows without opening: "Only for commits you have not pushed." or what `z` cannot do. The row shows the undo sentence once.
 - Group `All` uses a rectangular dashed control with a divider; when checked (`data-all="true"`), every group pill lights up with `--color-accent-soft`, `--color-accent-edge`, and a violet dot.
 - The finder bar sticks only at `>=640px` wide and `>=704px` tall. A `ResizeObserver` updates `--sticky-offset` so jumped headings, focused elements, and open stories are never covered.
 - Inline `<symbol id="fa-link">` from Font Awesome Free 6.7.2 carries the Creative Commons Attribution 4.0 licence comment.
 - The lazygit sheet is calm before it is dense. At every width a row is one column (task and its one line, keys at the right) and no visible "Task / Key" row. On a risky row the line is the undo sentence (plus the pushed-commits sentence when it sits in the note); on any other row the first sentence of its note. The other sentences and the memory aid move into the row's story under "Remember", "Note", "Undo" and "Untested". Four rows keep a second sentence because the first would mislead without it: the `Esc` row (the double-`Esc` warning), the Status and Diff `|` rows, and the wide-diff recipe. The panel map has 32px boxes (28px in short windows) with quiet borders and gaps. Ask for no number of rows in any window, and do not tighten to gain one.
 
 ## Where the data comes from and what must not break
-- Neovim data stays in `// KEYS:BEGIN` to `// KEYS:END` and `const STORIES` (checked by `tools/check.py`).
+- Neovim data stays in `src/data/sheets/nvim.ts` and `nvim-stories.ts`; herdr, Ghostty and lazygit keep rows and stories in one file each under `src/data/sheets/`. `bun run manifest` exports them into `data.manifest.json`, and its `sourcesHash` is what `tools/tests/test_cheatsheet.py` holds current — change the data, run `bun run manifest`, commit both.
 - Search, filters, tabs and links change the page only through `dispatch(action)`. Add a case to `reduce()`, and never set `state` or the address elsewhere.
-- herdr and Ghostty data lives in `// EXTRA_SHEETS:BEGIN` to `// EXTRA_SHEETS:END`, written for herdr 0.9.0 and Ghostty 1.4.0. Its sources are my two configs, `herdr --default-config`, `ghostty +list-keybinds --default`, and the documentation and code of both. The same `tools/check.py` reads the block again after an upgrade.
-- lazygit data (`LAZYGIT`) is in the same block, written for lazygit 0.69.0 with delta 0.25.0. A row's `binds` names the actions of `lazygit --config` behind its keys; `menu` lists the keys a popup offers. The check holds both against the installed lazygit and skips that part where there is none.
-- Start from the live page, never from an older copy: a redesign once lost three fixes that way. Compare your version with the last commit before you hand it over.
+- herdr and Ghostty data is written for herdr 0.9.0 and Ghostty 1.4.0. Its sources are my two configs, `herdr --default-config`, `ghostty +list-keybinds --default`, and the documentation and code of both. The Python test reads the manifest again after an upgrade.
+- lazygit data is written for lazygit 0.69.0 with delta 0.25.0. A row's `binds` names the actions of `lazygit --config` behind its keys; `menu` lists the keys a popup offers. The check holds both against the installed lazygit and skips that part where there is none.
+- Change the typed data, never a copy of the page: start from `src/data`, build, and compare with the last commit before you hand it over. A redesign once lost three fixes that way.
 - One rule keeps targets clear of the sticky search: `scroll-padding-top` on `html`. A `scroll-margin-top` on a target adds to it, and links land too low.
 - Neovim bookmarks (`#q=...&group=...&week=1&noserver=1&story=1&open=<id>`, `#h-git`, `#grammar`) stay backward-compatible; `#sheet=lazygit|herdr|ghostty` and `#h-lazygit-*` / `#h-herdr-*` / `#h-ghostty-*` bookmark the other sheets.
 - Each sheet shows only controls that apply there: "How keys combine" and the language server filter appear on Neovim only; "Only keys with a story" is missing on lazygit, where every key has one; "First week" lists the sheet's `first` keys in order (10, 7, 6, 5).
@@ -40,7 +40,7 @@ For general config rules, read `../AGENTS.md`. For the interaction contract, tok
 
 ## Checks to run after edits
 ```sh
-tools/check.py --only cheatsheet    # from my dotfiles repository: keys, quotes, where links land, and search, filters and Back
-python3 -I skills/w-engineering-design/evals/lint_view.py dotfiles/nvim/docs/cheatsheet.html
+python3 tools/check.py --only cheatsheet   # from the repository root: the manifest hash, story quotes, herdr/Ghostty/lazygit keys
+cd apps/dotfiles-cheatsheet && bun run build && bun run test:e2e   # the browser: search, filters, Back, landings, phone layout (needs Bun and Node)
 ```
-Also test all four sheets in a real browser at `1440x900`, `720x900`, `720x500`, and `390x844`: sheet tabs, cross-sheet search, filters, section links, stories, "Goes with", Back, and bookmarks.
+Also look at all four sheets yourself at `1440x900`, `720x900`, `720x500`, and `390x844`: sheet tabs, cross-sheet search, filters, section links, stories, "Goes with", Back, and bookmarks.

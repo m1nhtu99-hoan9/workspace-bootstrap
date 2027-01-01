@@ -11,6 +11,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 NVIM = ROOT / "dotfiles/nvim"
+sys.path.insert(0, str(ROOT / "tools/tests"))
+from test_cheatsheet import sources_hash  # one freshness recipe, shared with the cheatsheet suite
 CP = "-cR" if platform.system() == "Darwin" else "-a"
 SUITES = ("static", "sync", "hooks", "dotfiles", "nvim", "cheatsheet", "luals", "leak")
 
@@ -59,15 +61,6 @@ def xdg_env(work: Path, data: Path) -> dict[str, str]:
         cfg.mkdir(parents=True, exist_ok=True)
         (cfg / "nvim").symlink_to(NVIM)
     return os.environ | {"XDG_CONFIG_HOME": str(cfg), "XDG_DATA_HOME": str(data), "XDG_STATE_HOME": str(work / "st"), "XDG_CACHE_HOME": str(work / "ch")}
-
-
-def find_node() -> str | None:
-    mise = Path.home() / ".local/share/mise/installs/node"
-    cands = [shutil.which("node")] + ([str(p) for p in sorted(mise.glob("*/bin/node"), reverse=True)] if mise.is_dir() else [])
-    for p in cands:
-        if p and Path(p).is_file() and subprocess.run([p, "--version"], capture_output=True).returncode == 0:
-            return p
-    return None
 
 
 def check_cache_dir() -> Path:
@@ -134,13 +127,34 @@ def kill_tree(pid: int) -> None:
             pass  # already gone
 
 
-def run_nvim_suite(env: dict[str, str], domain: str | None) -> tuple[int, str]:
+def write_keys_fixture(keys_json: Path) -> str | None:
+    """Write keys.json for the nav tests from the cheatsheet manifest, so they need no Bun and no Node.
+    Returns the reason the manifest is unusable, or None when keys.json is written."""
+    try:
+        manifest = json.loads((ROOT / "apps/dotfiles-cheatsheet/data.manifest.json").read_text())
+        if manifest.get("sourcesHash") != sources_hash():
+            return "manifest: data.manifest.json is stale. Run: bun run manifest"
+        keys = list(manifest["sheets"]["nvim"]["rows"])
+        keys += [{"id": "grammar-verb-" + w["key"], "keys": w["key"], "mode": "n"} for w in manifest["grammar"]["verbs"]]
+        keys += [{"id": "grammar-object-" + w["key"], "keys": w["key"], "mode": "o"} for w in manifest["grammar"]["objects"]]
+    except (OSError, ValueError, KeyError, TypeError) as e:
+        return f"manifest: cannot read apps/dotfiles-cheatsheet/data.manifest.json: {e}"
+    keys_json.write_text(json.dumps(keys))
+    return None
+
+
+def run_nvim_suite(env: dict[str, str], domain: str | None, keys_json: Path) -> tuple[int, str]:
     """Run every tests/nvim/test_<area>.lua in its own headless Neovim, in parallel.
 
     One TemporaryDirectory per file (CHECK_SANDBOX), so its child Neovims write state and caches alone.
     A file that runs for 60 s is killed with all it started, so no child Neovim stays behind.
     Seconds per file always print; above 5 s (8 s when CI=true) they warn, never fail.
     """
+    # Only test_nav.lua reads the manifest fixture: a broken or stale manifest fails that one file,
+    # and the other areas still run and report.
+    fixture_err = write_keys_fixture(keys_json) if domain in (None, "nav") else None
+    if domain in (None, "nav") and not fixture_err:
+        env = env | {"CHECK_KEYS_JSON": str(keys_json)}
     files = sorted((ROOT / "tests/nvim").glob("test_*.lua"))
     if domain is not None:
         files = [f for f in files if f.stem == f"test_{domain}"]
@@ -148,6 +162,8 @@ def run_nvim_suite(env: dict[str, str], domain: str | None) -> tuple[int, str]:
             return 1, f"nvim: no test file for area {domain!r}"
 
     def one(f: Path) -> tuple[str, int, float, str]:
+        if f.name == "test_nav.lua" and fixture_err:
+            return f.name, 1, 0.0, fixture_err
         with tempfile.TemporaryDirectory(prefix="nvim-") as td:
             cmd = ["nvim", "--headless", "--noplugin", "-u", str(ROOT / "scripts/minitest.lua")]
             pen = env | OFFLINE | {"CHECK_SPEC": str(f), "CHECK_SANDBOX": td}
@@ -235,32 +251,20 @@ def main() -> int:
         ap.error(f"invalid --only {args.only!r}: choose from {', '.join(SUITES)} or nvim:<area>")
     selected = [args.only] if args.only else [k for k in SUITES if not (args.fast and k == "luals")]
     # Each suite asks only for what it needs, so the sync tests also run on a machine with nothing but Python.
-    needs_node = not {"nvim", "cheatsheet"}.isdisjoint(selected)
+    needs_vimrt = not {"nvim", "luals", "cheatsheet"}.isdisjoint(selected)
     needs_plugins = not {"nvim", "luals"}.isdisjoint(selected)
-    node = find_node() if needs_node else None
-    if needs_node and not node:
-        print("check: node not found", file=sys.stderr)
-        return 2
 
     with tempfile.TemporaryDirectory(prefix="dotfiles-check-") as td:
         work = Path(td)
         data = prepare_nvim_data(work) if needs_plugins else work
-        vimrt = run(["nvim", "--clean", "--headless", "+lua io.write(vim.env.VIMRUNTIME)", "+qa"])[1] if needs_node or needs_plugins else ""
+        vimrt = run(["nvim", "--clean", "--headless", "+lua io.write(vim.env.VIMRUNTIME)", "+qa"])[1] if needs_vimrt else ""
         keys_json, luarc = work / "keys.json", work / "luarc.json"
-        js = (
-            "const fs=require('node:fs'),m=fs.readFileSync(process.argv[1],'utf8').match(/\\/\\/ KEYS:BEGIN([\\s\\S]*?)\\/\\/ KEYS:END/);"
-            "const{KEYS,GRAMMAR}=new Function(m[1]+';return{KEYS,GRAMMAR}')();"
-            "fs.writeFileSync(process.argv[2],JSON.stringify([...KEYS,...GRAMMAR.verbs.map(v=>({id:'grammar-verb-'+v.key,keys:v.key,mode:'n'})),"
-            "...GRAMMAR.objects.map(o=>({id:'grammar-object-'+o.key,keys:o.key,mode:'o'}))]));"
-        )
-        if node:
-            subprocess.run([node, "-e", js, str(NVIM / "docs/cheatsheet.html"), str(keys_json)], check=True)
         luarc.write_text(json.dumps({
             "runtime.version": "LuaJIT", "runtime.path": ["lua/?.lua", "lua/?/init.lua"],
             "workspace.checkThirdParty": False, "workspace.library": [f"{vimrt}/lua", str(data / "nvim/lazy")],
             "diagnostics.neededFileStatus": {"incomplete-signature-doc": "Any", "missing-global-doc": "Any", "missing-local-export-doc": "Any"},
         }))
-        env = os.environ | {"CHECK_REPO": str(ROOT), "CHECK_DATA_HOME": str(data), "CHECK_KEYS_JSON": str(keys_json), "CHECK_VIMRUNTIME": vimrt, "CHECK_FAST": "1" if args.fast else ""}
+        env = os.environ | {"CHECK_REPO": str(ROOT), "CHECK_DATA_HOME": str(data), "CHECK_VIMRUNTIME": vimrt, "CHECK_FAST": "1" if args.fast else ""}
 
         def check_markdown_links() -> list[str]:
             link_re = re.compile(r'(?<!\!)\[[^\]]+\]\(([^)\s]+)(?:\s+"[^"]*")?\)')
@@ -304,8 +308,8 @@ def main() -> int:
             "sync": lambda: run([*py, str(ROOT / "tools/tests/test_dotfiles_sync.py")], ROOT, env),
             "hooks": lambda: run([*py, str(ROOT / "tools/tests/test_hooks.py")], ROOT, env),
             "dotfiles": check_dotfiles,
-            "nvim": lambda: run_nvim_suite(env, domain),
-            "cheatsheet": lambda: run([node, "--test", str(ROOT / "tests/cheatsheet.test.mjs")], ROOT, env),
+            "nvim": lambda: run_nvim_suite(env, domain, keys_json),
+            "cheatsheet": lambda: run([*py, str(ROOT / "tools/tests/test_cheatsheet.py")], ROOT, env),
             "luals": lambda: (0, "SKIP_ALL: lua-language-server missing") if not shutil.which("lua-language-server") else run(["lua-language-server", "--check=.", "--checklevel=Warning", f"--configpath={luarc}"], NVIM, env),
             "leak": lambda: run([*py, str(ROOT / "tools/leak-scan.py")], ROOT, env),
         }

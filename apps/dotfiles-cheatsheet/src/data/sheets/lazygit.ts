@@ -1,7 +1,7 @@
 import type { LazygitSheetData } from '../schema';
 
 // The lazygit sheet. A row's `binds` names the actions of `lazygit --config` behind its keys, and `menu` the keys a popup
-// offers; tests/cheatsheet.test.mjs holds both against lazygit 0.69.0.
+// offers; tools/tests/test_cheatsheet.py holds both against lazygit 0.69.0.
 export const LAZYGIT = {
   hint: 'stage, fixup, removed text, undo',
   intro: 'Open with Space gg. Keys 1-5 and 0 jump panels; letters depend on the panel.',
@@ -146,7 +146,7 @@ export const LAZYGIT = {
       ],
     },
     'lg-rec-find-removed': {
-      text: 'Your config adds a custom `⌃O` command in Commits that runs `git log -S` (exact text added or removed) or `-G` (regex) and pipes matching diffs through delta. In the diff, look for the text on a line that starts with minus (`-`) to see which commit removed it. Because `⌃O` is bound here, use `y` to copy a commit hash.',
+      text: '`⌃O` in Commits searches with `git log -S` for exact text or `-G` for a regex. Matching diffs open in delta; a minus-prefixed line shows text removed by that commit. Since `⌃O` is bound to search here, use `y` to copy the commit hash.',
       steps: [
         { panel: '4 Commits', keys: '4', does: 'Jump to the Commits panel.' },
         { panel: '4 Commits', keys: '<Ctrl-o>', does: 'Open the "Search commits by:" menu.' },

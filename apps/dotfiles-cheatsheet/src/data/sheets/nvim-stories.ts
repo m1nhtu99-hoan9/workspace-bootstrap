@@ -21,7 +21,7 @@ export const STORIES = {
     see: ['definition-split', 'move-back', 'find-help'],
   },
   'win-keys': {
-    text: 'Vim uses `Ctrl-w <` to make the current window narrower. `Ctrl-w Space` comes from LazyVim (`lua/lazyvim/plugins/editor.lua` at commit `ee68b78`). It keeps the window keys open, so each `<` works without `Ctrl-w` again.',
+    text: 'Vim uses `Ctrl-w <` to make the current window narrower. The LazyVim key `Ctrl-w Space` keeps the window keys open, so each `<` works without `Ctrl-w` again. Press `Esc` when you are done.',
     sources: [
       { kind: 'help', ref: 'CTRL-W_<', quote: 'Decrease current window width by N (default 1).' },
       { kind: 'config', ref: 'lua/plugins/which-key.lua', quote: 'The LazyVim key.' },
@@ -55,7 +55,7 @@ export const STORIES = {
     see: ['move-forward', 'code-definition', 'move-last-change'],
   },
   'move-forward': {
-    text: 'In a terminal, `Ctrl-i` and `Tab` send the same code, number 9, so Vim sees one key. Neovim can tell them apart only when the terminal reports keys in a richer way. If you map `Tab` alone, the mapping also changes `Ctrl-i`.',
+    text: 'A terminal normally sends the same code for `Ctrl-i` and `Tab`, so Neovim sees one key. Neovim can distinguish them only when the terminal reports keys in a richer format. If you map `Tab` alone, the mapping also changes `Ctrl-i`.',
     sources: [
       { kind: 'help', ref: 'key-notation', quote: '<Tab> Tab CTRL-I 9' },
       { kind: 'help', ref: 'CTRL-I', quote: 'CTRL-I can be mapped separately from <Tab>, on the condition that both keys are mapped, otherwise the mapping applies to both.' },
@@ -63,7 +63,7 @@ export const STORIES = {
     see: ['move-back'],
   },
   'edit-undo': {
-    text: 'In the old editor Vi, `u` undid only the last change, and a second `u` undid the undo. Vim made each `u` go one change further back, with `Ctrl-r` to go forward again. This config also turns on \'undofile\', so you can still undo after you close and reopen a file.',
+    text: 'Vi\'s `u` undid the last change; a second `u` undid that undo. Vim instead makes each `u` go one change further back, and `Ctrl-r` moves forward. This config enables \'undofile\', so the undo history remains available after you close and reopen the file.',
     sources: [
       { kind: 'help', ref: 'undo-two-ways', quote: 'In the Vi-compatible way, "uu" does nothing (undoes an undo).' },
       { kind: 'help', ref: 'vim-additions', quote: '\'u\' goes backward in time, \'CTRL-R\' goes forward again.' },
@@ -73,7 +73,7 @@ export const STORIES = {
     see: ['edit-redo', 'edit-repeat'],
   },
   'edit-redo': {
-    text: 'If you undo a few changes and then type something new, the undone changes are not lost: Vim keeps them as a branch of an undo tree. Run `:packadd nvim.undotree`, then `:Undotree`, to see the tree. Move the cursor in it and the file goes back and forward in time.',
+    text: 'Undo a few changes, then make a new edit: Vim keeps the undone changes on another branch of the undo tree. Run `:packadd nvim.undotree` and `:Undotree` to open that tree. Moving the cursor through it changes the file to match that point in the undo tree.',
     sources: [
       { kind: 'help', ref: 'undo-branches', quote: 'This happens when you undo a few changes and then make a new change. The undone changes become a branch.' },
       { kind: 'help', ref: ':Undotree', quote: 'While in the window, moving the cursor changes the undo.' },
@@ -90,7 +90,7 @@ export const STORIES = {
     see: ['edit-change-word', 'edit-next-match', 'edit-macro-record'],
   },
   'edit-delete-line': {
-    text: 'Press a verb twice and it works on the whole line: `dd` deletes, `cc` changes, `yy` copies, `gcc` comments. A count can go first: `3dd` deletes three lines. Two counts multiply, so `2y3y` copies six lines.',
+    text: 'Double an operator to work on whole lines: `dd` deletes, `cc` changes, `yy` copies and `gcc` comments. A count sets how many: `3dd` deletes three lines. Counts on both sides multiply, so `2y3y` copies six lines.',
     sources: [
       { kind: 'help', ref: 'operator-doubled', quote: 'When doubling the operator it operates on a line.' },
       { kind: 'help', ref: 'operator-doubled', quote: 'A count before and after the first character is multiplied, thus `2y3y` yanks six lines.' },
@@ -98,7 +98,7 @@ export const STORIES = {
     see: ['edit-copy-line', 'edit-comment', 'edit-paste-after'],
   },
   'edit-paste-after': {
-    text: 'A delete also replaces what `p` pastes, which is a surprise right after you copied something. Your last copy is still in register 0, so `"0p` pastes it. Register 1 holds the last lines you deleted.',
+    text: 'A delete also replaces what `p` pastes, which is a surprise right after you copied something. Your last copy is still in register 0, so `"0p` pastes it. Register 1 holds the last delete or change of at least one line. Shorter deletes normally go to the small-delete register `"-`; deletes using `%`, `(`, `)`, backtick, `/`, `?`, `n`, `N`, `{` or `}` also fill register 1.',
     sources: [
       { kind: 'help', ref: 'quote_quote', quote: 'Vim fills this register with text deleted with the "d", "c", "s", "x" commands or copied with the yank "y" command' },
       { kind: 'help', ref: 'quote_number', quote: 'Numbered register 0 contains the text from the most recent yank command' },
@@ -123,7 +123,7 @@ export const STORIES = {
     see: ['edit-comment-selection', 'edit-delete-line'],
   },
   'code-references': {
-    text: 'Neovim 0.11 gave the language server keys one prefix, `gr`: `grn` renames, `grr` lists references, `gra` offers code actions and `gri` goes to the implementation. On its own, `gr` is an old Vim command that replaces characters on the screen. The help says how to get it back if you miss it.',
+    text: 'Neovim 0.11 gave language server keys the `gr` prefix: `grn` renames, `grr` lists references, `gra` offers code actions and `gri` goes to the implementation. That prefix competes with Vim\'s old `gr` command, which replaces virtual characters on the screen. The help shows how to restore the old command.',
     sources: [
       { kind: 'help', ref: 'news-0.11', quote: 'grr in Normal mode maps to vim.lsp.buf.references()' },
       { kind: 'help', ref: 'gr', quote: 'Replace the virtual characters under the cursor with {char}.' },
@@ -178,7 +178,7 @@ export const STORIES = {
     see: ['move-half-down', 'move-half-up'],
   },
   'find-file': {
-    text: 'Space is the leader key in this config: the first key of your own shortcuts. With no setting, Vim uses a backslash as the leader; here the backslash is the local leader, which the Clojure keys use. By itself, Space in normal mode only moves one character right, so it is free to reuse.',
+    text: 'Space is this config\'s leader, the first key in its shortcuts. Vim defaults the leader to backslash; this config uses backslash as the local leader for Clojure shortcuts. In normal mode, Space otherwise moves one character right.',
     sources: [
       { kind: 'help', ref: 'mapleader', quote: 'If "g:mapleader" is not set or empty, a backslash is used instead.' },
       { kind: 'help', ref: '<Space>', quote: '[count] characters to the right.' },
@@ -204,7 +204,7 @@ export const STORIES = {
     see: ['edit-select-line', 'edit-select-block', 'edit-select-again', 'edit-select-grow'],
   },
   'win-split-right': {
-    text: 'Windows are one of the things Vim added to Vi, and Vim\'s own window keys start with `Ctrl-w`: `:help CTRL-W` lists them all. `Space |` is the LazyVim shortcut for `Ctrl-w v`. Vim puts a new window on the left by default. This config turns on \'splitright\', so it opens on the right.',
+    text: 'Vim\'s window commands start with `Ctrl-w`; `:help CTRL-W` lists them. `Space |` is the LazyVim shortcut for `Ctrl-w v`. Vim normally puts the new window on the left, but this config enables \'splitright\', so `Space |` opens it on the right.',
     sources: [
       { kind: 'help', ref: 'vim-additions', quote: 'Vim can split the screen into several windows, each editing a different buffer or the same buffer at a different location.' },
       { kind: 'help', ref: '\'splitright\'', quote: '\'splitright\' \'spr\' boolean (default off) global When on, splitting a window will put the new window right of the current one.' },
@@ -261,7 +261,7 @@ export const STORIES = {
     see: ['win-buffers', 'win-buffer-next'],
   },
   'win-buffer-next': {
-    text: 'In plain Vim, `H` and `L` go to the top and the bottom line of the window. Neovim\'s own keys for the open files still work: `]b` and `[b`, and `[B` and `]B` for the first and the last. Neovim 0.11 added these bracket pairs, inspired by Tim Pope\'s plugin vim-unimpaired. The same brackets do other jobs too: `]q` goes to the next item in the quickfix list, and `]<Space>` adds an empty line below.',
+    text: 'In Vim, `H` and `L` move to the window\'s top and bottom lines. For buffers, Neovim provides `]b` and `[b` to move between them, plus `[B` and `]B` for the first and last buffer. Neovim 0.11 added these bracket mappings, inspired by vim-unimpaired; other mappings include `]q` for the next quickfix item and `]<Space>` to add a line below.',
     sources: [
       { kind: 'help', ref: 'H', quote: 'To line [count] from top (Home) of window' },
       { kind: 'help', ref: 'L', quote: 'To line [count] from bottom of window' },
@@ -289,7 +289,7 @@ export const STORIES = {
     see: ['edit-repeat', 'find-word', 'edit-replace-all'],
   },
   'git-lazygit': {
-    text: 'Stay in Neovim for a quick read or one-off stage: `<Space>gf` lists commits for this file, `<Space>gL` lists commits for this line, `<Space>gl` browses the repo log, and `<Space>gs` or `<Space>gd` lists changed files or hunks (`Tab` stages; `Ctrl-r` asks first, then throws away unstaged changes, while in `<Space>gd` a staged hunk is only unstaged). Open lazygit with `<Space>gg` when you need hunk or line staging plus a commit, a side-by-side delta diff, amend or fixup commits, `⌃O` removed-text search, branches, stashes or push. All six keys check that you are inside a repository first, and `<Space>gf` and `<Space>gL` also require a real file.',
+    text: 'Open lazygit with `<Space>gg` for line staging, commit rewrites, branches, stashes or push. In the Git lists, read the row before you press a key: some keys change the staged version, your file or the checked-out commit without asking.',
     sources: [
       { kind: 'config', ref: 'lua/plugins/snacks.lua', quote: 'Snacks.lazygit { cwd = repo }' },
       { kind: 'config', ref: 'lua/plugins/snacks.lua', quote: 'Snacks.picker.git_status { cwd = repo }' },

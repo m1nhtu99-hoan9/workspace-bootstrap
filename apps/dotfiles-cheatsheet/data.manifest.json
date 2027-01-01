@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "sourcesHash": "641bcc1d903b9b49df07c103c8792a8c41234daf5ccd5dafb368f4792d599642",
+  "sourcesHash": "d84c5506a3fd2905020d04706be30806a25188b84a885621d1ab6d3f7d14e328",
   "grammar": {
     "verbs": [
       {
@@ -1034,7 +1034,7 @@
             "sheet": "lazygit",
             "text": "the lazygit sheet"
           },
-          "words": "lazygit commit push branch stash rebase source control delta"
+          "words": "lazygit commit push branch stash rebase source control delta side-by-side diff diffs removed-text search line rewrites branches stashes"
         },
         {
           "id": "git-status",
@@ -1042,7 +1042,7 @@
           "task": "List changed files in this repository",
           "keys": "<Space>gs",
           "vscode": "",
-          "note": "Tab stages or unstages; Ctrl-r asks first, then throws away unstaged changes to the file (staged changes stay). Works from a file or Oil folder inside a repository.",
+          "note": "Use one row at a time: selected rows can race on the Git index lock. Tab stages the whole file if it has unstaged changes, even if part is staged. On a conflict, Tab stages what is on disk, including any markers left or a deletion, and marks it resolved. Tab on a fully staged file unstages it. Ctrl-r asks first, then restores the file on disk from the staged version; Git refuses for untracked and conflicted files. Works from a file or Oil folder inside a repository.",
           "words": "git status modified staged untracked snacks picker"
         },
         {
@@ -1051,7 +1051,7 @@
           "task": "List changed hunks in this repository",
           "keys": "<Space>gd",
           "vscode": "",
-          "note": "Tab stages or unstages; Ctrl-r asks first, then throws away an unstaged hunk (on a staged hunk it only unstages it). Works from a file or Oil folder inside a repository.",
+          "note": "Use one row at a time: selected rows can race on the Git index lock. Tab stages an unstaged hunk or unstages a staged hunk. Ctrl-r asks first, then throws away unstaged hunks; staged hunks it only unstages. Works from a file or Oil folder inside a repository.",
           "words": "git diff hunks changes snacks picker"
         },
         {
@@ -1060,7 +1060,7 @@
           "task": "List commits in this repository",
           "keys": "<Space>gl",
           "vscode": "",
-          "note": "Works from a file or Oil folder inside a repository.",
+          "note": "Enter checks out the commit and detaches HEAD without asking; Git refuses if that would overwrite edits to tracked files or untracked files, but it overwrites ignored files. Works from a file or Oil folder inside a repository.",
           "words": "git log history commits snacks picker"
         },
         {
@@ -1069,7 +1069,7 @@
           "task": "List commits that touched this file",
           "keys": "<Space>gf",
           "vscode": "",
-          "note": "Needs a real file inside a repository (not Oil or an empty buffer).",
+          "note": "Enter puts the version from the chosen commit on disk and stages it, without asking; staged and unstaged edits to the file are lost. It uses the current path, so it fails for a commit where that path did not exist. Needs a real file inside a repository (not Oil or an empty buffer).",
           "words": "git log file history commits snacks picker"
         },
         {
@@ -1078,7 +1078,7 @@
           "task": "List commits that touched this line",
           "keys": "<Space>gL",
           "vscode": "",
-          "note": "Needs a real file inside a repository (not Oil or an empty buffer).",
+          "note": "Enter puts the version from the chosen commit on disk and stages it, without asking; staged and unstaged edits to the file are lost. It uses the current path, so it fails for a commit where that path did not exist. Needs a real file inside a repository (not Oil or an empty buffer).",
           "words": "git log line blame history commits snacks picker"
         },
         {
@@ -1446,7 +1446,7 @@
           "plain": "Vim's own gd only searches the text of this file, and its help says it was made for C. Where a language server runs, this config makes gd ask the server instead. Ctrl-] asks the server too. It is Vim's old \"jump to tag\" key: a tag is a name in a tags file, an index of your code that a program such as ctags makes."
         },
         "win-keys": {
-          "text": "Vim uses `Ctrl-w <` to make the current window narrower. `Ctrl-w Space` comes from LazyVim (`lua/lazyvim/plugins/editor.lua` at commit `ee68b78`). It keeps the window keys open, so each `<` works without `Ctrl-w` again.",
+          "text": "Vim uses `Ctrl-w <` to make the current window narrower. The LazyVim key `Ctrl-w Space` keeps the window keys open, so each `<` works without `Ctrl-w` again. Press `Esc` when you are done.",
           "sources": [
             {
               "kind": "help",
@@ -1464,7 +1464,7 @@
               "quote": "Window keys that stay open until Esc"
             }
           ],
-          "plain": "Vim uses Ctrl-w < to make the current window narrower. Ctrl-w Space comes from LazyVim (lua/lazyvim/plugins/editor.lua at commit ee68b78). It keeps the window keys open, so each < works without Ctrl-w again.",
+          "plain": "Vim uses Ctrl-w < to make the current window narrower. The LazyVim key Ctrl-w Space keeps the window keys open, so each < works without Ctrl-w again. Press Esc when you are done.",
           "see": []
         },
         "definition-split": {
@@ -1540,7 +1540,7 @@
           "plain": "Ctrl-o goes to an Older place in the jump list, and Ctrl-i goes forward again. A jump is a move that can take you far: a search, G, %, a tag or another file. Small moves such as j or w are not jumps, so they do not fill the list. Each window keeps its own list."
         },
         "move-forward": {
-          "text": "In a terminal, `Ctrl-i` and `Tab` send the same code, number 9, so Vim sees one key. Neovim can tell them apart only when the terminal reports keys in a richer way. If you map `Tab` alone, the mapping also changes `Ctrl-i`.",
+          "text": "A terminal normally sends the same code for `Ctrl-i` and `Tab`, so Neovim sees one key. Neovim can distinguish them only when the terminal reports keys in a richer format. If you map `Tab` alone, the mapping also changes `Ctrl-i`.",
           "sources": [
             {
               "kind": "help",
@@ -1556,10 +1556,10 @@
           "see": [
             "move-back"
           ],
-          "plain": "In a terminal, Ctrl-i and Tab send the same code, number 9, so Vim sees one key. Neovim can tell them apart only when the terminal reports keys in a richer way. If you map Tab alone, the mapping also changes Ctrl-i."
+          "plain": "A terminal normally sends the same code for Ctrl-i and Tab, so Neovim sees one key. Neovim can distinguish them only when the terminal reports keys in a richer format. If you map Tab alone, the mapping also changes Ctrl-i."
         },
         "edit-undo": {
-          "text": "In the old editor Vi, `u` undid only the last change, and a second `u` undid the undo. Vim made each `u` go one change further back, with `Ctrl-r` to go forward again. This config also turns on 'undofile', so you can still undo after you close and reopen a file.",
+          "text": "Vi's `u` undid the last change; a second `u` undid that undo. Vim instead makes each `u` go one change further back, and `Ctrl-r` moves forward. This config enables 'undofile', so the undo history remains available after you close and reopen the file.",
           "sources": [
             {
               "kind": "help",
@@ -1586,10 +1586,10 @@
             "edit-redo",
             "edit-repeat"
           ],
-          "plain": "In the old editor Vi, u undid only the last change, and a second u undid the undo. Vim made each u go one change further back, with Ctrl-r to go forward again. This config also turns on 'undofile', so you can still undo after you close and reopen a file."
+          "plain": "Vi's u undid the last change; a second u undid that undo. Vim instead makes each u go one change further back, and Ctrl-r moves forward. This config enables 'undofile', so the undo history remains available after you close and reopen the file."
         },
         "edit-redo": {
-          "text": "If you undo a few changes and then type something new, the undone changes are not lost: Vim keeps them as a branch of an undo tree. Run `:packadd nvim.undotree`, then `:Undotree`, to see the tree. Move the cursor in it and the file goes back and forward in time.",
+          "text": "Undo a few changes, then make a new edit: Vim keeps the undone changes on another branch of the undo tree. Run `:packadd nvim.undotree` and `:Undotree` to open that tree. Moving the cursor through it changes the file to match that point in the undo tree.",
           "sources": [
             {
               "kind": "help",
@@ -1610,7 +1610,7 @@
           "see": [
             "edit-undo"
           ],
-          "plain": "If you undo a few changes and then type something new, the undone changes are not lost: Vim keeps them as a branch of an undo tree. Run :packadd nvim.undotree, then :Undotree, to see the tree. Move the cursor in it and the file goes back and forward in time."
+          "plain": "Undo a few changes, then make a new edit: Vim keeps the undone changes on another branch of the undo tree. Run :packadd nvim.undotree and :Undotree to open that tree. Moving the cursor through it changes the file to match that point in the undo tree."
         },
         "edit-repeat": {
           "text": "The dot repeats your last change: an edit, not a move and not a command-line command. So make an edit in one go, such as `ciw`, the new word, then `Esc`, and the dot can make it again anywhere. A count replaces the old one: `3.` repeats it with 3.",
@@ -1634,7 +1634,7 @@
           "plain": "The dot repeats your last change: an edit, not a move and not a command-line command. So make an edit in one go, such as ciw, the new word, then Esc, and the dot can make it again anywhere. A count replaces the old one: 3. repeats it with 3."
         },
         "edit-delete-line": {
-          "text": "Press a verb twice and it works on the whole line: `dd` deletes, `cc` changes, `yy` copies, `gcc` comments. A count can go first: `3dd` deletes three lines. Two counts multiply, so `2y3y` copies six lines.",
+          "text": "Double an operator to work on whole lines: `dd` deletes, `cc` changes, `yy` copies and `gcc` comments. A count sets how many: `3dd` deletes three lines. Counts on both sides multiply, so `2y3y` copies six lines.",
           "sources": [
             {
               "kind": "help",
@@ -1652,10 +1652,10 @@
             "edit-comment",
             "edit-paste-after"
           ],
-          "plain": "Press a verb twice and it works on the whole line: dd deletes, cc changes, yy copies, gcc comments. A count can go first: 3dd deletes three lines. Two counts multiply, so 2y3y copies six lines."
+          "plain": "Double an operator to work on whole lines: dd deletes, cc changes, yy copies and gcc comments. A count sets how many: 3dd deletes three lines. Counts on both sides multiply, so 2y3y copies six lines."
         },
         "edit-paste-after": {
-          "text": "A delete also replaces what `p` pastes, which is a surprise right after you copied something. Your last copy is still in register 0, so `\"0p` pastes it. Register 1 holds the last lines you deleted.",
+          "text": "A delete also replaces what `p` pastes, which is a surprise right after you copied something. Your last copy is still in register 0, so `\"0p` pastes it. Register 1 holds the last delete or change of at least one line. Shorter deletes normally go to the small-delete register `\"-`; deletes using `%`, `(`, `)`, backtick, `/`, `?`, `n`, `N`, `{` or `}` also fill register 1.",
           "sources": [
             {
               "kind": "help",
@@ -1678,7 +1678,7 @@
             "edit-copy-line",
             "edit-paste-before"
           ],
-          "plain": "A delete also replaces what p pastes, which is a surprise right after you copied something. Your last copy is still in register 0, so \"0p pastes it. Register 1 holds the last lines you deleted."
+          "plain": "A delete also replaces what p pastes, which is a surprise right after you copied something. Your last copy is still in register 0, so \"0p pastes it. Register 1 holds the last delete or change of at least one line. Shorter deletes normally go to the small-delete register \"-; deletes using %, (, ), backtick, /, ?, n, N, { or } also fill register 1."
         },
         "edit-change-word": {
           "text": "The `i` means inner: the word without the space around it. An `a` means \"a word\" and takes the space too, so `daw` removes the word and its space. The same `i` and `a` work for quotes, brackets and paragraphs: `ci\"`, `ci(`, `dap`.",
@@ -1723,7 +1723,7 @@
           "plain": "Neovim 0.10 added commenting to the editor itself, so it needs no plugin. gc is a verb like d: gcap comments a paragraph, and gcc comments one line. The comment marks come from the file type, through the option 'commentstring'."
         },
         "code-references": {
-          "text": "Neovim 0.11 gave the language server keys one prefix, `gr`: `grn` renames, `grr` lists references, `gra` offers code actions and `gri` goes to the implementation. On its own, `gr` is an old Vim command that replaces characters on the screen. The help says how to get it back if you miss it.",
+          "text": "Neovim 0.11 gave language server keys the `gr` prefix: `grn` renames, `grr` lists references, `gra` offers code actions and `gri` goes to the implementation. That prefix competes with Vim's old `gr` command, which replaces virtual characters on the screen. The help shows how to restore the old command.",
           "sources": [
             {
               "kind": "help",
@@ -1746,7 +1746,7 @@
             "code-action",
             "code-implementation"
           ],
-          "plain": "Neovim 0.11 gave the language server keys one prefix, gr: grn renames, grr lists references, gra offers code actions and gri goes to the implementation. On its own, gr is an old Vim command that replaces characters on the screen. The help says how to get it back if you miss it."
+          "plain": "Neovim 0.11 gave language server keys the gr prefix: grn renames, grr lists references, gra offers code actions and gri goes to the implementation. That prefix competes with Vim's old gr command, which replaces virtual characters on the screen. The help shows how to restore the old command."
         },
         "code-rename": {
           "text": "The server renames the symbol and every reference to it, because it knows the code. `:%s` only replaces text in this file, so it also changes the same letters inside comments, strings and longer names.",
@@ -1878,7 +1878,7 @@
           "plain": "zt puts the line at the top of the screen, and zb at the bottom. Careful with Caps Lock: then zz becomes ZZ, which saves the file and quits."
         },
         "find-file": {
-          "text": "Space is the leader key in this config: the first key of your own shortcuts. With no setting, Vim uses a backslash as the leader; here the backslash is the local leader, which the Clojure keys use. By itself, Space in normal mode only moves one character right, so it is free to reuse.",
+          "text": "Space is this config's leader, the first key in its shortcuts. Vim defaults the leader to backslash; this config uses backslash as the local leader for Clojure shortcuts. In normal mode, Space otherwise moves one character right.",
           "sources": [
             {
               "kind": "help",
@@ -1906,7 +1906,7 @@
             "find-keymaps",
             "clj-eval-form"
           ],
-          "plain": "Space is the leader key in this config: the first key of your own shortcuts. With no setting, Vim uses a backslash as the leader; here the backslash is the local leader, which the Clojure keys use. By itself, Space in normal mode only moves one character right, so it is free to reuse."
+          "plain": "Space is this config's leader, the first key in its shortcuts. Vim defaults the leader to backslash; this config uses backslash as the local leader for Clojure shortcuts. In normal mode, Space otherwise moves one character right."
         },
         "find-text": {
           "text": "The name grep comes from the old editor command `:g/re/p`: on every line that matches a regular expression, print it. Neovim still has `:g`, and its own `:grep` uses ripgrep when ripgrep is installed.",
@@ -1951,7 +1951,7 @@
           "plain": "Vim added visual mode to Vi. Before, you always typed the verb first and then the motion. With v, V and Ctrl-v you see the text before you act on it. Both orders work: viw then d deletes the same word as diw."
         },
         "win-split-right": {
-          "text": "Windows are one of the things Vim added to Vi, and Vim's own window keys start with `Ctrl-w`: `:help CTRL-W` lists them all. `Space |` is the LazyVim shortcut for `Ctrl-w v`. Vim puts a new window on the left by default. This config turns on 'splitright', so it opens on the right.",
+          "text": "Vim's window commands start with `Ctrl-w`; `:help CTRL-W` lists them. `Space |` is the LazyVim shortcut for `Ctrl-w v`. Vim normally puts the new window on the left, but this config enables 'splitright', so `Space |` opens it on the right.",
           "sources": [
             {
               "kind": "help",
@@ -1975,7 +1975,7 @@
             "win-only",
             "definition-split"
           ],
-          "plain": "Windows are one of the things Vim added to Vi, and Vim's own window keys start with Ctrl-w: :help CTRL-W lists them all. Space | is the LazyVim shortcut for Ctrl-w v. Vim puts a new window on the left by default. This config turns on 'splitright', so it opens on the right."
+          "plain": "Vim's window commands start with Ctrl-w; :help CTRL-W lists them. Space | is the LazyVim shortcut for Ctrl-w v. Vim normally puts the new window on the left, but this config enables 'splitright', so Space | opens it on the right."
         },
         "edit-macro-record": {
           "text": "Recording is one of the things Vim added to Vi. `qa` saves your keys in register a, the same register that a copy with `\"ay` uses. So do not copy into a while you record into a: the copy overwrites the macro.",
@@ -2097,7 +2097,7 @@
           "plain": "The alternate file is mostly the file you had open before, so Ctrl-^ switches between two files. :e # does the same, because in a command # stands for the alternate file."
         },
         "win-buffer-next": {
-          "text": "In plain Vim, `H` and `L` go to the top and the bottom line of the window. Neovim's own keys for the open files still work: `]b` and `[b`, and `[B` and `]B` for the first and the last. Neovim 0.11 added these bracket pairs, inspired by Tim Pope's plugin vim-unimpaired. The same brackets do other jobs too: `]q` goes to the next item in the quickfix list, and `]<Space>` adds an empty line below.",
+          "text": "In Vim, `H` and `L` move to the window's top and bottom lines. For buffers, Neovim provides `]b` and `[b` to move between them, plus `[B` and `]B` for the first and last buffer. Neovim 0.11 added these bracket mappings, inspired by vim-unimpaired; other mappings include `]q` for the next quickfix item and `]<Space>` to add a line below.",
           "sources": [
             {
               "kind": "help",
@@ -2135,7 +2135,7 @@
             "code-diag-next",
             "win-buffers"
           ],
-          "plain": "In plain Vim, H and L go to the top and the bottom line of the window. Neovim's own keys for the open files still work: ]b and [b, and [B and ]B for the first and the last. Neovim 0.11 added these bracket pairs, inspired by Tim Pope's plugin vim-unimpaired. The same brackets do other jobs too: ]q goes to the next item in the quickfix list, and ]<Space> adds an empty line below."
+          "plain": "In Vim, H and L move to the window's top and bottom lines. For buffers, Neovim provides ]b and [b to move between them, plus [B and ]B for the first and last buffer. Neovim 0.11 added these bracket mappings, inspired by vim-unimpaired; other mappings include ]q for the next quickfix item and ]<Space> to add a line below."
         },
         "code-diag-next": {
           "text": "Neovim 0.10 made `]d` and `[d` jump between problems by default, and `Ctrl-w d` show the one under the cursor. Since 0.11, `[D` and `]D` jump to the first and the last problem in the file.",
@@ -2180,7 +2180,7 @@
           "plain": "gn selects the next match of your last search, and cgn changes it. The search is part of the change, so each . finds the next match and changes it too. To check first, press n to go to the next match, then . to change it or n again to skip it."
         },
         "git-lazygit": {
-          "text": "Stay in Neovim for a quick read or one-off stage: `<Space>gf` lists commits for this file, `<Space>gL` lists commits for this line, `<Space>gl` browses the repo log, and `<Space>gs` or `<Space>gd` lists changed files or hunks (`Tab` stages; `Ctrl-r` asks first, then throws away unstaged changes, while in `<Space>gd` a staged hunk is only unstaged). Open lazygit with `<Space>gg` when you need hunk or line staging plus a commit, a side-by-side delta diff, amend or fixup commits, `⌃O` removed-text search, branches, stashes or push. All six keys check that you are inside a repository first, and `<Space>gf` and `<Space>gL` also require a real file.",
+          "text": "Open lazygit with `<Space>gg` for line staging, commit rewrites, branches, stashes or push. In the Git lists, read the row before you press a key: some keys change the staged version, your file or the checked-out commit without asking.",
           "sources": [
             {
               "kind": "config",
@@ -2220,7 +2220,7 @@
             "git-log-file",
             "git-log-line"
           ],
-          "plain": "Stay in Neovim for a quick read or one-off stage: <Space>gf lists commits for this file, <Space>gL lists commits for this line, <Space>gl browses the repo log, and <Space>gs or <Space>gd lists changed files or hunks (Tab stages; Ctrl-r asks first, then throws away unstaged changes, while in <Space>gd a staged hunk is only unstaged). Open lazygit with <Space>gg when you need hunk or line staging plus a commit, a side-by-side delta diff, amend or fixup commits, ⌃O removed-text search, branches, stashes or push. All six keys check that you are inside a repository first, and <Space>gf and <Space>gL also require a real file."
+          "plain": "Open lazygit with <Space>gg for line staging, commit rewrites, branches, stashes or push. In the Git lists, read the row before you press a key: some keys change the staged version, your file or the checked-out commit without asking."
         },
         "find-word": {
           "text": "`*` searches for the whole word under the cursor, so on map it does not stop inside maps. `#` does the same backward. With a selection, Neovim makes `*` search for the selected text.",
@@ -3326,7 +3326,7 @@
           ]
         },
         "lg-rec-find-removed": {
-          "text": "Your config adds a custom `⌃O` command in Commits that runs `git log -S` (exact text added or removed) or `-G` (regex) and pipes matching diffs through delta. In the diff, look for the text on a line that starts with minus (`-`) to see which commit removed it. Because `⌃O` is bound here, use `y` to copy a commit hash.",
+          "text": "`⌃O` in Commits searches with `git log -S` for exact text or `-G` for a regex. Matching diffs open in delta; a minus-prefixed line shows text removed by that commit. Since `⌃O` is bound to search here, use `y` to copy the commit hash.",
           "steps": [
             {
               "panel": "4 Commits",
@@ -3376,7 +3376,7 @@
               "quote": "lazygit 0.69.0 captures 08-ctrl-o-menu.txt, 09-ctrl-o-S-match.txt and 09b-ctrl-o-G-match.txt."
             }
           ],
-          "plain": "Your config adds a custom ⌃O command in Commits that runs git log -S (exact text added or removed) or -G (regex) and pipes matching diffs through delta. In the diff, look for the text on a line that starts with minus (-) to see which commit removed it. Because ⌃O is bound here, use y to copy a commit hash. Jump to the Commits panel. Open the \"Search commits by:\" menu. Pick s for exact text (-S, finds commits that added or removed it) or g for regex (-G). Type the text you want and press Enter to read matching commits through delta. In the diff, look for the text on a line that starts with minus (-) to see which commit removed it. Press q, then Enter to return to lazygit. In Commits, Control-o searches old diffs; s is exact text, g is regex. Custom command from dotfiles/lazygit/config.yml; y still opens the copy menu.",
+          "plain": "⌃O in Commits searches with git log -S for exact text or -G for a regex. Matching diffs open in delta; a minus-prefixed line shows text removed by that commit. Since ⌃O is bound to search here, use y to copy the commit hash. Jump to the Commits panel. Open the \"Search commits by:\" menu. Pick s for exact text (-S, finds commits that added or removed it) or g for regex (-G). Type the text you want and press Enter to read matching commits through delta. In the diff, look for the text on a line that starts with minus (-) to see which commit removed it. Press q, then Enter to return to lazygit. In Commits, Control-o searches old diffs; s is exact text, g is regex. Custom command from dotfiles/lazygit/config.yml; y still opens the copy menu.",
           "moved": [
             {
               "label": "Remember",
@@ -4655,7 +4655,34 @@
           ],
           "plain": "Blocked means that an agent waits for you: it needs input, approval or a decision. Done means that it finished and you have not looked yet. Press ⌃B g and then b to see only the agents that wait."
         }
-      }
+      },
+      "introSources": [
+        {
+          "kind": "herdrDocs",
+          "ref": "https://raw.githubusercontent.com/herdrdev/herdr/v0.9.0/docs/next/website/src/content/docs/keyboard.mdx",
+          "quote": "Press the prefix key, default `ctrl+b`, and the next keypress goes to Herdr instead of your terminal."
+        },
+        {
+          "kind": "herdrDocs",
+          "ref": "https://raw.githubusercontent.com/herdrdev/herdr/v0.9.0/docs/next/website/src/content/docs/keyboard.mdx",
+          "quote": "Those programs already use most key combinations"
+        },
+        {
+          "kind": "herdrDocs",
+          "ref": "https://raw.githubusercontent.com/herdrdev/herdr/v0.9.0/docs/next/website/src/content/docs/keyboard.mdx",
+          "quote": "Herdr reserves one key instead of dozens."
+        },
+        {
+          "kind": "herdrDocs",
+          "ref": "https://raw.githubusercontent.com/herdrdev/herdr/v0.9.0/docs/next/website/src/content/docs/keyboard.mdx",
+          "quote": "You can click panes, tabs, workspaces, and agents, drag split borders, and use right-click menus without learning a single keybinding."
+        },
+        {
+          "kind": "web",
+          "ref": "https://github.com/herdrdev/herdr/blob/v0.9.0/src/client/shell/input.rs",
+          "quote": "let binding = crate::input::resolve_non_indexed_action( &self.config.keybinds.keybinds, key, KeybindDispatch::Prefix, )"
+        }
+      ]
     },
     "ghostty": {
       "id": "ghostty",
@@ -5030,7 +5057,24 @@
           ],
           "plain": "In your shell ⌘← does go to the start of the line. Ghostty sends ⌃A, and zsh gives ⌃A that meaning in its Emacs keys, which Oh My Zsh turns on. So the same key does the right thing in the shell and a surprising thing in Neovim."
         }
-      }
+      },
+      "introSources": [
+        {
+          "kind": "ghosttyKeys",
+          "ref": "ghostty-default-keys.txt",
+          "quote": "keybind = super+t=new_tab"
+        },
+        {
+          "kind": "herdrConfig",
+          "ref": "herdr-default-config.toml",
+          "quote": "# prefix = \"ctrl+b\""
+        },
+        {
+          "kind": "ghosttyKeys",
+          "ref": "ghostty-default-keys.txt",
+          "quote": "keybind = alt+arrow_left=esc:b"
+        }
+      ]
     }
   }
 }
