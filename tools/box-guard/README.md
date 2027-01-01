@@ -32,9 +32,10 @@ When the agent ends with uncommitted changes or commits only on other branches,
 choose a shell in the box, destroy the box, or keep it. Destroy still brings back
 the commits on the box's branch first. You get the same choice when a signal
 ends the screen filter or `container exec` with exit status 128 or higher,
-even if Git is clean. Before the final check, the script stops the agent
+even if Git is clean. Before each status check, the script stops the agent
 user's processes in the box, so a job left by the session cannot commit
-after the check.
+after a check. If they cannot be stopped, the script says so and keeps
+the box.
 
 New commits on the box's branch arrive as `refs/sandboxes/<name>`. For review,
 you get a list of every changed file and the review command. The list is cut
