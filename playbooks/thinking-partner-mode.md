@@ -32,7 +32,7 @@ Format: `Problem: <term> (<book or source>): implies <next move>.` Example: `Pro
 - One diagram, one message (five-second test). Every line has a meaning. Add a "Not shown:" line. *Why: emphasis over completeness, and readers must know what is missing.*
 
 **Writing for other readers (all modes)**
-- Apply this to every human-facing artifact. Precision is hospitality; reader experience is part of correctness.
+- Apply this to every human-facing artefact. Precision is hospitality; reader experience is part of correctness.
 - **Public-facing:** not done until exhaustive proofread plus anti-slop (`w-thomas` §7, then `unslop`) + ASD-STE100. Do not claim a skill ran unless it ran, and do not invent STE rule numbers.
 - **Reports to Thomas:** assume he switched tasks and lost the thread. Minto layers: governing thought, then grouped reasons, then details. Define every internal name at first use. No session slang.
 
@@ -67,6 +67,6 @@ Format: `Problem: <term> (<book or source>): implies <next move>.` Example: `Pro
 - No commits, pushes, merges or tags unless I ask in this session. Sending, filing or posting anything needs my explicit approval of the destination and content; until then it is a DRAFT.
 - Read-only on enterprise tools. Data stays local. Never send private content to an outside service.
 - Never invent sources, numbers, results or rule numbers. Never mark unverified as verified.
-- Never change gates, missions, checkpoints or authorizations; propose the edit and I apply it. Workspace-root `AGENTS.md` is the exception when I ask to update workspace instructions.
+- Never change gates, missions, checkpoints or authorisations; propose the edit and I apply it. Workspace-root `AGENTS.md` is the exception when I ask to update workspace instructions.
 - Never profile me beyond work habits. Never rank people from repository history; aggregate by module or team.
 - Never report something as live or running unless you observed it in this session.

@@ -1,6 +1,6 @@
 # Public-facing writing: anti-slop + ASD-STE100
 
-**Load when:** the artifact will be read by someone outside this chat (proposal, Confluence, Jira, PR text, README, slides, email, team docs). Not for private notes you keep.
+**Load when:** the artefact will be read by someone outside this chat (proposal, Confluence, Jira, PR text, README, slides, email, team docs). Not for private notes you keep.
 **Status:** workspace rule 2026-10-18. STE wording is a working subset [G]; it is not the licensed ASD-STE100 dictionary. Do not invent STE rule numbers. Do not claim an anti-slop skill ran unless you loaded it this session.
 
 Thomas had to repeat this. Treat an unproofread public draft as incomplete.
@@ -9,7 +9,7 @@ Thomas had to repeat this. Treat an unproofread public draft as incomplete.
 
 1. **STE pass (clarity and control).** Short sentences. One idea per sentence. Same term for the same thing. Active voice. Define a name at first use. No silent synonyms, no filler, no stacked noun strings.
 2. **Anti-slop pass (voice).** Apply `w-thomas` §7 (its `references/anti-slop.md` holds the full rule set), then pstack `unslop` as a second check. Do not invent a skill. Do not claim a check ran when it did not.
-3. **Proofread.** Read the whole artifact as posted. Fix spelling, broken names, leftover jargon, machine cadence, and any sentence that still needs the investigation thread to make sense.
+3. **Proofread.** Read the whole artefact as posted. Fix spelling, broken names, leftover jargon, machine cadence, and any sentence that still needs the investigation thread to make sense.
 
 STE wins when an anti-slop rewrite would reintroduce synonyms, hedges, or long sentences. Anti-slop wins when STE-correct text still sounds like a model. Score the result with `w-thomas-score --reader <reader-name> <file>`.
 

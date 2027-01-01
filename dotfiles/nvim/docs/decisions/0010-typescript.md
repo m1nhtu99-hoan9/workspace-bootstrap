@@ -57,7 +57,7 @@ If more than one configured formatter is available, the order is Biome, Oxfmt, P
 | The server needs no project runtime | Terminal sessions under Node 22.22.2 and Bun-only `PATH`; process listing showed only `tsc-lsp`. | Run `command -v node`, `tsc-lsp --version` and `:checkhealth vim.lsp`. Jump from `bun:test` to its declaration. |
 | The workspace can share one server root | Both packages resolved through the npm workspace lockfile, and rename changed the declaration and consumer. | Open a consumer and its dependency. Run `:checkhealth vim.lsp`, then `gd` and `grn` from the declaration. |
 | A modeline or file type alone does not opt in to formatting | A real `:write` left `.ts` unchanged without a config, including with a live TypeScript formatter and a plain Vite config. | Put a formatter on `PATH`, save a deliberately uneven file with and without its config, and compare bytes. `:ConformInfo` names the available formatter. |
-| A tiny-project win will transfer to larger projects | Not established. | Open a larger workspace. Check first completion, rename latency, memory and any project plugin or declaration behavior CI depends on. |
+| A tiny-project win will transfer to larger projects | Not established. | Open a larger workspace. Check first completion, rename latency, memory and any project plugin or declaration behaviour CI depends on. |
 
 The test projects and the raw timings were temporary, so repeat a check in a small project of your own. Press `gd`, `grr`, `grn`, `gO`, `K` and `gra`. Accept a missing import with `<Ctrl-y>`, change a type without saving, and verify `:write` against the project's formatter.
 

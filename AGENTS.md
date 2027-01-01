@@ -48,6 +48,8 @@ Keep it short. Longer playbooks live in [`playbooks/`](playbooks/) and load only
   `Not shown:` line. A chain of three or more events in prose becomes a sequence diagram.
 - **Writing (all modes):** load the `w-thomas` skill for every human-facing artefact and every reply to me, and
   run `w-thomas-score --reader <reader> <file>`. Reference: [`playbooks/writing.md`](playbooks/writing.md).
+  Prefer Australian English spelling (for example, behaviour, colour, organise, authorise, sanitise) in human-facing
+  prose; keep code, API, and config identifiers untouched.
   Public text also gets proofreading in Simplified Technical English (STE): [`playbooks/public-writing-ste.md`](playbooks/public-writing-ste.md).
 - **Engineering views and dashboards:** load `w-engineering-design` first: decide what the developer must
   inspect before anything is drawn.
@@ -98,7 +100,7 @@ Details: [`playbooks/postel-rule.md`](playbooks/postel-rule.md).
   and are deleted after the run.
 - Scaffolding (briefs, prompts, run logs, `.done` markers, drafts, v1/v2 copies) goes to `$TMPDIR`, never into a
   repository. A file earns a place in a repo only if it passes the four questions in section 9.
-- Never change gates, checkpoints or authorizations; propose the edit and I apply it.
+- Never change gates, checkpoints or authorisations; propose the edit and I apply it.
 - **This repository is public-safe:** no employer names, systems, people, tickets or hosts. The pre-commit hook
   runs [`tools/leak-scan.py`](tools/leak-scan.py) against an optional private denylist outside the repo. Never bypass it
   with `--no-verify`; rewrite the text instead.

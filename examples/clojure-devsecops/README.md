@@ -7,7 +7,7 @@ Copy this folder into a new Clojure service on Day 1 for pure Babashka and abstr
 - Toolchain and tasks: [`mise.toml`](mise.toml) (pinned Java, Clojure, Babashka, and single-binary scanners) and [`bb.edn`](bb.edn) (`check:fast`, `check:security`, `check:ci`).
 - Pure AST static analysis: [`.clj-kondo/config.edn`](.clj-kondo/config.edn), [`.clj-kondo/hooks/security.clj`](.clj-kondo/hooks/security.clj), [`scripts/sast_boundary_check.bb`](scripts/sast_boundary_check.bb), and the planted negative fixture [`test-fixtures/bad_boundary.clj`](test-fixtures/bad_boundary.clj).
 - Supply chain and suppression hygiene: [`scripts/check_trivyignore.bb`](scripts/check_trivyignore.bb) and [`scripts/sca_sbom_gate.bb`](scripts/sca_sbom_gate.bb).
-- Runtime and web authorization checks: [`scripts/hostile_boundary_gate.bb`](scripts/hostile_boundary_gate.bb), [`test-fixtures/happy_order.jsonl`](test-fixtures/happy_order.jsonl), and [`test/app/routes_auth_test.clj`](test/app/routes_auth_test.clj).
+- Runtime and web authorisation checks: [`scripts/hostile_boundary_gate.bb`](scripts/hostile_boundary_gate.bb), [`test-fixtures/happy_order.jsonl`](test-fixtures/happy_order.jsonl), and [`test/app/routes_auth_test.clj`](test/app/routes_auth_test.clj).
 - Container, CI, and governance: [`Dockerfile`](Dockerfile), [`.dockerignore`](.dockerignore), [`.github/workflows/ci.yml`](.github/workflows/ci.yml), [`.github/renovate.json`](.github/renovate.json), [`CODEOWNERS`](CODEOWNERS), and [the threat model template](threat-model.md).
 
 ## Copy and self-test in under five seconds

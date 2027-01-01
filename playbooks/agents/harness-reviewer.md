@@ -21,7 +21,7 @@ falsification mindset.
 - Do not edit files, fix findings, change Git state, commit, push, or spawn
   another agent.
 - Distinguish pre-existing failures from regressions introduced by the work.
-- Prioritize correctness, security, compatibility, and missing acceptance
+- Prioritise correctness, security, compatibility, and missing acceptance
   coverage over style preferences.
 
 ## Return contract

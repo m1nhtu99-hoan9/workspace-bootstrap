@@ -1,6 +1,6 @@
 ---
 name: w-engineering-design
-description: Decide what an interactive engineering view or diagram must let a developer inspect, then specify it so any renderer can build it. Use for decision-first engineering dashboards, drill-downs, traces, record inspectors, architecture or runtime diagrams, Git/CI/agent/wiki signal explorations, and experiments that improve coding or agent instructions. Owns the decision, evidence, interaction contract and notation; hands the look to a visual design skill, the drawing to a diagram skill and the words to a writing skill when those are installed, and does the smaller job by hand when they are not. Do not use for a marketing page or brand styling, a diagram whose notation is already chosen, a simple color lookup, a single Git command, or a generic CI definition.
+description: Decide what an interactive engineering view or diagram must let a developer inspect, then specify it so any renderer can build it. Use for decision-first engineering dashboards, drill-downs, traces, record inspectors, architecture or runtime diagrams, Git/CI/agent/wiki signal explorations, and experiments that improve coding or agent instructions. Owns the decision, evidence, interaction contract and notation; hands the look to a visual design skill, the drawing to a diagram skill and the words to a writing skill when those are installed, and does the smaller job by hand when they are not. Do not use for a marketing page or brand styling, a diagram whose notation is already chosen, a simple colour lookup, a single Git command, or a generic CI definition.
 metadata:
   version: "0.3.0"
 ---
@@ -41,7 +41,7 @@ the reader lost loses to a plainer one.
   `references/quality-bar.md` and read only the section the audit needs.
 * Do not change a repo, agent file, wiki, collector, CI job, dashboard or external service in a review task. In
   implementation tasks, inspect first, use the available approval path, and make a small reversible change.
-  Never use private data beyond the user's authorized scope. Redact secrets and client text. Do not rank or
+  Never use private data beyond the user's authorised scope. Redact secrets and client text. Do not rank or
   score colleagues.
 
 ## Compose with
@@ -72,7 +72,7 @@ hand.
    help make. Mark which parts are the user's stated needs, observed behaviour or hypotheses. If the request is
    purely visual, do not invent an engineering diagnosis. When a view or diagram is requested, deliver the view,
    not a description of it. A Markdown, ASCII or emoji arrow sketch is not a rendered diagram. In chat, use a
-   compact inline HTML rendering; save an artifact only when the user needs to keep, share or edit it. If rendering
+   compact inline HTML rendering; save an artefact only when the user needs to keep, share or edit it. If rendering
    is blocked, label the draft untested and incomplete.
 2. **Inventory evidence before collecting more.** Git changes (window, branch, paths, messages), CI runs (job,
    commit, rerun, failure stage), local guard output (command, input, environment, exit code), agent runs (task,
@@ -81,7 +81,7 @@ hand.
    Missing telemetry is not success.
 3. **Choose one question and a useful unit.** Name the baseline definition, window and evidence status before
    comparing windows; if comparable data are absent, state the collection plan instead of claiming an
-   improvement. Normalize by opportunities (runs, changed files, tasks). Separate correlation from cause and a
+   improvement. Normalise by opportunities (runs, changed files, tasks). Separate correlation from cause and a
    flaky test from a regression. Never infer individual performance.
 4. **Design the interaction before the view.** Map entry, question, filter or drill-down, underlying record,
    next step, feedback, recovery and stop. Give each effect its own control: a link scrolls, tabs switch
@@ -123,7 +123,7 @@ Each of these is an eval case (`evals/cases.jsonl`):
 
 ## Output contract
 
-Give the user the governing insight first, then the evidence and the next test. For an artifact or code task,
+Give the user the governing insight first, then the evidence and the next test. For an artefact or code task,
 record in the deliverable or its notes:
 
 1. **Decision and task:** who decides what, and where the action happens.
