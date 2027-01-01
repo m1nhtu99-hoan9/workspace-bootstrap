@@ -5,7 +5,7 @@ use std::{
 };
 const TOKEN: &str = "unit-real-credential";
 fn request(path: &str, framing: &str, payload: &[u8]) -> Vec<u8> {
-    let mut r = format!("POST {path} HTTP/1.1\r\nHost: ignored\r\nAuthorization: fake-one\r\nx-API-key: fake-two\r\nConnection: keep-alive, x-hidden\r\nx-hidden: remove\r\nContent-Type: application/json\r\n{framing}\r\n").into_bytes();
+    let mut r = format!("POST {path} HTTP/1.1\r\nHost: ignored\r\nAuthorization: fake-one\r\nx-API-key: fake-two\r\nConnection: keep-alive, x-hidden\r\nx-hidden: remove\r\nSet-Cookie: request=discard\r\nX-Empty: \r\nContent-Type: application/json\r\n{framing}\r\n").into_bytes();
     r.extend(payload);
     r
 }
@@ -54,7 +54,7 @@ fn allowed_formats_stream_and_replace_keys() {
                     body(&mut s, &mut payload, f, BODY).unwrap();
                     assert_eq!(payload, b"{}");
                     seen.send(String::from_utf8(raw).unwrap()).unwrap();
-                    write!(s.get_mut(), "HTTP/1.1 201 {TOKEN}\r\nContent-Type: text/event-stream\r\nTransfer-Encoding: chunked\r\nConnection: x-hidden\r\nx-hidden: private\r\nx-echo: {TOKEN}\r\n{TOKEN}: private\r\n\r\n21\r\ndata: first\n\n").unwrap();
+                    write!(s.get_mut(), "HTTP/1.1 201 {TOKEN}\r\nContent-Type: text/event-stream\r\nTransfer-Encoding: chunked\r\nConnection: x-hidden\r\nx-hidden: private\r\nx-echo: {TOKEN}\r\n{TOKEN}: private\r\nsEt-CoOkIe: response=discard\r\nX-Empty: \r\n\r\n21\r\ndata: first\n\n").unwrap();
                     wait.recv_timeout(Duration::from_secs(2)).unwrap();
                     s.get_mut()
                         .write_all(b"data: last event!\n\n!\r\n0\r\n\r\n")
@@ -81,13 +81,14 @@ fn allowed_formats_stream_and_replace_keys() {
                     initial.push(b[0]);
                 }
                 release.send(()).unwrap();
-                let mut tail = Vec::new();
-                c.read_to_end(&mut tail).unwrap();
+                c.read_to_end(&mut initial).unwrap();
                 worker.join().unwrap();
                 upstream.join().unwrap();
                 let sent = received.recv().unwrap();
                 assert!(!sent.contains("fake-"));
                 assert!(!sent.contains("x-hidden:"));
+                assert!(!sent.to_ascii_lowercase().contains("set-cookie:"));
+                assert!(sent.contains("X-Empty: \r\n"));
                 assert!(!sent.to_ascii_lowercase().contains("transfer-encoding"));
                 assert_eq!(sent.matches(TOKEN).count(), 1);
                 assert!(sent.contains(&format!(
@@ -98,11 +99,18 @@ fn allowed_formats_stream_and_replace_keys() {
                         ""
                     }
                 )));
-                let initial = String::from_utf8(initial).unwrap();
-                assert!(initial.starts_with("HTTP/1.1 201 Upstream\r\n"));
-                assert!(!initial.contains(TOKEN));
-                assert!(!initial.contains("x-hidden"));
-                assert_eq!(tail, b"data: last event!\n\n!");
+                let mut wire = initial.as_slice();
+                let response = String::from_utf8(head(&mut wire).unwrap()).unwrap();
+                assert!(response.starts_with("HTTP/1.1 201 Upstream\r\n"));
+                assert!(!response.contains(TOKEN));
+                assert!(!response.contains("x-hidden"));
+                assert!(!response.to_ascii_lowercase().contains("set-cookie:"));
+                assert!(response.contains("X-Empty: \r\n"));
+                assert!(response.contains("Transfer-Encoding: chunked\r\n"));
+                let mut decoded = Vec::new();
+                body(&mut wire, &mut decoded, Frame::Chunked, RESPONSE).unwrap();
+                assert_eq!(decoded, b"data: first\n\ndata: last event!\n\n!");
+                assert!(wire.is_empty());
             }
         }
     }
@@ -172,6 +180,7 @@ fn refused_requests_never_connect_upstream() {
         "Content-Length : 0",
         "Content-Length:\t0",
         "Content-Length: 0 ",
+        "X: value: \r\nContent-Length: 0",
         "Content-Length: 0\r\n folded: yes",
         "Transfer-Encoding: gzip",
         "Transfer-Encoding: chunked\r\nTransfer-Encoding: chunked",
@@ -339,12 +348,83 @@ fn response_framing_and_limits_fail_closed() {
     }
 }
 #[test]
+fn limits_match_the_request_and_response_budget() {
+    assert_eq!(BODY, 16 * 1024 * 1024);
+    assert_eq!(RESPONSE, 64 * 1024 * 1024);
+    assert_eq!(TOTAL, Duration::from_secs(600));
+}
+
+#[test]
+fn paused_client_can_read_the_whole_answer() {
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let config = local(&listener, "authorization");
+    let upstream = thread::spawn(move || {
+        let (connection, _) = listener.accept().unwrap();
+        let mut connection = BufReader::new(connection);
+        head(&mut connection).unwrap();
+        let chunk = [b'a'; 8192];
+        let writer = connection.get_mut();
+        write!(
+            writer,
+            "HTTP/1.1 200 OK\r\nContent-Length: {}\r\n\r\n",
+            128 * chunk.len()
+        )
+        .unwrap();
+        for _ in 0..128 {
+            if writer.write_all(&chunk).is_err() {
+                break;
+            }
+        }
+    });
+    let raw = request("/v1/messages", "Content-Length: 0\r\n", b"");
+    let (connection, worker) = client(config, &raw);
+    let mut connection = BufReader::new(connection);
+    assert!(head(&mut connection).unwrap().starts_with(b"HTTP/1.1 200"));
+    thread::sleep(REQUEST_IDLE + Duration::from_millis(500));
+    let mut answer = Vec::new();
+    connection.read_to_end(&mut answer).unwrap();
+    assert_eq!(answer.len(), 1024 * 1024);
+    assert!(answer.iter().all(|&byte| byte == b'a'));
+    worker.join().unwrap();
+    upstream.join().unwrap();
+}
+
+#[test]
+fn early_gateway_refusal_reaches_client_when_request_write_stalls() {
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let mut config = local(&listener, "authorization");
+    config.upstream_idle = Duration::from_millis(150);
+    let (release, wait) = mpsc::channel();
+    let upstream = thread::spawn(move || {
+        let (connection, _) = listener.accept().unwrap();
+        let mut connection = BufReader::new(connection);
+        head(&mut connection).unwrap();
+        connection
+            .get_mut()
+            .write_all(b"HTTP/1.1 401 Unauthorized\r\nContent-Length: 6\r\n\r\ndenied")
+            .unwrap();
+        wait.recv_timeout(Duration::from_secs(3)).unwrap();
+    });
+    let mut raw = request("/v1/messages", "Content-Length: 16777216\r\n", b"");
+    raw.resize(raw.len() + 16 * 1024 * 1024, b'x');
+    let (mut connection, worker) = client(config, &raw);
+    let mut response = String::new();
+    connection.read_to_string(&mut response).unwrap();
+    release.send(()).unwrap();
+    worker.join().unwrap();
+    upstream.join().unwrap();
+    assert!(response.starts_with("HTTP/1.1 401"));
+    assert!(response.ends_with("\r\n\r\ndenied"));
+}
+
+#[test]
 fn absolute_deadline_stops_even_an_active_peer() {
     let (s, mut peer) = UnixStream::pair().unwrap();
     peer.write_all(b"x").unwrap();
     let mut wire = Wire {
         socket: s,
-        idle: IDLE,
+        read_idle: REQUEST_IDLE,
+        write_idle: UPSTREAM_IDLE,
         end: Instant::now() - Duration::from_millis(1),
     };
     assert_eq!(
@@ -365,21 +445,41 @@ fn unreachable_and_silent_gateways_are_retryable() {
     worker.join().unwrap();
     assert!(response.starts_with("HTTP/1.1 502"));
 
-    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
-    let mut config = local(&listener, "authorization");
-    config.upstream_idle = Duration::from_millis(50);
-    let (release, wait) = mpsc::channel();
-    let upstream = thread::spawn(move || {
-        let (connection, _) = listener.accept().unwrap();
-        let mut connection = BufReader::new(connection);
-        head(&mut connection).unwrap();
-        wait.recv_timeout(Duration::from_secs(2)).unwrap();
-    });
-    let (mut connection, worker) = client(config, &raw);
-    let mut response = String::new();
-    connection.read_to_string(&mut response).unwrap();
-    release.send(()).unwrap();
-    worker.join().unwrap();
-    upstream.join().unwrap();
-    assert!(response.starts_with("HTTP/1.1 504"));
+    for started in [false, true] {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let mut config = local(&listener, "authorization");
+        config.upstream_idle = Duration::from_millis(50);
+        let (release, wait) = mpsc::channel();
+        let upstream = thread::spawn(move || {
+            let (connection, _) = listener.accept().unwrap();
+            let mut connection = BufReader::new(connection);
+            head(&mut connection).unwrap();
+            if started {
+                connection
+                    .get_mut()
+                    .write_all(
+                        b"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n4\r\npart\r\n",
+                    )
+                    .unwrap();
+            }
+            wait.recv_timeout(Duration::from_secs(2)).unwrap();
+        });
+        let (mut connection, worker) = client(config, &raw);
+        let mut response = Vec::new();
+        connection.read_to_end(&mut response).unwrap();
+        release.send(()).unwrap();
+        worker.join().unwrap();
+        upstream.join().unwrap();
+        if started {
+            let mut wire = response.as_slice();
+            let response = head(&mut wire).unwrap();
+            assert!(response.starts_with(b"HTTP/1.1 200"));
+            assert!(response.ends_with(b"Transfer-Encoding: chunked\r\nConnection: close\r\n\r\n"));
+            let mut decoded = Vec::new();
+            assert!(body(&mut wire, &mut decoded, Frame::Chunked, RESPONSE).is_err());
+            assert_eq!(decoded, b"part");
+        } else {
+            assert!(response.starts_with(b"HTTP/1.1 504"));
+        }
+    }
 }

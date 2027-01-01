@@ -1,4 +1,5 @@
 import contextlib
+import http.client
 import http.server
 import json
 import os
@@ -84,32 +85,45 @@ def main():
             assert process.poll() is None
         with socket.create_server(("127.0.0.1", 0)) as upstream:
             address = "127.0.0.1:%d" % upstream.getsockname()[1]
+            replies = [
+                (b"", 502, b"", False, "0"),
+                (b"200 OK\r\nContent-Length: 9\r\n\r\npart", 200, b"part", True, "9"),
+                (b"200 OK\r\nTransfer-Encoding: chunked\r\n\r\n4\r\npart\r\n", 200, b"part", True, None),
+                (b"200 OK\r\nTransfer-Encoding: chunked\r\n\r\n4\r\npart\r\n4000001\r\n", 200, b"part", True, None),
+                (b"200 OK\r\n\r\nok", 200, b"ok", False, None),
+                (b"200 OK\r\nContent-Length: 2\r\n\r\nok", 200, b"ok", False, "2"),
+                (b"204 No Content\r\n\r\n", 204, b"", False, None),
+                (b"304 Not Modified\r\nContent-Length: 2\r\n\r\n", 304, b"", False, "2"),
+            ]
+
             def upstream_lifecycle():
-                for index in range(3):
+                for wire, *_ in replies:
                     connection, _ = upstream.accept()
-                    with connection:
-                        head = bytearray()
-                        while not head.endswith(b"\r\n\r\n"):
-                            head.extend(connection.recv(1))
-                        if index == 0:
-                            continue
-                        connection.sendall(b"HTTP/1.1 200 OK\r\nContent-Length: 9\r\n\r\npart" if index == 1 else b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nok")
+                    with connection, connection.makefile("rb") as stream:
+                        connection.settimeout(2)
+                        while stream.readline() not in (b"\r\n", b""):
+                            pass
+                        if wire:
+                            connection.sendall(b"HTTP/1.1 " + wire)
             thread = threading.Thread(target=upstream_lifecycle, daemon=True)
             thread.start()
             with broker(folder, address) as (path, process):
                 broken = connect(path)
                 broken.sendall(b"POST /v1/messages HTTP/1.1\r\nContent-Length: 10\r\n\r\nab")
                 broken.close()
-                for index in range(3):
-                    with connect(path) as connection:
+                for _, status, expected, cut, length in replies:
+                    with connect(path) as connection, http.client.HTTPResponse(connection) as response:
                         connection.sendall(b"POST /v1/messages HTTP/1.1\r\nContent-Length: 0\r\n\r\n")
-                        response = receive(connection)
-                    if index == 0:
-                        assert response.startswith(b"HTTP/1.1 502")
-                    elif index == 1:
-                        assert response.startswith(b"HTTP/1.1 200") and response.endswith(b"part") and response.count(b"HTTP/1.1") == 1
-                    else:
-                        assert response.startswith(b"HTTP/1.1 200") and response.endswith(b"ok")
+                        response.begin()
+                        assert response.status == status
+                        assert response.getheader("Content-Length") == length
+                        assert response.chunked == (status == 200 and length is None)
+                        try:
+                            actual = response.read()
+                        except http.client.IncompleteRead as error:
+                            assert cut and error.partial == expected, error
+                        else:
+                            assert not cut and actual == expected, (cut, actual)
                 assert process.poll() is None
             thread.join(timeout=2)
             assert not thread.is_alive()

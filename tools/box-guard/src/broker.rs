@@ -21,7 +21,7 @@ const HEADERS: usize = 64;
 const BODY: usize = 16 * 1024 * 1024;
 const RESPONSE: usize = 64 * 1024 * 1024;
 const CONNECTIONS: usize = 16;
-const IDLE: Duration = Duration::from_secs(5);
+const REQUEST_IDLE: Duration = Duration::from_secs(5);
 const UPSTREAM_IDLE: Duration = Duration::from_secs(270);
 const TOTAL: Duration = Duration::from_secs(600);
 const ACCEPT_RETRY: Duration = Duration::from_millis(100);
@@ -39,14 +39,17 @@ fn expired() -> io::Error {
 }
 
 trait Socket: Read + Write {
-    fn timeout(&self, duration: Duration) -> io::Result<()>;
+    fn read_timeout(&self, duration: Duration) -> io::Result<()>;
+    fn write_timeout(&self, duration: Duration) -> io::Result<()>;
 }
 
 macro_rules! socket {
     ($socket:ty) => {
         impl Socket for $socket {
-            fn timeout(&self, duration: Duration) -> io::Result<()> {
-                self.set_read_timeout(Some(duration))?;
+            fn read_timeout(&self, duration: Duration) -> io::Result<()> {
+                self.set_read_timeout(Some(duration))
+            }
+            fn write_timeout(&self, duration: Duration) -> io::Result<()> {
                 self.set_write_timeout(Some(duration))
             }
         }
@@ -58,30 +61,30 @@ socket!(TcpStream);
 struct Wire<Stream> {
     socket: Stream,
     end: Instant,
-    idle: Duration,
+    read_idle: Duration,
+    write_idle: Duration,
 }
 
-impl<Stream: Socket> Wire<Stream> {
-    fn arm(&self) -> io::Result<()> {
-        let remaining = self
-            .end
+impl<Stream> Wire<Stream> {
+    fn timeout(&self, idle: Duration) -> io::Result<Duration> {
+        self.end
             .checked_duration_since(Instant::now())
             .filter(|duration| !duration.is_zero())
-            .ok_or_else(expired)?;
-        self.socket.timeout(remaining.min(self.idle))
+            .map(|remaining| remaining.min(idle))
+            .ok_or_else(expired)
     }
 }
 
 impl<Stream: Socket> Read for Wire<Stream> {
     fn read(&mut self, bytes: &mut [u8]) -> io::Result<usize> {
-        self.arm()?;
+        self.socket.read_timeout(self.timeout(self.read_idle)?)?;
         self.socket.read(bytes)
     }
 }
 
 impl<Stream: Socket> Write for Wire<Stream> {
     fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
-        self.arm()?;
+        self.socket.write_timeout(self.timeout(self.write_idle)?)?;
         self.socket.write(bytes)
     }
 
@@ -116,7 +119,10 @@ fn head(reader: &mut impl Read) -> io::Result<Vec<u8>> {
         if !done
             && (line[0].is_ascii_whitespace()
                 || line.contains(&b'\t')
-                || line[..line.len() - 2].ends_with(b" "))
+                || line[..line.len() - 2]
+                    .splitn(2, |&byte| byte == b':')
+                    .nth(1)
+                    .is_some_and(|value| value != b" " && value.ends_with(b" ")))
         {
             return Err(bad());
         }
@@ -255,6 +261,23 @@ fn body(
     }
 }
 
+struct Chunks<'a, W>(&'a mut W);
+
+impl<W: Write> Write for Chunks<'_, W> {
+    fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
+        if !bytes.is_empty() {
+            write!(self.0, "{:x}\r\n", bytes.len())?;
+            self.0.write_all(bytes)?;
+            self.0.write_all(b"\r\n")?;
+        }
+        Ok(bytes.len())
+    }
+
+    fn flush(&mut self) -> io::Result<()> {
+        self.0.flush()
+    }
+}
+
 fn hop(name: &str, headers: &[httparse::Header<'_>]) -> bool {
     const DROPPED: &[&str] = &[
         "host",
@@ -270,6 +293,7 @@ fn hop(name: &str, headers: &[httparse::Header<'_>]) -> bool {
         "content-length",
         "authorization",
         "x-api-key",
+        "set-cookie",
     ];
     DROPPED
         .iter()
@@ -364,11 +388,12 @@ fn forward(
     let remaining = end
         .checked_duration_since(Instant::now())
         .ok_or_else(expired)?;
-    let socket = TcpStream::connect_timeout(&config.upstream, remaining.min(IDLE))?;
+    let socket = TcpStream::connect_timeout(&config.upstream, remaining.min(REQUEST_IDLE))?;
     let mut upstream = BufReader::new(Wire {
         socket,
         end,
-        idle: config.upstream_idle,
+        read_idle: config.upstream_idle,
+        write_idle: config.upstream_idle,
     });
     let writer = upstream.get_mut();
     write!(
@@ -389,9 +414,10 @@ fn forward(
         config.token,
         payload.len()
     )?;
-    writer.write_all(&payload)?;
+    let sent = writer.write_all(&payload);
     drop(payload);
-    let raw = head(&mut upstream)?;
+    // The gateway may send a final response without consuming the request body.
+    let raw = head(&mut upstream).map_err(|error| sent.err().unwrap_or(error))?;
     let mut slots = [httparse::EMPTY_HEADER; HEADERS];
     let mut response = httparse::Response::new(&mut slots);
     if !response.parse(&raw).map_err(|_| bad())?.is_complete() || response.version != Some(1) {
@@ -406,11 +432,23 @@ fn forward(
     *started = true;
     write!(writer, "HTTP/1.1 {status} Upstream\r\n")?;
     headers(writer, response.headers, config.token.as_bytes())?;
+    let has_body = !matches!(status, 204 | 304);
+    match frame {
+        Frame::Length(length) if status != 204 => write!(writer, "Content-Length: {length}\r\n")?,
+        _ if has_body => writer.write_all(b"Transfer-Encoding: chunked\r\n")?,
+        _ => {}
+    }
     writer.write_all(b"Connection: close\r\n\r\n")?;
-    if status == 204 || status == 304 {
+    if !has_body {
         return Ok(());
     }
-    body(&mut upstream, writer, frame, RESPONSE)
+    match frame {
+        Frame::Length(_) => body(&mut upstream, writer, frame, RESPONSE),
+        Frame::Chunked | Frame::Eof => {
+            body(&mut upstream, &mut Chunks(writer), frame, RESPONSE)?;
+            writer.write_all(b"0\r\n\r\n")
+        }
+    }
 }
 
 fn exchange(
@@ -468,7 +506,8 @@ fn handle(socket: UnixStream, config: &Config) {
     let mut client = BufReader::new(Wire {
         socket,
         end: Instant::now() + TOTAL,
-        idle: IDLE,
+        read_idle: REQUEST_IDLE,
+        write_idle: config.upstream_idle,
     });
     let mut started = false;
     if let Err(failure) = exchange(&mut client, config, &mut started) {
@@ -576,7 +615,7 @@ pub fn run(args: &[std::ffi::OsString]) -> io::Result<i32> {
             })
             .is_err()
         {
-            if socket.set_write_timeout(Some(IDLE)).is_ok() {
+            if socket.set_write_timeout(Some(config.upstream_idle)).is_ok() {
                 let _ = socket.write_all(
                     b"HTTP/1.1 503 Busy\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
                 );
