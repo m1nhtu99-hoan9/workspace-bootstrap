@@ -1,7 +1,7 @@
 # thomas-workspace
 
 My working habits, written down so any coding agent can follow them and so I can change them freely. Nothing here belongs to an employer.
-It holds four things: two writing skills, the playbooks behind them, the rules I give every agent, and my dotfiles.
+It holds six things: two writing skills, the playbooks behind them, the rules I give every agent, my dotfiles, a keybinding cheatsheet, and test cases.
 
 ## What is here
 
@@ -15,6 +15,8 @@ It holds four things: two writing skills, the playbooks behind them, the rules I
 | [`memory/habits.md`](memory/habits.md) | Lessons distilled from past agent sessions, one rule each, with why | skim the group you need |
 | [`evals/`](evals/), [`examples/`](examples/) | Cases that check the playbooks still teach what they claim | `tools/validate_package.py` |
 | [`dotfiles/`](dotfiles/) | My Neovim, herdr, Ghostty, zsh and mise configs, kept in step with the live copies on the machine | [`dotfiles/README.md`](dotfiles/README.md) |
+| [`apps/dotfiles-cheatsheet/`](apps/dotfiles-cheatsheet/) | The key cheatsheet as typed data and small modules, built into one offline HTML file | [`apps/dotfiles-cheatsheet/README.md`](apps/dotfiles-cheatsheet/README.md) |
+| [`tests/`](tests/) | Neovim test cases and secret-scan fixtures; run all via `python3 tools/check.py` | [`tests/nvim/helpers.lua`](tests/nvim/helpers.lua) |
 | [`tools/`](tools/) | `install.sh` links the skills into each harness; `leak-scan.py` guards commits | `tools/install.sh` |
 | [`THREAT_MODEL.md`](THREAT_MODEL.md) | What could go wrong with outside code, agents, private data and CI, and what Thomas must decide before this is public | the decisions |
 | [`CHANGELOG.md`](CHANGELOG.md) | What each version settles and what stays experimental | the newest version heading |
