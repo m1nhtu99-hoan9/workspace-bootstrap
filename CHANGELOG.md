@@ -26,7 +26,7 @@ The first tagged set of rules, tools and pages, in two groups.
 - The `w-thomas` writing skill and its scorer, `w-thomas-score`, built from `scorer/w-thomas-lean/`.
 - Australian English as the spelling for prose.
 - Neovim setup: seven small test files in `tests/nvim`, lazygit with delta, and four themes: celestial, kanagawa, mayukai and velvet.
-- Cheatsheet in `apps/dotfiles-cheatsheet`, now the only page. The old HTML page is gone. Install it with `bun run install-page`. Pull request: https://github.com/m1nhtu99-hoan9/workspace-bootstrap/pull/8
+- Cheatsheet in `apps/dotfiles-cheatsheet`, now the only page. The old HTML page is gone. To install it, navigate to the directory, run `bun install --frozen-lockfile`, then `bun run install-page`; see [apps/dotfiles-cheatsheet/README.md](apps/dotfiles-cheatsheet/README.md) for prerequisites. Pull request: https://github.com/m1nhtu99-hoan9/workspace-bootstrap/pull/8
 
 ### Experimental
 
