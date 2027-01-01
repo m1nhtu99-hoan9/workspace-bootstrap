@@ -4,10 +4,13 @@
 Usage: tools/box-guard/tests/lifecycle.py [TEST ...]
 Needs the built box-guard, the image and `container system start`.
 """
+import hashlib
 import os
+from pathlib import Path
 import signal
 import subprocess
 import time
+import zlib
 
 import box_rig
 from box_rig import AGENT_BOX, TOKEN, boxes, processes, run, until
@@ -116,22 +119,24 @@ def side_branch_is_asked(rig):
     rig.gone(name)
 
 
-def destroy_removes_the_box(rig):
+def destroy_keeps_the_commits(rig):
     repo = rig.repository()
     terminal, name = rig.session(repo)
-    terminal.command("echo half >half.txt")
+    terminal.command(COMMIT + " && echo half >half.txt")
     terminal.type("exit")
     terminal.expect("or keep it (k)?")
     terminal.type("d")
     assert terminal.wait() == (0, True)
-    assert not rig.git(repo, "for-each-ref", "refs/sandboxes")
+    ref = f"refs/sandboxes/{name}"
+    assert rig.git(repo, "ls-tree", "--name-only", ref).split() == ["README.md", "work.txt"]
     rig.gone(name)
 
 
 def closed_terminal_keeps_the_box(rig):
-    for at_question in (False, True):
+    # The last case: no hang-up signal reaches the script, and nothing is uncommitted.
+    for at_question, shell in ((False, ()), (True, ()), (False, ("ABX_NO_FORWARD",))):
         repo = rig.repository()
-        terminal, name = rig.session(repo)
+        terminal, name = rig.session(repo, shell=shell)
         terminal.command("echo half >half.txt" if at_question else COMMIT)
         if at_question:
             terminal.type("exit")
@@ -146,7 +151,7 @@ def closed_terminal_keeps_the_box(rig):
 
 def killed_script_keeps_the_box(rig):
     repo = rig.repository()
-    terminal, name = rig.session(repo, linger=True)
+    terminal, name = rig.session(repo, shell=("ABX_LINGER",))
     terminal.command(COMMIT)
     folder = "/tmp/abx." + name.removeprefix("abx-")
     os.kill(int(open(folder + "/pid").read()), signal.SIGKILL)
@@ -171,19 +176,24 @@ def killed_script_keeps_the_box(rig):
     rig.gone(name)
 
 
+def kept_for_review(rig, repo, terminal, name):
+    """The box stays, stopped and named; no bundle and no ref stay on the Mac."""
+    assert terminal.wait() == (1, True), bytes(terminal.output[-1500:])
+    assert rig.state(name) == "stopped" and f"agent-box open {name}".encode() in terminal.output
+    assert not os.path.exists("/tmp/abx." + name.removeprefix("abx-"))
+    assert not rig.git(repo, "for-each-ref", "refs/sandboxes")
+
+
 def oversized_bundle_keeps_the_box(rig):
     repo = rig.repository()
     terminal, name = rig.session(repo)
     terminal.command("head -c 105000000 /dev/urandom >big && git add big && git commit -qm big")
     terminal.type("exit")
     terminal.expect("no complete bundle", 90)
-    assert terminal.wait() == (1, True)
-    assert rig.state(name) == "stopped" and f"agent-box open {name}".encode() in terminal.output
-    assert not os.path.exists("/tmp/abx." + name.removeprefix("abx-"))
-    assert not rig.git(repo, "for-each-ref", "refs/sandboxes")
+    kept_for_review(rig, repo, terminal, name)
 
 
-def failed_import_keeps_the_bundle(rig):
+def failed_import_keeps_the_box(rig):
     repo = rig.repository()
     terminal, name = rig.session(repo)
     # A commit with a broken author line: the box accepts it, fsck on the Mac does not.
@@ -191,13 +201,95 @@ def failed_import_keeps_the_bundle(rig):
                      "$(git rev-parse HEAD^{tree} HEAD) >/tmp/c && "
                      "git update-ref HEAD $(git hash-object -t commit -w --literally /tmp/c)")
     terminal.type("exit")
-    terminal.expect("import failed. The bundle stays:")
-    assert terminal.wait() == (1, True)
-    bundle = "/tmp/abx.%s/out.bundle" % name.removeprefix("abx-")
-    assert os.path.getsize(bundle) > 0 and bundle.encode() in terminal.output
-    assert rig.state(name) == "absent" and not rig.git(repo, "for-each-ref", "refs/sandboxes")
-    os.remove(bundle)
-    os.rmdir(os.path.dirname(bundle))
+    terminal.expect("import failed")
+    kept_for_review(rig, repo, terminal, name)
+
+
+def broken_export_keeps_the_box(rig):
+    # A stream that stops early and still reports success, and a size that cannot be read.
+    cut = box_rig.SHELL_AGENT + """
+cat >/usr/local/bin/git <<'EOF'
+#!/bin/sh
+case "$*" in 'bundle create'*) /usr/bin/git "$@" | head -c 200; exit 0 ;; esac
+exec /usr/bin/git "$@"
+EOF
+chmod 755 /usr/local/bin/git /usr/local/bin/omp"""
+    for plant, said in ((cut, "import failed"), (box_rig.SHELL_AGENT, "no complete bundle")):
+        repo = rig.repository()
+        if said == "no complete bundle":
+            (rig.work / "shim/wc").write_text("#!/bin/sh\nexit 1\n")
+            (rig.work / "shim/wc").chmod(0o755)
+        terminal, name = rig.session(repo, plant)
+        terminal.command(COMMIT)
+        terminal.type("exit")
+        terminal.expect(said)
+        kept_for_review(rig, repo, terminal, name)
+
+
+def taken_name_leaves_the_older_box_alone(rig):
+    repo = rig.repository()
+    terminal, name = rig.session(repo)
+    terminal.command("echo half >half.txt")
+    terminal.type("exit")
+    terminal.expect("or keep it (k)?")
+    terminal.type("k")
+    assert terminal.wait() == (0, True)
+    # The next run draws the same name, as mktemp may do once the folder is gone.
+    folder = "/tmp/abx." + name.removeprefix("abx-")
+    shim = rig.work / "shim/mktemp"
+    shim.write_text(f'#!/bin/sh\n[ "$*" = "-d /tmp/abx.XXXXXX" ] || exec /usr/bin/mktemp "$@"\n'
+                    f"mkdir -m 700 {folder} && echo {folder}\n")
+    shim.chmod(0o755)
+    again = rig.terminal(rig.repository("other"))
+    assert again.wait()[0] != 0, bytes(again.output[-1500:])
+    assert rig.state(name) == "stopped" and list(rig.mine(repo)) == [name], "the older box was touched"
+    assert not os.path.exists(folder)
+
+
+def dirty_submodule_is_asked(rig):
+    repo = rig.repository()
+    terminal, name = rig.session(repo)
+    terminal.command("git init -q sub && git -C sub commit -qm s --allow-empty && git submodule --quiet add ./sub sub && "
+                     "git config -f .gitmodules submodule.sub.ignore all && git add -A && git commit -qm sm && "
+                     "echo x >sub/untracked")
+    terminal.type("exit")
+    terminal.expect("Uncommitted changes detected.")
+    terminal.type("d")
+    assert terminal.wait() == (0, True)
+    rig.gone(name)
+
+
+def import_uses_no_user_settings(rig):
+    repo = rig.repository()
+    rig.git(repo, "config", "fetch.writeCommitGraph", "true")
+    rig.git(repo, "config", "--global", "log.showRoot", "false")
+    terminal, name = rig.session(repo)
+    # A new root commit: only its own diff lists the file.
+    terminal.command("git checkout -q --orphan other && git rm -qrf . && echo x >root-only && git add root-only && "
+                     "git commit -qm root")
+    terminal.type("exit")
+    terminal.expect("or keep it (k)?")
+    terminal.type("d")
+    assert terminal.wait() == (0, True), bytes(terminal.output[-1500:])
+    assert b"changed: root-only" in terminal.output, "the file of a root commit is not listed"
+    written = list((repo / ".git/objects/info").glob("commit-graph*"))
+    assert not written, ("the import wrote a commit graph", written)
+    rig.gone(name)
+
+
+def unsupported_repositories_are_refused(rig):
+    source = rig.repository()
+    rig.git(source, "commit", "-qm", "second", "--allow-empty")
+    shallow, sha256 = rig.work / "shallow", rig.work / "sha256"
+    run("git", "clone", "-q", "--depth", "1", f"file://{source}", str(shallow), env=rig.env)
+    run("git", "init", "-q", "--object-format=sha256", str(sha256), env=rig.env)
+    rig.git(sha256, "commit", "-qm", "base", "--allow-empty")
+    for repo in (shallow, sha256):
+        terminal = rig.terminal(repo)
+        assert terminal.wait() == (1, True)
+        lines = [line for line in bytes(terminal.output).split(b"\r\n") if b"agent-box: " in line]
+        assert len(lines) == 1 and b"shallow or SHA-256" in lines[0], lines
+    assert not rig.mine()
 
 
 def unpacked_size_is_limited(rig):
@@ -207,17 +299,68 @@ def unpacked_size_is_limited(rig):
     terminal.type("exit")
     terminal.expect("bytes unpacked, the limit is", 120)
     terminal.expect("import failed")
-    assert terminal.wait()[0] == 1 and not rig.git(repo, "for-each-ref", "refs/sandboxes")
-    folder = "/tmp/abx." + name.removeprefix("abx-")
-    os.remove(folder + "/out.bundle")
-    os.rmdir(folder)
+    kept_for_review(rig, repo, terminal, name)
+
+
+def zeros_bundle(path, base, size):
+    """A small bundle whose one blob unpacks to `size` zero bytes, on top of the commit `base`."""
+    def packed(kind, pieces, length):
+        header, rest = [kind << 4 | length & 15], length >> 4
+        while rest:
+            header[-1] |= 128
+            header.append(rest & 127)
+            rest >>= 7
+        squeeze = zlib.compressobj(1)
+        return bytes(header) + b"".join(map(squeeze.compress, pieces)) + squeeze.flush()
+
+    def hashed(kind, pieces, length):
+        digest = hashlib.sha1(b"%s %d\0" % (kind, length))
+        for piece in pieces:
+            digest.update(piece)
+        return digest.digest()
+
+    chunk = bytes(1 << 24)
+    zeros = [chunk] * (size // len(chunk))
+    blob = hashed(b"blob", zeros, size)
+    tree = b"100644 zeros\0" + blob
+    commit = (f"tree {hashed(b'tree', [tree], len(tree)).hex()}\nparent {base}\nauthor a <a@b> 0 +0000\n"
+              "committer a <a@b> 0 +0000\n\nzeros\n").encode()
+    pack = b"PACK" + (2).to_bytes(4) + (3).to_bytes(4) + packed(3, zeros, size) + \
+        packed(2, [tree], len(tree)) + packed(1, [commit], len(commit))
+    head = hashed(b"commit", [commit], len(commit)).hex()
+    path.write_bytes(f"# v2 git bundle\n-{base} base\n{head} HEAD\n\n".encode() + pack + hashlib.sha1(pack).digest())
+
+
+def import_has_a_time_limit(rig):
+    repo = rig.repository()
+    base, bundle = rig.git(repo, "rev-parse", "HEAD").strip(), rig.work / "bomb.bundle"
+    zeros_bundle(bundle, base, 4 << 30)
+    assert bundle.stat().st_size < 30 << 20
+    script = str(box_rig.ROOT / "lib/git-quarantine-pull.sh")
+    name = "abx-" + os.urandom(3).hex()
+
+    def imported(*seconds):
+        began = time.monotonic()
+        result = subprocess.run([script, str(bundle), str(repo), base, name, *seconds], env=rig.env,
+                                capture_output=True, text=True, timeout=120)
+        assert result.returncode != 0 and not rig.git(repo, "for-each-ref", "refs/sandboxes"), result.stderr
+        assert not list(Path("/tmp").glob(f"abx-stage.{name}.*")) and bundle.exists()
+        return result.stderr, time.monotonic() - began
+
+    # Control: the pack is sound, and unpacks far past the size limit.
+    message, whole = imported()
+    assert "bytes unpacked, the limit is" in message, message
+    message, limited = imported("1")
+    assert "too much CPU time" in message and limited < whole * 0.7, (message, limited, whole)
+    assert str(bundle) not in processes(), "git still unpacks after the limit"
+    return f"unpacked in {whole:.1f}s without the limit, stopped after {limited:.1f}s with a 1 s limit"
 
 
 def sessions_do_not_mix(rig):
     one, two = rig.repository("one"), rig.repository("two")
     first, a = rig.session(one)
     second, b = rig.session(two)
-    assert a != b and b"leftover" not in second.output, "a running session was called a leftover"
+    assert a != b and f"leftover box {a}".encode() not in second.output, "a running session was called a leftover"
     first.command("echo A >mine && git add mine && git commit -qm A")
     second.command("echo B >mine && git add mine && git commit -qm B")
     first.type("exit")
@@ -297,7 +440,10 @@ def a_box_with_a_network_is_refused(rig):
 
 if __name__ == "__main__":
     box_rig.main([preflight, commit_comes_back, uncommitted_is_asked_and_open_finishes, side_branch_is_asked,
-                  destroy_removes_the_box, closed_terminal_keeps_the_box, killed_script_keeps_the_box,
-                  oversized_bundle_keeps_the_box, failed_import_keeps_the_bundle, unpacked_size_is_limited,
-                  sessions_do_not_mix, hostile_answers_are_asked_and_not_printed, file_names_are_shown_harmless,
+                  destroy_keeps_the_commits, closed_terminal_keeps_the_box, killed_script_keeps_the_box,
+                  oversized_bundle_keeps_the_box, failed_import_keeps_the_box, broken_export_keeps_the_box,
+                  taken_name_leaves_the_older_box_alone, dirty_submodule_is_asked, import_uses_no_user_settings,
+                  unsupported_repositories_are_refused, unpacked_size_is_limited,
+                  import_has_a_time_limit, sessions_do_not_mix, hostile_answers_are_asked_and_not_printed,
+                  file_names_are_shown_harmless,
                   killed_filter_leaves_a_usable_terminal, a_box_with_a_network_is_refused])

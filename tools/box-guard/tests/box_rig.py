@@ -149,7 +149,8 @@ fcntl.ioctl(0, termios.TIOCSCTTY, 0)
 def hang_up(*_):
     # A shell that loses its terminal passes the hang-up on to its job.
     signal.signal(signal.SIGHUP, lambda *_: None)
-    os.killpg(0, signal.SIGHUP)
+    if not os.environ.get("ABX_NO_FORWARD"):
+        os.killpg(0, signal.SIGHUP)
 signal.signal(signal.SIGHUP, hang_up)
 signal.signal(signal.SIGINT, lambda *_: None)
 def state():
@@ -255,6 +256,7 @@ class Rig:
         shim.parent.mkdir()
         # Stands in front of `container` to plant hostile files as root in the new box.
         shim.write_text(f"""#!/bin/sh
+[ -z "${{UPSTREAM_TOKEN:-}}" ] || {{ echo 'shim: a child inherited the token' >&2; exit 99; }}
 if [ "$1" != run ] || [ -z "${{ABX_PLANT:-}}" ]; then exec {CONTAINER} "$@"; fi
 {CONTAINER} "$@" || exit
 while [ "$1" != --name ]; do shift; done
@@ -277,8 +279,9 @@ exec {CONTAINER} exec -u 0 "$2" sh -c "$ABX_PLANT" </dev/null >/dev/null
         self.git(repo, "commit", "-qm", "base")
         return repo
 
-    def terminal(self, repo, *arguments, plant=None, linger=False) -> Terminal:
-        env = self.env | ({"ABX_PLANT": plant} if plant else {}) | ({"ABX_LINGER": "1"} if linger else {})
+    def terminal(self, repo, *arguments, plant=None, shell=()) -> Terminal:
+        """`shell` switches on ABX_LINGER or ABX_NO_FORWARD in the stand-in login shell."""
+        env = self.env | ({"ABX_PLANT": plant} if plant else {}) | dict.fromkeys(shell, "1")
         terminal = Terminal([AGENT_BOX, *arguments], str(repo), env)
         self.terminals.append(terminal)
         return terminal
@@ -294,9 +297,9 @@ exec {CONTAINER} exec -u 0 "$2" sh -c "$ABX_PLANT" </dev/null >/dev/null
         assert len(names) == 1, ("expected one box", names)
         return names[0]
 
-    def session(self, repo, plant=SHELL_AGENT, linger=False):
+    def session(self, repo, plant=SHELL_AGENT, shell=()):
         """A running session with the stand-in agent: (terminal, box name)."""
-        terminal = self.terminal(repo, plant=plant, linger=linger)
+        terminal = self.terminal(repo, plant=plant, shell=shell)
         terminal.expect("AGENT-READY", 60)
         return terminal, self.box(repo)
 
@@ -310,7 +313,7 @@ exec {CONTAINER} exec -u 0 "$2" sh -c "$ABX_PLANT" </dev/null >/dev/null
         assert self.state(name) == "absent", ("box left behind", name)
         until(lambda: folder not in processes() and name not in processes(), "no process of the session", 5)
         assert not os.path.exists(folder), ("session folder left behind", os.listdir(folder))
-        assert not list(Path("/tmp").glob("abx-stage.*")), "import stage left behind"
+        assert not list(Path("/tmp").glob(f"abx-stage.{name}.*")), "import stage left behind"
 
     def close(self):
         for terminal in self.terminals:
