@@ -251,6 +251,9 @@ fn refused_requests_never_connect_upstream() {
             response.starts_with(&format!("HTTP/1.1 {status}")),
             "case {n}: {response:?}"
         );
+        if *status == 405 {
+            assert!(response.contains("\r\nAllow: POST\r\n"));
+        }
         assert_eq!(
             listener.accept().unwrap_err().kind(),
             io::ErrorKind::WouldBlock,
@@ -392,8 +395,7 @@ fn paused_client_can_read_the_whole_answer() {
 #[test]
 fn early_gateway_refusal_reaches_client_when_request_write_stalls() {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
-    let mut config = local(&listener, "authorization");
-    config.upstream_idle = Duration::from_millis(150);
+    let config = local(&listener, "authorization");
     let (release, wait) = mpsc::channel();
     let upstream = thread::spawn(move || {
         let (connection, _) = listener.accept().unwrap();
@@ -415,6 +417,29 @@ fn early_gateway_refusal_reaches_client_when_request_write_stalls() {
     upstream.join().unwrap();
     assert!(response.starts_with("HTTP/1.1 401"));
     assert!(response.ends_with("\r\n\r\ndenied"));
+}
+
+#[test]
+fn expired_deadline_still_sends_a_failure_response() {
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let config = local(&listener, "authorization");
+    let upstream = thread::spawn(move || {
+        let (mut socket, _) = listener.accept().unwrap();
+        let mut data = [0; 4096];
+        while socket.read(&mut data).unwrap_or(0) != 0 {}
+    });
+    let (mut client, server) = UnixStream::pair().unwrap();
+    let worker = thread::spawn(move || {
+        handle_until(server, &config, Instant::now() + Duration::from_millis(100));
+    });
+    client
+        .write_all(&request("/v1/messages", "Content-Length: 0\r\n", b""))
+        .unwrap();
+    let mut response = String::new();
+    client.read_to_string(&mut response).unwrap();
+    worker.join().unwrap();
+    upstream.join().unwrap();
+    assert!(response.starts_with("HTTP/1.1 504"));
 }
 
 #[test]

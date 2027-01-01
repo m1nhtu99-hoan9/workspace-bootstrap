@@ -269,7 +269,8 @@ fn reset_restores_the_main_cursor_and_clears_both_screens_keyboard_modes() {
 #[test]
 #[ignore = "called in an isolated pseudo-terminal by panic_restores_terminal"]
 fn panic_child() {
-    let _guard = Terminal::enter().unwrap();
+    let mut guard = Terminal::enter().unwrap();
+    guard.reset_display = true;
     eprintln!("about-to-panic");
     panic!("deliberate terminal unwind");
 }
@@ -288,6 +289,17 @@ fn bell_is_allowed_only_outside_control_strings() {
     split(b"\x07", b"\x07");
     split(b"\x1b]52;c;payload\x07\x07", b"\x07");
     split(b"\x9d52;c;payload\x07\x07", b"\x07");
+    for introducer in [b'P', b'X', b'^', b'_'] {
+        for prefix in [
+            vec![27, introducer],
+            vec![introducer + 64],
+            vec![0xc2, introducer + 64],
+        ] {
+            let mut input = prefix;
+            input.extend(b"hidden\x07still hidden\x1b\\visible");
+            split(&input, b"visible");
+        }
+    }
 }
 
 #[test]

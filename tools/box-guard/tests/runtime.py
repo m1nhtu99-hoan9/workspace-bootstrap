@@ -128,6 +128,7 @@ def main():
             thread.join(timeout=2)
             assert not thread.is_alive()
         records = []
+        mode = ["success"]
 
         class Gateway(http.server.BaseHTTPRequestHandler):
             protocol_version = "HTTP/1.1"
@@ -141,9 +142,14 @@ def main():
                 assert self.headers.get("Connection") == "close"
                 self.send_response(200)
                 self.send_header("Content-Type", "text/event-stream")
-                self.send_header("Content-Length", "14")
+                event = b"response.completed" if self.path == "/v1/responses" else b"message_stop"
+                if mode[0] == "error":
+                    event = b"error"
+                data = b"event: " + event + b"\ndata: {}\n\n"
+                self.send_header("Content-Length", str(len(data) + (10 if mode[0] == "truncated" else 0)))
                 self.end_headers()
-                self.wfile.write(b"data: answer\n\n")
+                self.wfile.write(data)
+                self.close_connection = True
 
         gateway = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Gateway)
         thread = threading.Thread(target=gateway.serve_forever, daemon=True)
@@ -153,6 +159,10 @@ def main():
             assert result.returncode == 0, (result.returncode, result.stdout, result.stderr)
             assert [(p, v["model"]) for p, v, _ in records] == [("/v1/responses", "test-other"), ("/v1/messages?beta=true", "test-claude")]
             assert all(v["stream"] for _, v, _ in records)
+            for failure in ["error", "truncated"]:
+                mode[0] = failure
+                result = subprocess.run(["bash", "tests/gateway.sh"], env=ENV | {"BOX_GUARD_BIN": BINARY, "GATEWAY_UPSTREAM": "127.0.0.1:%d" % gateway.server_port, "GATEWAY_OTHER_MODEL": "test-other", "GATEWAY_CLAUDE_MODEL": "test-claude"}, capture_output=True, timeout=4)
+                assert result.returncode != 0, failure
         finally:
             gateway.shutdown()
             gateway.server_close()

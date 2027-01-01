@@ -53,7 +53,8 @@ incomplete body, not a second HTTP response. For an upstream that uses
 connection close as its delimiter, a clean close is the only completion signal.
 Server-sent events (SSE) pass before the complete answer arrives.
 The broker waits up to 5 seconds for request input. Upstream reads and writes
-and client writes have a 270-second idle timeout. The total deadline is 600 seconds.
+and client writes have a 270-second idle timeout. The total deadline is 600 seconds. An error response gets a separate
+one-second grace period.
 A disconnected client can keep a slot while the upstream is silent, until the
 idle timeout or total deadline expires. There is no extra disconnect watcher.
 The fixed limits and their first-guess reasons are in
@@ -101,6 +102,8 @@ Start an authorized `omp auth-gateway` on loopback yourself.
 Set `GATEWAY_UPSTREAM`, `UPSTREAM_TOKEN`, `GATEWAY_OTHER_MODEL` and
 `GATEWAY_CLAUDE_MODEL`, then run `tools/box-guard/tests/gateway.sh`.
 The acceptance test makes one streaming call per model through a temporary broker.
+Each stream must finish with its API's completion event and without an error event.
+Declared-length responses must arrive in full.
 No login service is started or stopped.
 Missing settings give exit `3` with one setup line.
 The fake-gateway test checks the script without a login.

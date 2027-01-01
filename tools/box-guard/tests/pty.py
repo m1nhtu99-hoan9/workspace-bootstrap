@@ -66,8 +66,18 @@ def run(command, action, expected, env=None):
         return bytes(output)
     finally:
         if process.poll() is None:
-            os.killpg(process.pid, signal.SIGKILL)
-            process.wait()
+            process.terminate()
+            try:
+                process.wait(timeout=2)
+            except subprocess.TimeoutExpired:
+                children = subprocess.run(["pgrep", "-P", str(process.pid)], capture_output=True, text=True)
+                for pid in children.stdout.split():
+                    try:
+                        os.killpg(int(pid), signal.SIGKILL)
+                    except ProcessLookupError:
+                        pass
+                os.killpg(process.pid, signal.SIGKILL)
+                process.wait()
         os.close(master)
         os.close(slave)
 
@@ -90,8 +100,28 @@ print("environment-clean", flush=True)
             env=os.environ | {"UPSTREAM_TOKEN": "must-not-reach-child"})
         print("PTY: no upstream token or extra terminal descriptor in child")
         return
+    master, slave = os.openpty()
+    try:
+        original = termios.tcgetattr(slave)
+        failure = subprocess.run([executable, "tty", "--", "/does-not-exist"], stdin=slave, stdout=slave, stderr=subprocess.PIPE, timeout=2)
+        assert failure.returncode == 2
+        assert not select.select([master], [], [], 0.1)[0], "setup failure reset an untouched display"
+        restored = termios.tcgetattr(slave)
+        restored[3] &= ~getattr(termios, "PENDIN", 0)
+        original[3] &= ~getattr(termios, "PENDIN", 0)
+        assert restored == original
+    finally:
+        os.close(master)
+        os.close(slave)
     reset = subprocess.run([executable, "reset"], capture_output=True, timeout=2)
     assert reset.returncode == 0 and reset.stdout == RESET and not reset.stderr
+    read_fd, write_fd = os.pipe()
+    os.close(read_fd)
+    try:
+        failure = subprocess.run([executable, "reset"], stdout=write_fd, stderr=subprocess.PIPE, timeout=2)
+        assert failure.returncode != 0
+    finally:
+        os.close(write_fd)
     child = '''import os, signal, sys
 signal.signal(signal.SIGINT, lambda *_: sys.exit(23))
 signal.signal(signal.SIGWINCH, lambda *_: print("size=%dx%d" % (os.get_terminal_size().lines, os.get_terminal_size().columns), flush=True))
@@ -100,6 +130,18 @@ for line in sys.stdin:
     if line.strip() == "quit": sys.exit(7)
     print("typed=" + line.strip(), flush=True)
 '''
+    master, slave = os.openpty()
+    try:
+        settings = termios.tcgetattr(slave)
+        settings[6][termios.VERASE] = b"\x17"
+        termios.tcsetattr(slave, termios.TCSANOW, settings)
+        code = "import termios; print('erase=%d' % termios.tcgetattr(0)[6][termios.VERASE][0], flush=True)"
+        process = subprocess.Popen([executable, "tty", "--", sys.executable, "-c", code], stdin=slave, stdout=slave, stderr=slave, start_new_session=True)
+        process.wait(timeout=3)
+        assert b"erase=23" in os.read(master, 4096)
+    finally:
+        os.close(master)
+        os.close(slave)
     command = [executable, "tty", "--", sys.executable, "-u", "-c", child]
 
     def normal(process, master, until):
@@ -112,6 +154,22 @@ for line in sys.stdin:
         os.write(master, b"quit\n")
 
     run(command, normal, 7)
+    child_pid = []
+    def fail_after_start(process, master, until):
+        child_pid.append(int(re.search(rb"ready pid=(\d+)", until(b"\r\n")).group(1)))
+        raise RuntimeError("deliberate test failure")
+    try:
+        run(command, fail_after_start, 7)
+    except RuntimeError:
+        pass
+    else:
+        raise AssertionError("expected deliberate test failure")
+    try:
+        os.kill(child_pid[0], 0)
+    except ProcessLookupError:
+        pass
+    else:
+        raise AssertionError("child survived test failure cleanup")
     for sig in [signal.SIGTERM, signal.SIGHUP]:
         def stop(process, master, until, sig=sig):
             until(b"ready pid=")

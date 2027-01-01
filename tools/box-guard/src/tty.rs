@@ -148,6 +148,7 @@ struct Filter {
     parser: Parser,
     screen: Screen,
     state: ControlState,
+    osc: bool,
     utf8: [u8; 4],
     utf8_length: usize,
     utf8_expected: usize,
@@ -157,7 +158,8 @@ impl Filter {
     fn character(&mut self, character: char) {
         match self.state {
             ControlState::ControlString | ControlState::ControlStringEscape => {
-                if matches!(character, '\x07' | '\x18' | '\x1a' | '\u{9c}')
+                if matches!(character, '\x18' | '\x1a' | '\u{9c}')
+                    || self.osc && character == '\x07'
                     || self.state == ControlState::ControlStringEscape && character == '\\'
                 {
                     self.state = ControlState::Ground;
@@ -182,6 +184,7 @@ impl Filter {
         }
         if ('\u{80}'..='\u{9f}').contains(&character) {
             self.parser.advance(&mut self.screen, b"\x18");
+            self.osc = character == '\u{9d}';
             self.state = match character {
                 '\u{90}' | '\u{98}' | '\u{9d}' | '\u{9e}' | '\u{9f}' => ControlState::ControlString,
                 '\u{9b}' => ControlState::C1Csi,
@@ -193,6 +196,7 @@ impl Filter {
             self.state = ControlState::Ground;
             if matches!(character, 'P' | 'X' | ']' | '^' | '_') {
                 self.parser.advance(&mut self.screen, b"\x18");
+                self.osc = character == ']';
                 self.state = ControlState::ControlString;
                 return;
             }
@@ -306,7 +310,7 @@ impl Terminal {
                 original,
                 flags,
                 handlers: Vec::new(),
-                reset_display: true,
+                reset_display: false,
             };
             STOP.store(0, Ordering::Relaxed);
             RESIZE.store(1, Ordering::Relaxed);
@@ -391,15 +395,16 @@ fn size(descriptor: i32) -> io::Result<()> {
     }
 }
 
-fn open_pty() -> io::Result<(File, File)> {
+fn open_pty(original: &libc::termios) -> io::Result<(File, File)> {
     let (mut master, mut slave) = (-1, -1);
-    // SAFETY: openpty writes two descriptor slots; null optional arguments use platform defaults.
+    let mut settings = *original;
+    // SAFETY: openpty writes two descriptor slots and reads the saved terminal settings.
     unsafe {
         check(libc::openpty(
             &mut master,
             &mut slave,
             std::ptr::null_mut(),
-            std::ptr::null_mut(),
+            &mut settings,
             std::ptr::null_mut(),
         ))?;
     }
@@ -537,7 +542,9 @@ impl Relay {
     }
 
     fn read_input(&mut self, bytes: &mut [u8]) -> io::Result<bool> {
-        read_pending(&mut io::stdin(), &mut self.input, bytes)
+        // SAFETY: descriptor 0 stays open; ManuallyDrop prevents File from closing it.
+        let mut stdin = std::mem::ManuallyDrop::new(unsafe { File::from_raw_fd(0) });
+        read_pending(&mut *stdin, &mut self.input, bytes)
     }
 
     fn read_output(&mut self, bytes: &mut [u8]) -> io::Result<()> {
@@ -619,7 +626,9 @@ impl Relay {
 }
 
 pub fn reset() -> io::Result<i32> {
-    io::stdout().lock().write_all(RESET)?;
+    let mut stdout = io::stdout().lock();
+    stdout.write_all(RESET)?;
+    stdout.flush()?;
     Ok(0)
 }
 
@@ -629,7 +638,7 @@ pub fn run(args: &[OsString]) -> io::Result<i32> {
         .filter(|args| !args.is_empty())
         .ok_or_else(|| io::Error::other("usage: box-guard tty -- COMMAND ARGS"))?;
     let mut terminal = Terminal::enter()?;
-    let (master, slave) = open_pty()?;
+    let (master, slave) = open_pty(&terminal.original)?;
     let mut relay = Relay {
         master,
         child: spawn(args, slave)?,
@@ -640,6 +649,7 @@ pub fn run(args: &[OsString]) -> io::Result<i32> {
         child_finished: false,
         reset_queued: false,
     };
+    terminal.reset_display = true;
     let result = relay.run();
     terminal.reset_display = !relay.reset_queued || !relay.filter.screen.output.is_empty();
     result

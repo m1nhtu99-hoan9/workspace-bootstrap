@@ -41,11 +41,21 @@ with tempfile.TemporaryDirectory(prefix="box-guard-gateway-") as folder:
                 response = connection.getresponse()
                 if not 200 <= response.status < 300:
                     sys.exit("Gateway probe: a model call failed; check the gateway model list and provider login.")
+                length = response.length
                 count = 0
-                while chunk := response.read(8192):
-                    count += len(chunk)
-                if not count:
-                    sys.exit("Gateway probe: the model returned an empty answer.")
+                complete = False
+                expected = b"response.completed" if api == "/v1/responses" else b"message_stop"
+                while line := response.readline(8192):
+                    count += len(line)
+                    if line.startswith(b"event:"):
+                        event = line[6:].strip()
+                        if event in (b"error", b"response.failed", b"response.incomplete"):
+                            sys.exit("Gateway probe: the model stream reported an error.")
+                        complete |= event == expected
+                if length is not None and count != length:
+                    sys.exit("Gateway probe: the model answer was truncated.")
+                if not complete:
+                    sys.exit("Gateway probe: the model stream did not complete.")
             except (OSError, http.client.HTTPException):
                 sys.exit("Gateway probe: the connection failed; check the running gateway and retry.")
             finally:

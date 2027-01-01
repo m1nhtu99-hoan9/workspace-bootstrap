@@ -2,7 +2,7 @@
 use std::{
     env, fs,
     io::{self, BufReader, Read, Write},
-    net::{SocketAddr, TcpStream},
+    net::{Shutdown, SocketAddr, TcpStream},
     os::unix::{
         fs::{MetadataExt, PermissionsExt},
         net::{UnixListener, UnixStream},
@@ -414,41 +414,63 @@ fn forward(
         config.token,
         payload.len()
     )?;
-    let sent = writer.write_all(&payload);
-    drop(payload);
-    // The gateway may send a final response without consuming the request body.
-    let raw = head(&mut upstream).map_err(|error| sent.err().unwrap_or(error))?;
-    let mut slots = [httparse::EMPTY_HEADER; HEADERS];
-    let mut response = httparse::Response::new(&mut slots);
-    if !response.parse(&raw).map_err(|_| bad())?.is_complete() || response.version != Some(1) {
-        return Err(bad());
-    }
-    let status = response
-        .code
-        .filter(|status| (200..=599).contains(status))
-        .ok_or_else(bad)?;
-    let frame = framing(response.headers, false, RESPONSE)?;
-    let writer = client.get_mut();
-    *started = true;
-    write!(writer, "HTTP/1.1 {status} Upstream\r\n")?;
-    headers(writer, response.headers, config.token.as_bytes())?;
-    let has_body = !matches!(status, 204 | 304);
-    match frame {
-        Frame::Length(length) if status != 204 => write!(writer, "Content-Length: {length}\r\n")?,
-        _ if has_body => writer.write_all(b"Transfer-Encoding: chunked\r\n")?,
-        _ => {}
-    }
-    writer.write_all(b"Connection: close\r\n\r\n")?;
-    if !has_body {
-        return Ok(());
-    }
-    match frame {
-        Frame::Length(_) => body(&mut upstream, writer, frame, RESPONSE),
-        Frame::Chunked | Frame::Eof => {
-            body(&mut upstream, &mut Chunks(writer), frame, RESPONSE)?;
-            writer.write_all(b"0\r\n\r\n")
+    let upload = upstream.get_ref().socket.try_clone()?;
+    thread::scope(|scope| {
+        let sent = scope.spawn(move || {
+            Wire {
+                socket: upload,
+                end,
+                read_idle: config.upstream_idle,
+                write_idle: config.upstream_idle,
+            }
+            .write_all(&payload)
+        });
+        let result = (|| {
+            let raw = head(&mut upstream)?;
+            let mut slots = [httparse::EMPTY_HEADER; HEADERS];
+            let mut response = httparse::Response::new(&mut slots);
+            if !response.parse(&raw).map_err(|_| bad())?.is_complete()
+                || response.version != Some(1)
+            {
+                return Err(bad());
+            }
+            let status = response
+                .code
+                .filter(|status| (200..=599).contains(status))
+                .ok_or_else(bad)?;
+            let frame = framing(response.headers, false, RESPONSE)?;
+            let writer = client.get_mut();
+            *started = true;
+            write!(writer, "HTTP/1.1 {status} Upstream\r\n")?;
+            headers(writer, response.headers, config.token.as_bytes())?;
+            let has_body = !matches!(status, 204 | 304);
+            match frame {
+                Frame::Length(length) if status != 204 => {
+                    write!(writer, "Content-Length: {length}\r\n")?
+                }
+                _ if has_body => writer.write_all(b"Transfer-Encoding: chunked\r\n")?,
+                _ => {}
+            }
+            writer.write_all(b"Connection: close\r\n\r\n")?;
+            if !has_body {
+                return Ok(());
+            }
+            match frame {
+                Frame::Length(_) => body(&mut upstream, writer, frame, RESPONSE),
+                Frame::Chunked | Frame::Eof => {
+                    body(&mut upstream, &mut Chunks(writer), frame, RESPONSE)?;
+                    writer.write_all(b"0\r\n\r\n")
+                }
+            }
+        })();
+        if !sent.is_finished() {
+            let _ = upstream.get_ref().socket.shutdown(Shutdown::Write);
         }
-    }
+        let sent = sent
+            .join()
+            .map_err(|_| io::Error::other("upload thread panicked"))?;
+        result.map_err(|error| sent.err().unwrap_or(error))
+    })
 }
 
 fn exchange(
@@ -503,18 +525,29 @@ fn exchange(
 }
 
 fn handle(socket: UnixStream, config: &Config) {
+    handle_until(socket, config, Instant::now() + TOTAL);
+}
+
+fn handle_until(socket: UnixStream, config: &Config, end: Instant) {
     let mut client = BufReader::new(Wire {
         socket,
-        end: Instant::now() + TOTAL,
+        end,
         read_idle: REQUEST_IDLE,
         write_idle: config.upstream_idle,
     });
     let mut started = false;
     if let Err(failure) = exchange(&mut client, config, &mut started) {
         if !started {
+            let writer = client.get_mut();
+            writer.end = Instant::now() + Duration::from_secs(1);
+            let allow = if matches!(failure, Failure::MethodNotAllowed) {
+                "Allow: POST\r\n"
+            } else {
+                ""
+            };
             let _ = write!(
-                client.get_mut(),
-                "HTTP/1.1 {} Refused\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
+                writer,
+                "HTTP/1.1 {} Refused\r\n{allow}Content-Length: 0\r\nConnection: close\r\n\r\n",
                 failure as u16
             );
         }
