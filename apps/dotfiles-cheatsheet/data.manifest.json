@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "sourcesHash": "81cbddc0a5ac74ce76c7de4f58060372ef8d6ed94d31bac8676471af5356cca7",
+  "sourcesHash": "3ce7cc83dd37e6ce71829aecffab3f7af668ebd4a64069011d7e31974bfc8f19",
   "grammar": {
     "verbs": [
       {
@@ -1042,7 +1042,7 @@
           "task": "List changed files in this repository",
           "keys": "<Space>gs",
           "vscode": "",
-          "note": "Use one row at a time: selected rows can race on the Git index lock. Tab stages the whole file if it has unstaged changes, even if part is staged. On a conflict, Tab stages the conflict markers. Tab on a fully staged file unstages it. Ctrl-r asks first, then restores the file on disk from the staged version; Git refuses for untracked and conflicted files. Works from a file or Oil folder inside a repository.",
+          "note": "Use one row at a time: selected rows can race on the Git index lock. Tab stages the whole file if it has unstaged changes, even if part is staged. On a conflict, Tab stages the file as it is, including any markers left, and marks it resolved. Tab on a fully staged file unstages it. Ctrl-r asks first, then restores the file on disk from the staged version; Git refuses for untracked and conflicted files. Works from a file or Oil folder inside a repository.",
           "words": "git status modified staged untracked snacks picker"
         },
         {

@@ -38,6 +38,6 @@ design system: type scale (--text-title, --text-combo, --text-section, --text-ta
 notation:      table of exact records (Remember stands in the VS Code slot on herdr & Ghostty); Mac symbols (⌃B w, ⌃B z, ⇧⌘P) consistently on herdr & Ghostty; grammar picker on Neovim; sticky TOC.
 tokens:        Celestial theme roles in :root; gradients: none.
 icons:         inline SVG symbol from Font Awesome Free 6.7.2 (CC BY 4.0) for section link anchors; zero network requests.
-verification:  tools/tests/test_cheatsheet.py checks the manifest and the keys and quotes of all four sheets, and apps/dotfiles-cheatsheet/tests/e2e (bun run test:e2e) holds the browser: search, filters, Back and Forward, landings, the phone layout. The rules live in AGENTS.md beside this file.
+verification:  tools/tests/test_cheatsheet.py checks the manifest, Neovim story quotes and herdr, Ghostty and lazygit keys. The Neovim suite checks Neovim keys. apps/dotfiles-cheatsheet/tests/e2e (bun run test:e2e) holds the browser: search, filters, Back and Forward, landings, the phone layout. The rules live in AGENTS.md beside this file.
 hand-off:      interaction & design system -> w-engineering-design + Celestial tokens; drawing -> inline SVG; prose -> w-thomas.
 ```
