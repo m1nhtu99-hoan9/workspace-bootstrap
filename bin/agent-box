@@ -2,6 +2,7 @@
 set -euo pipefail
 
 # Before any child starts: the token becomes a plain shell variable, which no child inherits.
+set +a
 unset secret
 secret=${UPSTREAM_TOKEN:-}
 unset UPSTREAM_TOKEN

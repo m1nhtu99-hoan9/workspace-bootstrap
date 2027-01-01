@@ -43,6 +43,7 @@ A change in `image/` changes the image name, so the script asks for a new build.
 - Nothing limits the disk space of an import before the unpacked size is checked; the bundle itself is at most 100 MiB.
 - A failure of `box-guard` or of `container exec` has no exit status of its own, so it looks like the agent ending.
 - A `git status` answer made only of NUL bytes reads as a clean box.
+- A `url.*.insteadOf` setting in the repository itself that matches `/tmp` makes the import fail. The box stays; remove the setting and run `agent-box open`.
 - The box has no Git LFS, so large files stay as pointer files.
 - Shift+Enter gives a new line; shortcuts that need the Kitty keyboard query do not work.
 
