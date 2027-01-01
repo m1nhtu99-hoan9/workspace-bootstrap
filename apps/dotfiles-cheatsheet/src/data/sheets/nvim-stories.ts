@@ -289,7 +289,7 @@ export const STORIES = {
     see: ['edit-repeat', 'find-word', 'edit-replace-all'],
   },
   'git-lazygit': {
-    text: 'Use Neovim\'s Git lists for a quick read or a one-off stage: `<Space>gf` shows this file\'s commits, `<Space>gL` its line history, `<Space>gl` the repo log, and `<Space>gs` or `<Space>gd` changed files or hunks. In those lists, `Tab` stages; `Ctrl-r` confirms before discarding unstaged changes, while in `<Space>gd` it only unstages a staged hunk. Open lazygit with `<Space>gg` for line staging, side-by-side diffs, commit rewrites, removed-text search, branches, stashes or push. The Git keys require a repository; `<Space>gf` and `<Space>gL` also require a file.',
+    text: 'Use Neovim\'s Git lists for a quick read or a one-off stage: `<Space>gf` shows this file\'s commits, `<Space>gL` its line history, `<Space>gl` the repo log, and `<Space>gs` or `<Space>gd` changed files or hunks. Only the `<Space>gs` and `<Space>gd` lists act on changes: there `Tab` stages a row, and `Tab` again unstages it. `Ctrl-r` asks first, then throws away unstaged changes; in `<Space>gd` it only unstages a staged hunk. Open lazygit with `<Space>gg` for line staging, side-by-side diffs, commit rewrites, removed-text search, branches, stashes or push. The Git keys require a repository; `<Space>gf` and `<Space>gL` also require a file.',
     sources: [
       { kind: 'config', ref: 'lua/plugins/snacks.lua', quote: 'Snacks.lazygit { cwd = repo }' },
       { kind: 'config', ref: 'lua/plugins/snacks.lua', quote: 'Snacks.picker.git_status { cwd = repo }' },
