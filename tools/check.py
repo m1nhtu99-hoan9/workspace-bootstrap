@@ -2,7 +2,7 @@
 """Run the regression suite locally and in CI with the same isolated environment.
 
 Usage:
-  tools/check.py [--fast] [--only static|sync|hooks|dotfiles|nvim|nvim:<area>|cheatsheet|luals|leak]
+  tools/check.py [--fast] [--only static|sync|hooks|dotfiles|nvim|nvim:<area>|cheatsheet|luals|leak|bombadil]
 """
 from __future__ import annotations
 
@@ -15,6 +15,9 @@ sys.path.insert(0, str(ROOT / "tools/tests"))
 from test_cheatsheet import sources_hash  # one freshness recipe, shared with the cheatsheet suite
 CP = "-cR" if platform.system() == "Darwin" else "-a"
 SUITES = ("static", "sync", "hooks", "dotfiles", "nvim", "cheatsheet", "luals", "leak")
+OPT_IN_SUITES = ("bombadil",)
+ALL_SUITES = SUITES + OPT_IN_SUITES
+BOMBADIL_UNIT_SECONDS = {"s": 1, "m": 60, "h": 3600, "d": 86400}
 
 # mise installs the language servers and formatters that Neovim starts.
 MISE_TOOLS = ("stylua", "lua-language-server", "terraform-ls", "github:clojure-lsp/clojure-lsp", "github:weavejester/cljfmt")
@@ -238,17 +241,89 @@ def check_dotfiles() -> tuple[int, str]:
     return (1 if fails else 0), "\n".join(fails + [f"SKIP: {s}" for s in skips]) or "ok"
 
 
+def run_bombadil_suite(work: Path) -> tuple[int, str]:
+    """Run the opt-in Bombadil browser property suite against the built cheatsheet page."""
+    if raw_bin := os.environ.get("BOMBADIL_BIN"):
+        bin_path = Path(os.path.abspath(raw_bin))
+        if not (bin_path.is_file() and os.access(bin_path, os.X_OK)):
+            return 1, f"bombadil: BOMBADIL_BIN is not an executable file: {raw_bin}"
+        bombadil = str(bin_path)
+    else:
+        found_bombadil = shutil.which("bombadil")
+        if not found_bombadil:
+            return 0, "SKIP_ALL: bombadil missing (install bombadil or set BOMBADIL_BIN)"
+        bombadil = os.path.abspath(found_bombadil)
+
+    limit = os.environ.get("BOMBADIL_TIME_LIMIT", "60s")
+    m = re.fullmatch(r"([1-9]\d*)([smhd])", limit)
+    if not m:
+        return 1, f"bombadil: invalid BOMBADIL_TIME_LIMIT {limit!r} (expected e.g. 60s, 2m)"
+    timeout_secs = int(m.group(1)) * BOMBADIL_UNIT_SECONDS[m.group(2)] + 60
+
+    app = ROOT / "apps/dotfiles-cheatsheet"
+    page = app / "dist/index.html"
+    found_bun = shutil.which("bun")
+    if not found_bun:
+        return 0, "SKIP_ALL: bun missing (cannot build apps/dotfiles-cheatsheet/dist/index.html)"
+    rc, out = run([os.path.abspath(found_bun), "run", "build"], app)
+    if rc:
+        return rc, f"bombadil: bun run build failed:\n{out}"
+
+    spec = app / "tests/bombadil/cheatsheet.spec.ts"
+    trace = work / "bombadil-cheatsheet.trace"
+    cmd = [
+        bombadil, "browser", "test",
+        "--headless",
+        "--time-limit", limit,
+        "--exit-on-violation",
+        "--output-path", str(trace),
+        page.resolve().as_uri(),
+        str(spec),
+    ]
+    p = subprocess.Popen(
+        cmd, cwd=ROOT, stdin=subprocess.DEVNULL,
+        stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, start_new_session=True,
+    )
+    try:
+        out, _ = p.communicate(timeout=timeout_secs)
+    except subprocess.TimeoutExpired:
+        kill_tree(p.pid)
+        out, _ = p.communicate()
+        out = f"{out or ''}\nTIMEOUT after {timeout_secs}s: killed bombadil and its browser children\n"
+    except BaseException:
+        kill_tree(p.pid)
+        p.wait()
+        raise
+    out = (out or "").strip()
+    if p.returncode != 0:
+        if trace.is_file():
+            saved = Path(tempfile.gettempdir()) / f"bombadil-cheatsheet-{int(time.time())}.trace"
+            try:
+                shutil.copy2(trace, saved)
+                out = f"{out}\nTrace saved to {saved}".strip()
+            except OSError as exc:
+                out = f"{out}\nFailed to save trace to {saved}: {exc}".strip()
+        return p.returncode, out
+    if trace_out := os.environ.get("BOMBADIL_TRACE_OUT"):
+        if trace.is_file():
+            try:
+                shutil.copy2(trace, trace_out)
+            except OSError as exc:
+                return 1, f"{out}\nFailed to copy trace to {trace_out}: {exc}".strip()
+    return 0, out or "ok"
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--fast", action="store_true")
-    ap.add_argument("--only", help=f"one of {SUITES}, or nvim:<area> for one tests/nvim/test_<area>.lua")
+    ap.add_argument("--only", help=f"one of {ALL_SUITES} (opt-in: {OPT_IN_SUITES}), or nvim:<area> for one tests/nvim/test_<area>.lua")
     args = ap.parse_args()
     domain = None
     if args.only and args.only.startswith("nvim:"):
         domain = args.only.split(":", 1)[1]
         args.only = "nvim"
-    if args.only and args.only not in SUITES:
-        ap.error(f"invalid --only {args.only!r}: choose from {', '.join(SUITES)} or nvim:<area>")
+    if args.only and args.only not in ALL_SUITES:
+        ap.error(f"invalid --only {args.only!r}: choose from {', '.join(ALL_SUITES)} or nvim:<area>")
     selected = [args.only] if args.only else [k for k in SUITES if not (args.fast and k == "luals")]
     # Each suite asks only for what it needs, so the sync tests also run on a machine with nothing but Python.
     needs_vimrt = not {"nvim", "luals", "cheatsheet"}.isdisjoint(selected)
@@ -312,6 +387,7 @@ def main() -> int:
             "cheatsheet": lambda: run([*py, str(ROOT / "tools/tests/test_cheatsheet.py")], ROOT, env),
             "luals": lambda: (0, "SKIP_ALL: lua-language-server missing") if not shutil.which("lua-language-server") else run(["lua-language-server", "--check=.", "--checklevel=Warning", f"--configpath={luarc}"], NVIM, env),
             "leak": lambda: run([*py, str(ROOT / "tools/leak-scan.py")], ROOT, env),
+            "bombadil": lambda: run_bombadil_suite(work),
         }
         t0, passed, skipped, failed, opt_skips = time.monotonic(), 0, 0, 0, 0
 
@@ -320,21 +396,28 @@ def main() -> int:
             rc, out = suites[k]()
             return k, rc, time.monotonic() - ts, out
 
-        with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
-            for k, rc, dt, out in pool.map(run_one, selected):
-                lines = [l.strip() for l in out.splitlines()]
-                skip_all = [l.removeprefix("SKIP_ALL: ") for l in lines if l.startswith("SKIP_ALL:") or "NOT SCANNED" in l]
-                part = [l.removeprefix("SKIP: ") for l in lines if l.startswith("SKIP:")]
-                if rc:
-                    failed += 1
-                    print(f"FAIL  {k:11s}  {dt:5.2f}s\n--- {k} ---\n{out}\n---")
-                elif skip_all:
-                    skipped += 1
-                    print(f"SKIP  {k:11s}  {dt:5.2f}s  ({'; '.join(skip_all)})")
-                else:
-                    passed += 1
-                    opt_skips += len(part)
-                    print(f"{'PASS*' if part else 'PASS '} {k:11s}  {dt:5.2f}s" + (f"  (SKIP: {'; '.join(part)})" if part else ""))
+        def report(k: str, rc: int, dt: float, out: str) -> None:
+            nonlocal passed, skipped, failed, opt_skips
+            lines = [l.strip() for l in out.splitlines()]
+            skip_all = [l.removeprefix("SKIP_ALL: ") for l in lines if l.startswith("SKIP_ALL:") or "NOT SCANNED" in l]
+            part = [l.removeprefix("SKIP: ") for l in lines if l.startswith("SKIP:")]
+            if rc:
+                failed += 1
+                print(f"FAIL  {k:11s}  {dt:5.2f}s\n--- {k} ---\n{out}\n---")
+            elif skip_all:
+                skipped += 1
+                print(f"SKIP  {k:11s}  {dt:5.2f}s  ({'; '.join(skip_all)})")
+            else:
+                passed += 1
+                opt_skips += len(part)
+                print(f"{'PASS*' if part else 'PASS '} {k:11s}  {dt:5.2f}s" + (f"  (SKIP: {'; '.join(part)})" if part else ""))
+
+        if len(selected) == 1:
+            report(*run_one(selected[0]))
+        else:
+            with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+                for res in pool.map(run_one, selected):
+                    report(*res)
 
         extra = f", {opt_skips} optional skipped" if opt_skips else ""
         print(f"TOTAL {passed} passed, {skipped} skipped, {failed} failed{extra} in {time.monotonic() - t0:.2f}s")
