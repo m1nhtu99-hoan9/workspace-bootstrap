@@ -1,11 +1,10 @@
 import type { State } from '../state/types';
-import { $ } from './dom';
 
-export const motion = (): ScrollBehavior => matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
+export const motion = (): ScrollBehavior => (matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth');
 
 export function stickyHeight() {
-  const finder = $('finder');
-  if (getComputedStyle(finder).position !== 'sticky') return 0;
+  const finder = document.getElementById('finder');
+  if (!finder || getComputedStyle(finder).position !== 'sticky') return 0;
   return Math.ceil(finder.getBoundingClientRect().height);
 }
 
@@ -32,10 +31,11 @@ export function updateActiveToc() {
 }
 
 export function scrollToSection(id: string, { focus = true, instant = false } = {}) {
-  const target = $(id);
+  const target = document.getElementById(id);
   if (!target) return;
   syncStickyOffset();
-  $<HTMLDetailsElement>('toc-drawer').open = false;
+  const drawer = document.getElementById('toc-drawer') as HTMLDetailsElement | null;
+  if (drawer) drawer.open = false;
   const top = target.getBoundingClientRect().top + window.scrollY - (stickyHeight() + 16);
   window.scrollTo({ top: Math.max(0, top), behavior: instant ? 'auto' : motion() });
   if (focus) (target.querySelector<HTMLElement>('.sec-link') ?? target).focus({ preventScroll: true });
@@ -52,7 +52,7 @@ export function ensureNotUnderSticky(node: Element) {
 export function scrollAfterNav(state: State, { instant = false } = {}) {
   if (state.section) scrollToSection(state.section, { focus: false, instant });
   else if (state.open) {
-    const tr = $('key-' + state.open);
+    const tr = document.getElementById('key-' + state.open);
     if (tr) window.scrollTo({ top: Math.max(0, tr.getBoundingClientRect().top + window.scrollY - (stickyHeight() + 24)), behavior: 'auto' });
   }
 }
