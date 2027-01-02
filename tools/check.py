@@ -8,7 +8,7 @@ Usage:
 from __future__ import annotations
 
 import argparse, concurrent.futures, json, os, platform, re, shutil, signal, subprocess, sys, tempfile, time, tomllib
-from pathlib import Path, PurePosixPath
+from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 NVIM = ROOT / "dotfiles/nvim"
@@ -31,7 +31,16 @@ FULL_TRIGGER_GLOBS = (
 SUITE_GLOBS: dict[str, tuple[str, ...]] = {
     "static": ("**/*.md", "dotfiles/nvim/**"),
     "sync": ("dotfiles/**", "tools/dotfiles-sync.py", "tools/tests/test_dotfiles_sync.py"),
-    "hooks": (".githooks/**", "tools/tests/test_hooks.py", "tools/leak-scan.py", ".gitleaks.toml", "tools/install.sh"),
+    "hooks": (
+        ".githooks/**",
+        "tools/tests/test_hooks.py",
+        "tools/leak-scan.py",
+        ".gitleaks.toml",
+        "tools/install.sh",
+        "tools/dotfiles-sync.py",
+        "tests/secret_cases.json",
+        "dotfiles/**",
+    ),
     "dotfiles": ("dotfiles/**",),
     "nvim": (
         "dotfiles/nvim/**",
@@ -41,6 +50,7 @@ SUITE_GLOBS: dict[str, tuple[str, ...]] = {
         "apps/dotfiles-cheatsheet/src/data/**",
     ),
     "cheatsheet": (
+        "apps/dotfiles-cheatsheet/index.html",
         "apps/dotfiles-cheatsheet/data.manifest.json",
         "apps/dotfiles-cheatsheet/src/data/**",
         "dotfiles/**",
@@ -48,6 +58,33 @@ SUITE_GLOBS: dict[str, tuple[str, ...]] = {
     "luals": ("dotfiles/nvim/**",),
     "leak": ("**",),
 }
+
+
+def glob_match(path: str, pattern: str) -> bool:
+    """Match a POSIX path against a glob supporting *, ?, and ** across Python 3.11+."""
+    out = [r"\A"]
+    i, n = 0, len(pattern)
+    while i < n:
+        if pattern[i : i + 3] == "**/":
+            out.append("(?:.*/)?")
+            i += 3
+        elif pattern[i : i + 3] == "/**" and i + 3 == n:
+            out.append("(?:/.*)?")
+            i += 3
+        elif pattern[i : i + 2] == "**":
+            out.append(".*")
+            i += 2
+        elif pattern[i] == "*":
+            out.append("[^/]*")
+            i += 1
+        elif pattern[i] == "?":
+            out.append("[^/]")
+            i += 1
+        else:
+            out.append(re.escape(pattern[i]))
+            i += 1
+    out.append(r"\Z")
+    return re.match("".join(out), path) is not None
 
 # mise installs the language servers and formatters that Neovim starts.
 MISE_TOOLS = ("stylua", "lua-language-server", "terraform-ls", "github:clojure-lsp/clojure-lsp", "github:weavejester/cljfmt")
@@ -354,8 +391,15 @@ def ignore_template_mise_config() -> None:
 def changed_files(base: str | None) -> tuple[list[str], list[str]]:
     """Return (changed, deleted) repo-relative POSIX paths against base (default: HEAD + untracked)."""
     ref = base or "HEAD"
+    rev = subprocess.run(
+        ["git", "rev-parse", "--verify", "--end-of-options", f"{ref}^{{tree}}"],
+        cwd=ROOT, stdin=subprocess.DEVNULL, capture_output=True, text=True,
+    )
+    if rev.returncode != 0:
+        raise RuntimeError(f"invalid --base revision {ref!r}: {(rev.stderr or rev.stdout).strip()}")
+    tree_id = rev.stdout.strip()
     diff = subprocess.run(
-        ["git", "diff", "--name-status", "-z", ref],
+        ["git", "diff", "--name-status", "-z", tree_id, "--"],
         cwd=ROOT, stdin=subprocess.DEVNULL, capture_output=True, text=True,
     )
     if diff.returncode != 0:
@@ -399,19 +443,23 @@ def select_affected(base: str | None, fast: bool) -> list[str]:
     changed, deleted = changed_files(base)
     if not changed and not deleted:
         return []
-    all_paths = [PurePosixPath(p) for p in (*changed, *deleted)]
-    if any(p.full_match(g) for p in all_paths for g in FULL_TRIGGER_GLOBS):
+    all_paths = [*changed, *deleted]
+    if any(glob_match(p, g) for p in all_paths for g in FULL_TRIGGER_GLOBS):
         return candidates
     selected: list[str] = []
     for suite in candidates:
         if suite == "static" and deleted:
             selected.append(suite)
             continue
-        if suite == "leak":
-            if changed or any(PurePosixPath(p).full_match(g) for p in deleted for g in (".gitleaks.toml", "tools/leak-scan.py")):
+        if suite == "hooks":
+            if changed or any(glob_match(p, g) for p in deleted for g in SUITE_GLOBS["hooks"]):
                 selected.append(suite)
             continue
-        if any(p.full_match(g) for p in all_paths for g in SUITE_GLOBS[suite]):
+        if suite == "leak":
+            if changed or any(glob_match(p, g) for p in deleted for g in (".gitleaks.toml", "tools/leak-scan.py")):
+                selected.append(suite)
+            continue
+        if any(glob_match(p, g) for p in all_paths for g in SUITE_GLOBS[suite]):
             selected.append(suite)
     return selected
 
