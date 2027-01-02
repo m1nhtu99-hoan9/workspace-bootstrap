@@ -49,7 +49,7 @@ const actionArb: fc.Arbitrary<Action> = fc.oneof(
 // Set FC_SEED=<int> to replay a failing run with the same generated cases.
 function assertOptions(): fc.Parameters<unknown> {
   const raw = process.env.FC_SEED;
-  if (raw === undefined || raw === '') return { numRuns: 2000 };
+  if (raw === undefined) return { numRuns: 2000 };
   if (!/^-?\d+$/.test(raw)) {
     throw new Error(`Invalid FC_SEED "${raw}": expected a base-10 integer.`);
   }
