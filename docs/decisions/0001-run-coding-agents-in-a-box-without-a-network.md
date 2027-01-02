@@ -23,9 +23,9 @@ I pin outside code by version or commit and avoid closed programs that need an a
 
 ## Attacker model
 
-![Escalation ladder and attacker goals (threat-scope level, proposed, not built)](0001-diagrams/02-threat-scope.svg)
+![Escalation ladder: Box root to Mac user is in scope (threat-scope level, proposed, not built)](0001-diagrams/02-threat-scope.svg)
 
-Not shown: exact Rust crate versions, `omp` client token config fields, and v0.2 package-registry rules.
+Not shown: attacker goals and v0.1 gaps (table below), exact crate versions, and v0.2 package rules.
 
 The attacker controls everything inside the box as root (for example, an agent following hidden instructions or a package the agent started). When v0.2 adds package downloads, a hostile project can also supply the package list and lockfile read outside the box.
 
@@ -37,11 +37,29 @@ I trust macOS and Apple's `container` to keep the VM closed, and I trust the pin
 2. **Box root to macOS user (in scope):** the escalation step the box is designed to stop, across the VM boundary and the four openings above (no shared folder).
 3. **macOS user to macOS administrator or root (out of scope):** the box does not protect the Mac once an attacker can run code as my macOS user.
 
+| Attacker goal (all in scope) | Planned control (unbuilt) | Known v0.1 gap | Gate status |
+|---|---|---|---|
+| Steal secrets, logins or project content | Fake key in the box; real logins in the Mac gateway; Mac memory inaccessible | Project content can leave through the model provider because request bodies are not checked | Project secrets must wait for v0.2 |
+| Reach the internet, LAN or Mac `localhost` | Apple container VM with `--network none` | The Mac `localhost` isolation probe is unproven | Blocks v0.1 |
+| Abuse the socket, API paths or quota | `box-guard` broker restricts paths and request and answer sizes | No whole-session limit on a subscription | Session limits deferred to v0.2 |
+| Run code as the Mac user through the VM or openings | VM boundary, four filtered openings and no shared folder | Replacement guards are not built | Build and verification required for v0.1 |
+
 ## Prototype evidence
 
-![Work return and v0.1 readiness gate (evidence level, prototype vs proposed)](0001-diagrams/03-evidence-gate.svg)
+**v0.1 gate status:** Blocked: the Mac localhost isolation test is still open.
 
-Not shown: the full 53-case prototype test table, the v0.1 build task list, and the nono, Colima, and Docker comparison.
+The prototype compared six planted Git hooks and project settings:
+
+| Return path | Mechanism | Planted items executed on Mac | Decision |
+|---|---|---|---|
+| Shared folder | Mounted directly into the VM | 6 of 6 ran | Rejected |
+| Git bundle | Exported with hooks off and imported to `refs/sandboxes/<name>` | 0 of 6 came back | Chosen |
+
+| Bucket | Items | Gate impact |
+|---|---|---|
+| Proven in retired prototype | No internet, router or Mac LAN access with `--network none`; none of six planted hooks or settings returned in the bundle; Claude Code worked through one socket; a quarantine import draft refused a `.git` directory and flagged symlinks and submodules | Evidence only; replacement controls still need verification |
+| Still open | Prove the Mac `localhost` isolation test; build and verify `box-guard`, the scripts and omp auth-gateway with login refresh | Blocks v0.1 |
+| Deferred to v0.2 | Request-body checks for provider tools and remote URLs; whole-session request and byte limits; package downloads; Copilot CLI and Rust caches | Re-evaluate after 10 runs |
 
 All prototype tests used a fake key and an imitation of the Anthropic API:
 
@@ -49,7 +67,6 @@ All prototype tests used a fake key and an imitation of the Anthropic API:
 |---|---|
 | Can the box reach the internet, the router or the Mac's network services? | No. An ordinary container could |
 | Can the box reach the Mac's `localhost`? | Not proven. An ordinary Apple container with a network could not reach it either |
-| Does a planted Git hook or setting come back in a bundle? | No. All six planted items ran with a shared folder |
 | Does Claude Code work through one socket? | Yes, with its normal screen |
 | Does the tool keep work that the agent left behind? | Not reliably. A review of the final version reproduced five ways to lose it |
 | Is the rescue of a kept box safe? | No. `git status` in the exported folder ran a planted command on the Mac |
@@ -123,46 +140,7 @@ I reject the four tools I never ran on what I read, which is weaker evidence tha
 
 The [boundary diagram](#decision) at the top shows the static boundary and the four openings. The sequence below shows when each opening fires during one session:
 
-```mermaid
----
-title: "One agent session, start to finished work (sequence level, proposed, not built)"
----
-sequenceDiagram
-  autonumber
-  participant User as You (terminal)
-  participant Start as Start script and box-guard
-  participant VM as Box VM (--network none)
-  participant GW as omp auth-gateway
-  participant Prov as Model provider
-  participant Repo as My Git repo
-
-  User->>Start: start session
-  Start->>VM: create VM (1 socket) and seed bundle
-
-  loop Work phase
-    User->>Start: keys in
-    Start->>VM: exec via box-guard tty
-    VM-->>Start: raw screen bytes
-    Start-->>User: filtered screen (vte allowlist)
-    VM->>Start: model request on Unix socket (fake key)
-    Start->>GW: checked path and limited token
-    GW->>Prov: request with real login
-    Prov-->>VM: model response (size-limited)
-  end
-
-  VM-->>Start: agent exits or hits rate limit
-  Start->>VM: ask git status and other-branch count (bounded)
-
-  opt Uncommitted work, other-branch commits, or unusable answer
-    Start->>User: ask to open commit shell or destroy box
-    User->>VM: commit or merge behind box-guard tty
-  end
-
-  VM->>Start: export HEAD as Git bundle (bytes counted)
-  Start->>Repo: git-quarantine-pull.sh (hooks off, fsck) to refs/sandboxes/name
-  Start->>VM: delete box (only after complete bundle on Mac)
-  User->>Repo: review refs/sandboxes/name before checkout
-```
+![One agent session, start to finished work (sequence level, proposed, not built)](0001-diagrams/05-session-sequence.svg)
 
 Not shown: the `omp auth-broker` login refresh loop, the failed-export keep path (shown in the lifecycle diagram below), and v0.2 package downloads.
 

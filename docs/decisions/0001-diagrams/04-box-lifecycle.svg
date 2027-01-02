@@ -1,142 +1,38 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1160 470" width="1160" height="470" role="img" aria-labelledby="d5-title d5-desc">
-  <title id="d5-title">Box lifecycle, kept or deleted (state level, proposed, not built)</title>
-  <desc id="d5-desc">State diagram showing the lifecycle of an agent box: Running, Checking, CommitPrompt, CommitShell, Exporting, BundleSaved, Kept (on crash, terminal close, export failure, or oversized bundle), and Deleted (on user destroy or after a complete bundle is written on the Mac).</desc>
-
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 540" width="1600" height="540" role="img" aria-labelledby="title desc">
+  <title id="title">Box lifecycle, kept or deleted (state level, proposed, not built)</title>
+  <desc id="desc">A session proceeds through checking and export, with a commit shell for recovery. Failure keeps the box; an explicit destroy choice or a saved bundle deletes it.</desc>
   <defs>
-    <style>
-      .sans { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; }
-      .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
-      .title { font-size: 18px; font-weight: 700; fill: #0f172a; }
-      .subtitle { font-size: 12px; fill: #475569; }
-      .node-title { font-size: 13.5px; font-weight: 700; fill: #0f172a; }
-      .node-sub { font-size: 11px; fill: #334155; }
-      .edge-label { font-size: 11px; font-weight: 700; fill: #0f172a; }
-      .edge-sub { font-size: 10.5px; fill: #334155; }
-      .badge-text { font-size: 10.5px; font-weight: 700; }
-      .footer { font-size: 11px; fill: #475569; }
-    </style>
-    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
-      <path d="M 0 1.5 L 10 5 L 0 8.5 z" fill="#1e293b"/>
-    </marker>
-    <marker id="arrow-amber" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
-      <path d="M 0 1.5 L 10 5 L 0 8.5 z" fill="#b45309"/>
-    </marker>
-    <marker id="arrow-red" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
-      <path d="M 0 1.5 L 10 5 L 0 8.5 z" fill="#dc2626"/>
-    </marker>
+    <marker id="dark" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 1 L10 5 L0 9z" fill="#334155"/></marker>
+    <marker id="amber" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 1 L10 5 L0 9z" fill="#B45309"/></marker>
+    <marker id="red" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 1 L10 5 L0 9z" fill="#DC2626"/></marker>
+    <style>text{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif}.title{font-size:18px;font-weight:700;fill:#0F172A}.sub{font-size:12.5px;fill:#475569}.node{font-size:14px;font-weight:700;fill:#0F172A}.small{font-size:12px;fill:#475569}.edge{font-size:12px;fill:#334155}.footer{font-size:11.5px;fill:#475569}</style>
   </defs>
-
-  <!-- Opaque card background for light & dark GitHub themes -->
-  <rect x="0" y="0" width="1160" height="470" rx="12" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5"/>
-
-  <!-- Header -->
-  <text x="24" y="34" class="sans title">Box lifecycle, kept or deleted (state level, proposed)</text>
-  <rect x="935" y="14" width="200" height="28" rx="6" fill="#fef3c7" stroke="#d97706" stroke-width="1.5"/>
-  <text x="1035" y="32" text-anchor="middle" class="sans badge-text" fill="#92400e">PROPOSED — NOT BUILT YET</text>
-  <text x="24" y="54" class="sans subtitle">Every path either keeps the box safely stopped on the Mac or deletes it only after a complete bundle or user choice.</text>
-
-  <!-- Start dot -->
-  <circle cx="44" cy="126" r="8" fill="#0f172a"/>
-  <line x1="52" y1="126" x2="104" y2="126" stroke="#1e293b" stroke-width="2" marker-end="url(#arrow)"/>
-  <text x="78" y="116" text-anchor="middle" class="sans edge-sub">launch</text>
-
-  <!-- STATE 1: Running -->
-  <rect x="108" y="94" width="150" height="64" rx="8" fill="#eff6ff" stroke="#2563eb" stroke-width="1.75"/>
-  <text x="183" y="121" text-anchor="middle" class="sans node-title" fill="#1e40af">Running</text>
-  <text x="183" y="140" text-anchor="middle" class="sans node-sub">Agent active in VM</text>
-
-  <!-- Arrow: Running -> Checking -->
-  <line x1="258" y1="126" x2="362" y2="126" stroke="#1e293b" stroke-width="2" marker-end="url(#arrow)"/>
-  <text x="310" y="116" text-anchor="middle" class="sans edge-label">agent exits</text>
-  <text x="310" y="142" text-anchor="middle" class="sans edge-sub">or hits rate limit</text>
-
-  <!-- STATE 2: Checking -->
-  <rect x="366" y="94" width="176" height="64" rx="8" fill="#ffffff" stroke="#475569" stroke-width="1.75"/>
-  <text x="454" y="121" text-anchor="middle" class="sans node-title">Checking</text>
-  <text x="454" y="140" text-anchor="middle" class="sans node-sub">Bounded status &amp; branch count</text>
-
-  <!-- Arrow: Checking -> Exporting (clean) -->
-  <line x1="542" y1="126" x2="658" y2="126" stroke="#1e293b" stroke-width="2" marker-end="url(#arrow)"/>
-  <text x="600" y="116" text-anchor="middle" class="sans edge-label">clean tree</text>
-  <text x="600" y="142" text-anchor="middle" class="sans edge-sub">no other branches</text>
-
-  <!-- STATE 3: Exporting -->
-  <rect x="662" y="94" width="170" height="64" rx="8" fill="#ffffff" stroke="#475569" stroke-width="1.75"/>
-  <text x="747" y="121" text-anchor="middle" class="sans node-title">Exporting</text>
-  <text x="747" y="140" text-anchor="middle" class="sans node-sub">Stream HEAD bundle (counted)</text>
-
-  <!-- Arrow: Exporting -> BundleSaved -->
-  <line x1="832" y1="126" x2="948" y2="126" stroke="#1e293b" stroke-width="2" marker-end="url(#arrow)"/>
-  <text x="890" y="116" text-anchor="middle" class="sans edge-label">complete</text>
-  <text x="890" y="142" text-anchor="middle" class="sans edge-sub">HEAD bundle</text>
-
-  <!-- STATE 4: BundleSaved -->
-  <rect x="952" y="94" width="184" height="64" rx="8" fill="#f0fdf4" stroke="#16a34a" stroke-width="1.75"/>
-  <text x="1044" y="121" text-anchor="middle" class="sans node-title" fill="#166534">BundleSaved</text>
-  <text x="1044" y="140" text-anchor="middle" class="sans node-sub">Written on Mac (stays on fail)</text>
-
-  <!-- MIDDLE LANE: CommitPrompt -> CommitShell -> Exporting -->
-  <!-- Arrow: Checking -> CommitPrompt -->
-  <line x1="454" y1="158" x2="454" y2="232" stroke="#1e293b" stroke-width="2" marker-end="url(#arrow)"/>
-  <rect x="330" y="176" width="248" height="36" rx="5" fill="#ffffff" stroke="#cbd5e1" stroke-width="1"/>
-  <text x="454" y="191" text-anchor="middle" class="sans edge-label">uncommitted files, other-branch</text>
-  <text x="454" y="205" text-anchor="middle" class="sans edge-sub">commits, or unusable / timed-out answer</text>
-
-  <!-- STATE 5: CommitPrompt -->
-  <rect x="366" y="236" width="176" height="64" rx="8" fill="#fffbeb" stroke="#d97706" stroke-width="1.75"/>
-  <text x="454" y="263" text-anchor="middle" class="sans node-title" fill="#92400e">CommitPrompt</text>
-  <text x="454" y="282" text-anchor="middle" class="sans node-sub">Ask: commit shell or destroy?</text>
-
-  <!-- Arrow: CommitPrompt -> CommitShell -->
-  <line x1="542" y1="268" x2="658" y2="268" stroke="#1e293b" stroke-width="2" marker-end="url(#arrow)"/>
-  <text x="600" y="258" text-anchor="middle" class="sans edge-label">choose shell</text>
-  <text x="600" y="284" text-anchor="middle" class="sans edge-sub">behind box-guard tty</text>
-
-  <!-- STATE 6: CommitShell -->
-  <rect x="662" y="236" width="170" height="64" rx="8" fill="#eff6ff" stroke="#2563eb" stroke-width="1.75"/>
-  <text x="747" y="263" text-anchor="middle" class="sans node-title" fill="#1e40af">CommitShell</text>
-  <text x="747" y="282" text-anchor="middle" class="sans node-sub">Commit or merge in box</text>
-
-  <!-- Arrow: CommitShell -> Exporting -->
-  <line x1="747" y1="236" x2="747" y2="162" stroke="#1e293b" stroke-width="2" marker-end="url(#arrow)"/>
-  <text x="755" y="203" class="sans edge-label">exit shell</text>
-
-  <!-- BOTTOM RIGHT: DELETED -->
-  <rect x="952" y="346" width="184" height="72" rx="8" fill="#fef2f2" stroke="#dc2626" stroke-width="2"/>
-  <rect x="1008" y="354" width="72" height="18" rx="4" fill="#dc2626"/>
-  <text x="1044" y="367" text-anchor="middle" class="sans badge-text" fill="#ffffff">DELETED</text>
-  <text x="1044" y="391" text-anchor="middle" class="sans node-title" fill="#991b1b">Box removed</text>
-  <text x="1044" y="408" text-anchor="middle" class="sans node-sub">Only safe exit deletes</text>
-
-  <!-- Arrow: BundleSaved -> Deleted -->
-  <line x1="1044" y1="158" x2="1044" y2="342" stroke="#dc2626" stroke-width="2" marker-end="url(#arrow-red)"/>
-  <rect x="960" y="220" width="168" height="44" rx="5" fill="#ffffff" stroke="#fca5a5" stroke-width="1"/>
-  <text x="1044" y="238" text-anchor="middle" class="sans edge-label" fill="#991b1b">delete box after save</text>
-  <text x="1044" y="254" text-anchor="middle" class="sans edge-sub">bundle stays if import fails</text>
-
-  <!-- Arrow: CommitPrompt -> Deleted -->
-  <path d="M 454 300 L 454 382 L 948 382" fill="none" stroke="#dc2626" stroke-width="2" marker-end="url(#arrow-red)"/>
-  <rect x="618" y="364" width="194" height="30" rx="5" fill="#ffffff" stroke="#fca5a5" stroke-width="1"/>
-  <text x="715" y="383" text-anchor="middle" class="sans edge-label" fill="#991b1b">user chooses destroy box</text>
-
-  <!-- BOTTOM LEFT: KEPT -->
-  <rect x="88" y="346" width="286" height="72" rx="8" fill="#fffbeb" stroke="#b45309" stroke-width="2"/>
-  <rect x="195" y="354" width="72" height="18" rx="4" fill="#b45309"/>
-  <text x="231" y="367" text-anchor="middle" class="sans badge-text" fill="#ffffff">KEPT</text>
-  <text x="231" y="390" text-anchor="middle" class="sans node-title" fill="#92400e">Box stopped &amp; named on next start</text>
-  <text x="231" y="408" text-anchor="middle" class="sans node-sub">Kept on crash/close OR failed/oversized export</text>
-
-  <!-- Arrow: Running -> Kept -->
-  <line x1="183" y1="158" x2="183" y2="342" stroke="#b45309" stroke-width="2" marker-end="url(#arrow-amber)"/>
-  <rect x="46" y="220" width="212" height="44" rx="5" fill="#ffffff" stroke="#fcd34d" stroke-width="1"/>
-  <text x="152" y="238" text-anchor="middle" class="sans edge-label" fill="#92400e">terminal closes or</text>
-  <text x="152" y="254" text-anchor="middle" class="sans edge-label" fill="#92400e">start script crashes</text>
-
-  <!-- Arrow: Exporting -> Kept (clean path routed right of CommitShell, zero box overlap) -->
-  <path d="M 832 146 L 858 146 L 858 322 L 296 322 L 296 342" fill="none" stroke="#b45309" stroke-width="2" marker-end="url(#arrow-amber)"/>
-  <rect x="526" y="307" width="242" height="28" rx="5" fill="#fffbeb" stroke="#b45309" stroke-width="1.25"/>
-  <text x="647" y="325" text-anchor="middle" class="sans edge-label" fill="#92400e">export fails or bundle exceeds byte cap</text>
-
-  <!-- Footer -->
-  <text x="24" y="448" class="sans footer"><tspan font-weight="700" fill="#0f172a">Line grammar:</tspan> black arrow = normal transition · amber arrow = keep box · red arrow = delete box.  <tspan font-weight="700" fill="#0f172a">Not shown:</tspan> quarantine import steps inside temp repo, stashes &amp; ignored files (dropped).</text>
+  <rect width="1600" height="540" fill="#FFFFFF"/>
+  <text x="24" y="28" class="title">Box lifecycle, kept or deleted (state level)</text>
+  <text x="24" y="48" class="sub">Status: Proposed (not built) · A saved bundle or an explicit choice permits deletion.</text>
+  <path d="M945 150 V100 H70 V436 H160" fill="none" stroke="#B45309" stroke-width="2" marker-end="url(#amber)"/>
+  <text x="510" y="88" class="edge" fill="#B45309">export fails or exceeds byte cap</text>
+  <circle cx="105" cy="180" r="6" fill="#334155"/><path d="M111 180 H160" fill="none" stroke="#334155" stroke-width="1.5" marker-end="url(#dark)"/><text x="102" y="160" class="edge">launch</text>
+  <rect x="160" y="150" width="210" height="60" rx="6" fill="#FFFFFF" stroke="#334155" stroke-width="1.5"/><text x="176" y="184" class="node">Running</text>
+  <rect x="500" y="150" width="210" height="60" rx="6" fill="#FFFFFF" stroke="#334155" stroke-width="1.5"/><text x="516" y="184" class="node">Checking</text>
+  <rect x="840" y="150" width="210" height="60" rx="6" fill="#FFFFFF" stroke="#334155" stroke-width="1.5"/><text x="856" y="184" class="node">Exporting</text>
+  <rect x="1180" y="150" width="240" height="60" rx="6" fill="#FFFFFF" stroke="#334155" stroke-width="1.5"/><text x="1196" y="176" class="node">Bundle Saved</text><text x="1196" y="195" class="small">Bundle stays if import fails</text>
+  <path d="M370 180 H500" fill="none" stroke="#334155" stroke-width="1.5" marker-end="url(#dark)"/>
+  <path d="M710 180 H840" fill="none" stroke="#334155" stroke-width="1.5" marker-end="url(#dark)"/>
+  <path d="M1050 180 H1180" fill="none" stroke="#334155" stroke-width="1.5" marker-end="url(#dark)"/>
+  <text x="435" y="145" text-anchor="middle" class="edge">agent exits / rate limit</text><text x="775" y="145" text-anchor="middle" class="edge">clean tree, HEAD only</text><text x="1115" y="145" text-anchor="middle" class="edge">bundle complete</text>
+  <rect x="500" y="290" width="210" height="60" rx="6" fill="#FFFFFF" stroke="#334155" stroke-width="1.5"/><text x="516" y="324" class="node">Commit Prompt</text>
+  <rect x="840" y="290" width="210" height="60" rx="6" fill="#FFFFFF" stroke="#334155" stroke-width="1.5"/><text x="856" y="324" class="node">Commit Shell</text>
+  <path d="M605 210 V290" fill="none" stroke="#334155" stroke-width="1.5" marker-end="url(#dark)"/>
+  <path d="M710 320 H840" fill="none" stroke="#334155" stroke-width="1.5" marker-end="url(#dark)"/>
+  <path d="M945 290 V210" fill="none" stroke="#334155" stroke-width="1.5" marker-end="url(#dark)"/>
+  <text x="625" y="250" class="edge">dirty tree / other branch / timeout</text><text x="775" y="301" text-anchor="middle" class="edge">choose shell</text><text x="965" y="250" class="edge">exit shell</text>
+  <rect x="160" y="406" width="240" height="60" rx="6" fill="#FFFBEB" stroke="#B45309" stroke-width="2"/><text x="176" y="431" class="node">Kept</text><text x="176" y="450" class="small">Stopped &amp; named on next start</text>
+  <rect x="1180" y="406" width="240" height="60" rx="6" fill="#FEF2F2" stroke="#B91C1C" stroke-width="2"/><text x="1196" y="431" class="node">Deleted</text><text x="1196" y="450" class="small">Box removed</text>
+  <path d="M265 210 V406" fill="none" stroke="#B45309" stroke-width="2" marker-end="url(#amber)"/><text x="285" y="270" class="edge">terminal closes or script crashes</text>
+  <path d="M605 350 V436 H1180" fill="none" stroke="#DC2626" stroke-width="2" marker-end="url(#red)"/>
+  <path d="M1300 210 V406" fill="none" stroke="#DC2626" stroke-width="2" marker-end="url(#red)"/>
+  <text x="625" y="395" class="edge">user chooses destroy</text><text x="1320" y="300" class="edge">auto-delete box</text>
+  <text x="24" y="508" class="footer">Line grammar: black arrow = normal flow · amber arrow = keep box · red arrow = delete box.</text>
+  <text x="24" y="526" class="footer">Not shown: quarantine import steps inside temp repo, stashes and ignored files (dropped).</text>
 </svg>
