@@ -19,7 +19,12 @@ export function updateActiveToc() {
   const sideSticky = side && getComputedStyle(side).position === 'sticky';
   const selector = sideSticky ? '#keys .group h2[id]' : '#keys .group h2[id], #grammar:not([hidden]), #week-panel';
   const targets = [...document.querySelectorAll(selector)];
-  if (!targets.length) return;
+  if (!targets.length) {
+    for (const a of document.querySelectorAll<HTMLElement>('.toc-list a[data-jump]')) {
+      a.removeAttribute('aria-current');
+    }
+    return;
+  }
   let current = targets[0]!.id;
   for (const node of targets) {
     if (node.getBoundingClientRect().top <= offset) current = node.id;

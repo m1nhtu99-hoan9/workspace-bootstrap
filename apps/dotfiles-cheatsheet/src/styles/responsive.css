@@ -28,7 +28,7 @@
   .sheet-nvim td.k { grid-column: 2; grid-row: 1 / span 2; width: auto; }
   .sheet-nvim td.vs { grid-column: 3; grid-row: 1 / span 2; width: auto; }
   .sheet-nvim td.note { grid-column: 1; grid-row: 2; font-size: var(--text-meta); }
-  .sheet-nvim td.note:empty { display: none; }
+  .sheet-nvim td.note:empty, .sheet-nvim td.note.is-empty { display: none; }
   .sheet-nvim tr.is-open { background: var(--color-paper-2); border-bottom-color: transparent; }
   .sheet-nvim tbody tr.story-row { display: block; padding: 0 0 var(--space-sm); background: var(--color-paper-2); }
   .sheet-nvim .story-row > td { display: block; padding: 0; }
@@ -59,7 +59,7 @@
   .sheet-extra td.rem { grid-column: 1 / -1; grid-row: 2; font-size: var(--text-ui); }
   .sheet-extra td.rem:not(:empty)::before { content: "Remember: "; font-style: normal; font-weight: 600; color: var(--color-muted); }
   .sheet-extra td.note { grid-column: 1 / -1; grid-row: 3; font-size: var(--text-ui); }
-  .sheet-extra td.note:empty { display: none; }
+  .sheet-extra td.note:empty, .sheet-extra td.note.is-empty { display: none; }
   .sheet-extra tr.is-open { background: var(--color-paper-2); border-bottom-color: transparent; }
   .sheet-extra tbody tr.story-row { display: block; padding: 0 0 var(--space-sm); background: var(--color-paper-2); }
   .sheet-extra .story-row > td { display: block; padding: 0; }
@@ -129,7 +129,7 @@
   td.vs:not(:empty)::before { content: "VS Code: "; color: var(--color-muted); }
   td.vs.blank { display: none; }
   td.rem:not(:empty)::before { content: "Remember: "; font-style: normal; font-weight: 600; color: var(--color-muted); }
-  td.note:empty { display: none; }
+  td.note:empty, td.note.is-empty { display: none; }
   tr.is-open { border-bottom-color: transparent; background: var(--color-paper-2); }
   tbody tr.story-row { display: block; padding: 0 0 var(--space-md); background: var(--color-paper-2); }
   .story-row > td { padding: 0; }

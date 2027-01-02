@@ -37,6 +37,7 @@
     const [before = '', rest = ''] = r.note.split(r.link.text);
     return { before, rest, link: r.link };
   });
+  let hasNote = $derived(Boolean(r.line || linkParts || r.note || r.undo || r.untested));
 </script>
 
 <tr
@@ -73,12 +74,12 @@
 
     {#if !open && story && hit.plainWord}
       <p class="story-hit">
-        <b>In its story: </b><RichText text={snippet(story.plain, hit.plainWord)} {words} />
+        <b>In its story:</b>{' '}<RichText text={snippet(story.plain, hit.plainWord)} {words} />
       </p>
     {/if}
     {#if !open && story?.untested && hit.untestedWord}
       <p class="story-hit">
-        <b>In its story: </b><span class="untested-label">Untested</span><RichText text={snippet(story.untested, hit.untestedWord)} {words} />
+        <b>In its story:</b>{' '}<span class="untested-label">Untested</span><RichText text={snippet(story.untested, hit.untestedWord)} {words} />
       </p>
     {/if}
   </th>
@@ -103,27 +104,29 @@
     </td>
   {/if}
 
-  <td class="note">
-    {#if r.line}
-      <Highlight text={r.line} {words} />
-      <p class="undo-note"><span class="none"></span></p>
-    {:else if linkParts}
-      <Highlight text={linkParts.before} {words} /><a
-        class="note-link"
-        href="#sheet={linkParts.link.sheet}"
-        data-switch-sheet={linkParts.link.sheet}
-      ><Highlight text={linkParts.link.text} {words} /></a><Highlight text={linkParts.rest} {words} />
-    {:else if r.note}
-      <Highlight text={r.note} {words} />
-    {/if}
+  <td class={hasNote ? 'note' : 'note is-empty'}>
+    {#if hasNote}
+      {#if r.line}
+        <Highlight text={r.line} {words} />
+        <p class="undo-note"><span class="none"></span></p>
+      {:else if linkParts}
+        <Highlight text={linkParts.before} {words} /><a
+          class="note-link"
+          href="#sheet={linkParts.link.sheet}"
+          data-switch-sheet={linkParts.link.sheet}
+        ><Highlight text={linkParts.link.text} {words} /></a><Highlight text={linkParts.rest} {words} />
+      {:else if r.note}
+        <Highlight text={r.note} {words} />
+      {/if}
 
-    {#if r.undo && !r.line}
-      <p class="undo-note"><Highlight text={r.undo} {words} /></p>
-    {/if}
-    {#if r.untested}
-      <p class="untested-note">
-        <span class="untested-label">Untested</span><Highlight text={r.untested} {words} />
-      </p>
+      {#if r.undo && !r.line}
+        <p class="undo-note"><Highlight text={r.undo} {words} /></p>
+      {/if}
+      {#if r.untested}
+        <p class="untested-note">
+          <span class="untested-label">Untested</span><Highlight text={r.untested} {words} />
+        </p>
+      {/if}
     {/if}
   </td>
 </tr>
