@@ -1,0 +1,229 @@
+import codecs
+import errno
+import fcntl
+import http.client
+import json
+import os
+import select
+import selectors
+import signal
+import socket
+import socketserver
+import struct
+import subprocess
+import sys
+import termios
+import threading
+import time
+import tty
+from contextlib import suppress
+
+
+def forward(source, destination):
+    try:
+        while data := source.recv(65536):
+            destination.sendall(data)
+        destination.shutdown(socket.SHUT_WR)
+    except OSError:
+        # Either side can hang up before the other side finishes writing.
+        pass
+
+
+class Relay(socketserver.BaseRequestHandler):
+    def handle(self):
+        with socket.socket(socket.AF_UNIX) as door:
+            try:
+                door.connect("/run/door.sock")
+            except OSError:
+                return
+            back = threading.Thread(target=forward, args=(door, self.request))
+            back.start()
+            forward(self.request, door)
+            back.join()
+
+
+class RelayServer(socketserver.ThreadingTCPServer):
+    daemon_threads = True
+    request_queue_size = 32
+
+    def handle_error(self, request, address):
+        pass
+
+
+def terminal_chunks(chunks):
+    decode = codecs.getincrementaldecoder("utf-8")(errors="replace")
+    escape, control = "", False
+    for data in chunks:
+        output = []
+        for char in decode.decode(data):
+            if control:
+                if char in "\a\x9c" or (escape and char == "\\"):
+                    control, escape = False, ""
+                else:
+                    escape = "\x1b" if char == "\x1b" else ""
+            elif char == "\x1b":
+                escape = "\x1b"
+            elif char in "\x90\x98\x9d\x9e\x9f" or (escape == "\x1b" and char in "]PX^_"):
+                control, escape = True, ""
+            elif escape and " " <= char <= "/":
+                escape = escape + char if escape == "\x1b" and char in "()*+" else "\x1b "
+            elif escape and "0" <= char <= "~":
+                # Keep common display controls, not unknown escape sequences.
+                if ((escape == "\x1b" and char in "[78DEHMc=>")
+                        or escape in ("\x1b(", "\x1b)", "\x1b*", "\x1b+")):
+                    output.append(escape + char)
+                escape = ""
+            else:
+                if not "\x80" <= char <= "\x9f":
+                    output.append(char)
+                escape = ""
+        if output:
+            yield "".join(output).encode()
+
+
+def write_all(fd, data):
+    pending = memoryview(data)
+    while pending:
+        try:
+            pending = pending[os.write(fd, pending):]
+        except BlockingIOError:
+            select.select([], [fd], [])
+
+
+def terminal_state():
+    with suppress(OSError, termios.error):
+        if os.isatty(0):
+            return termios.tcgetattr(0), [fcntl.fcntl(fd, fcntl.F_GETFL) for fd in (0, 1, 2)]
+    return None
+
+
+def restore_terminal(state):
+    if state is None:
+        return
+    mode, flags = state
+    for fd, flag in enumerate(flags):
+        with suppress(OSError):
+            fcntl.fcntl(fd, fcntl.F_SETFL, flag)
+    with suppress(OSError, termios.error):
+        termios.tcsetattr(0, termios.TCSAFLUSH, mode)
+        if os.isatty(1):
+            write_all(1, b"\x1b[?1000;1002;1003;1004;1005;1006;1015;1016;1049;2004l\x1b[?25h\x1b[0m")
+
+
+def terminal_size():
+    rows, cols, _, _ = struct.unpack("HHHH", fcntl.ioctl(0, termios.TIOCGWINSZ, bytes(8)))
+    return str(rows), str(cols)
+
+
+def attach(prefix, name, argv, link, expiry, expired, disconnected):
+    interactive = os.isatty(0)
+    command = [*prefix, name, *argv]
+    previous = signal.getsignal(signal.SIGWINCH)
+    def resize(*_):
+        with suppress(OSError, subprocess.TimeoutExpired):
+            rows, cols = terminal_size()
+            subprocess.run(["container", "exec", "-u", "agent", name, "sh", "-ec",
+                            'IFS= read -r tty < /tmp/agent-box-tty; stty -F "$tty" rows "$1" cols "$2"', "sh", rows, cols],
+                           stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=2)
+
+    if interactive:
+        tty.setraw(0, termios.TCSANOW)
+        command = [*prefix, "-t", name, "sh", "-ec",
+                   'tty > /tmp/agent-box-tty; if [ "$1" -gt 0 ] && [ "$2" -gt 0 ]; then stty rows "$1" cols "$2"; fi; shift 2; exec "$@"',
+                   "sh", *terminal_size(), *argv]
+        signal.signal(signal.SIGWINCH, resize)
+    try:
+        with subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT) as agent, selectors.DefaultSelector() as poll:
+            poll.register(link, selectors.EVENT_READ)
+            poll.register(expiry, selectors.EVENT_READ)
+            poll.register(agent.stdout, selectors.EVENT_READ)
+
+            def chunks():
+                while True:
+                    ready = {key.fileobj for key, _ in poll.select()}
+                    if expiry in ready:
+                        if os.read(expiry, 1):
+                            raise expired
+                        poll.unregister(expiry)
+                    if link in ready:
+                        raise disconnected
+                    if not (data := os.read(agent.stdout.fileno(), 65536)):
+                        return
+                    yield data
+
+            try:
+                for chunk in terminal_chunks(chunks()):
+                    write_all(1, chunk)
+            except (KeyboardInterrupt, OSError, RuntimeError) as error:
+                agent.terminate()
+                try:
+                    agent.wait(2)
+                except subprocess.TimeoutExpired:
+                    agent.kill()
+                if isinstance(error, OSError) and error.errno in (errno.EIO, errno.EPIPE):
+                    return 130
+                raise
+            return agent.wait()
+    finally:
+        if interactive:
+            signal.signal(signal.SIGWINCH, previous)
+
+
+def save(start):
+    """In the box: commit what is left over, then report what a bundle of HEAD since `start` would not bring back."""
+    git = ["git", "-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=false"]
+
+    def run(*args):
+        return subprocess.run([*git, *args], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, errors="surrogateescape")
+
+    def output(*args):
+        return subprocess.check_output([*git, *args], text=True, errors="surrogateescape")
+
+    def report(kind, items):
+        left.extend(f"{kind}: {item}" for item in items[:10])
+        if len(items) > 10:
+            left.append(f"{kind}: and {len(items) - 10} more")
+
+    left = []
+    done = run("add", "-A")
+    if not done.returncode and run("diff", "--cached", "--quiet").returncode:
+        done = run("commit", "-qm", "Save agent-box work")
+    if done.returncode:
+        report("uncommitted files, Git could not save them", [done.stderr.strip().replace("\n", "; ")[:300]])
+    head = output("rev-parse", "HEAD").strip()
+    new = bool(output("rev-list", "-n1", "HEAD", f"^{start}"))
+    # The reflog too: a commit made on a detached HEAD or on a deleted branch has no other holder.
+    report("commit outside HEAD", output("log", "--all", "--reflog", "--source", "--format=%h on %S: %s",
+                                         "--not", "HEAD", start, "--").splitlines())
+    report("extra worktree", [line[9:] for line in output("worktree", "list", "--porcelain").splitlines() if line.startswith("worktree ")][1:])
+    links = [entry.split("\t", 1)[1] for entry in output("ls-files", "-s", "-z").split("\0") if entry.startswith("160000 ")]
+    report("nested repository or submodule folder", [path for path in links if os.path.isdir(path) and os.listdir(path)])
+    report("ignored", output("ls-files", "-z", "--others", "--ignored", "--exclude-standard", "--directory",
+                             "--no-empty-directory").split("\0")[:-1])
+    print(json.dumps({"head": head, "new": new, "left": left}))
+
+
+def check_user(test):
+    status = dict(line.split(":", 1) for line in open("/proc/self/status") if ":" in line)
+    fields = ["CapInh", "CapPrm", "CapEff", "CapAmb"] + ([] if test else ["CapBnd"])
+    if not os.getuid() or any(int(status[field], 16) for field in fields):
+        return 1
+    for _ in range(20):
+        conn = http.client.HTTPConnection("127.0.0.1", 8080, timeout=1)
+        try:
+            conn.request("GET", "/")
+            return 0 if conn.getresponse().status == 501 else 1
+        except OSError:
+            time.sleep(0.05)
+        finally:
+            conn.close()
+    return 1
+
+
+if __name__ == "__main__":
+    if sys.argv[1:] == ["--check", "test"] or sys.argv[1:] == ["--check", "production"]:
+        sys.exit(check_user(sys.argv[2] == "test"))
+    if sys.argv[1:2] == ["--save"]:
+        sys.exit(save(sys.argv[2]))
+    with RelayServer(("127.0.0.1", 8080), Relay) as relay:
+        relay.serve_forever()

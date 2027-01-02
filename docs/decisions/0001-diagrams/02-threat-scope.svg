@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1400 200" width="1400" height="200" role="img" aria-labelledby="title desc">
+  <title id="title">Escalation ladder (threat-scope level, proposed, not built)</title>
+  <desc id="desc">The proposed VM boundary blocks escalation from box root to Mac user. Escalation to box root and beyond Mac user is outside scope.</desc>
+  <defs>
+    <marker id="grey" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 1 L10 5 L0 9z" fill="#64748B"/></marker>
+    <marker id="red" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 1 L10 5 L0 9z" fill="#DC2626"/></marker>
+    <style>text{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif}.title{font-size:18px;font-weight:700;fill:#0F172A}.sub{font-size:12.5px;fill:#475569}.node{font-size:14px;font-weight:700;fill:#0F172A}.muted{fill:#475569}.label{font-size:11.5px;fill:#475569}.footer{font-size:11.5px;fill:#475569}</style>
+  </defs>
+  <rect width="1400" height="200" fill="#FFFFFF"/>
+  <text x="24" y="27" class="title">Escalation ladder (threat-scope level)</text>
+  <text x="24" y="47" class="sub">Status: Proposed (not built) · The VM boundary separates the box from the Mac user.</text>
+  <rect x="24" y="91" width="175" height="46" rx="6" fill="#F1F5F9"/><text x="40" y="119" class="node muted">Box user</text>
+  <rect x="375" y="91" width="175" height="46" rx="6" fill="#FDF2F2" stroke="#334155" stroke-width="1.5"/><text x="391" y="119" class="node">Box root</text>
+  <rect x="850" y="91" width="175" height="46" rx="6" fill="#F2F7FD" stroke="#334155" stroke-width="1.5"/><text x="866" y="119" class="node">Mac user</text>
+  <rect x="1201" y="91" width="175" height="46" rx="6" fill="#F1F5F9"/><text x="1217" y="119" class="node muted">macOS admin</text>
+  <path d="M199 114 H375" fill="none" stroke="#64748B" stroke-width="1.5" marker-end="url(#grey)"/>
+  <path d="M1025 114 H1201" fill="none" stroke="#64748B" stroke-width="1.5" marker-end="url(#grey)"/>
+  <text x="287" y="85" text-anchor="middle" class="label">out of scope · root assumed</text>
+  <text x="1113" y="85" text-anchor="middle" class="label">out of scope · past Mac user</text>
+  <path d="M700 91 V135" fill="none" stroke="#DC2626" stroke-width="1.5" stroke-dasharray="5 4"/>
+  <path d="M550 114 H850" fill="none" stroke="#DC2626" stroke-width="2.5" marker-end="url(#red)"/>
+  <text x="700" y="78" text-anchor="middle" font-size="12" font-weight="700" fill="#DC2626">IN SCOPE: BLOCKED BY VM BOUNDARY</text>
+  <text x="700" y="151" text-anchor="middle" class="label">4 filtered openings · no shared folder</text>
+  <text x="24" y="179" class="footer">Line grammar: solid arrow = privilege escalation step · dashed red line = VM boundary.</text>
+  <text x="24" y="195" class="footer">Not shown: attacker goals and v0.1 gaps (table below), exact crate versions, v0.2 package rules.</text>
+</svg>

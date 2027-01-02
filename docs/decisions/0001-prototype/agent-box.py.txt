@@ -1,0 +1,620 @@
+#!/usr/bin/python3 -I
+from __future__ import annotations
+
+import argparse
+import fcntl
+import hashlib
+import http.client
+import http.server
+import json
+import os
+import pwd
+import re
+import resource
+import runpy
+import selectors
+import signal
+import socket
+import socketserver
+import ssl
+import stat
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+from contextlib import suppress
+from pathlib import Path
+
+IMAGE_DIR = Path(__file__).resolve().with_suffix("")
+RELAY = runpy.run_path(str(IMAGE_DIR / "relay.py"))
+IMAGE = "agent-box:" + hashlib.sha256(b"\0".join((IMAGE_DIR / file).read_bytes()
+                                               for file in ("Containerfile", "relay.py", "claude.json"))).hexdigest()[:16]
+WORK = "/home/agent/work"
+GUEST = ["container", "exec", "--user", "agent", "--env", "HOME=/home/agent"]
+NO_HOOKS = ["-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=false"]
+LIMIT = 256 << 20
+API_SECONDS = 600  # of silence from the provider
+VALUES = 1 << 20  # in one model request; parsing millions takes gigabytes
+PARSING = threading.Lock()
+SEAMS = ("AGENT_BOX_KEY_DIR", "AGENT_BOX_UPSTREAM", "AGENT_BOX_UPSTREAM_CA")
+RUN_FOLDERS = {".claude", ".github", ".circleci", ".gitlab"}  # both sets in lower case: a Mac's disk ignores case
+RUN_NAMES = {"agents.md", "claude.md", "package.json", "mise.toml", ".mise.toml", ".gitattributes", ".gitmodules", ".gitlab-ci.yml",
+             "jenkinsfile"}
+KEYS = Path(pwd.getpwuid(os.getuid()).pw_dir) / ".config/agent-box"
+PROXY = "http://127.0.0.1:8080"
+PLACEHOLDER = "agent-box-no-login"
+EXPIRED = "The API key expired or was rejected. Next: run agent-box key and start a new box"
+
+
+class Refused(RuntimeError):
+    pass
+
+
+def checked(what, next_step, *argv, **options):
+    options.setdefault("stdout", subprocess.PIPE)
+    options.setdefault("stderr", subprocess.DEVNULL)
+    if "input" not in options:
+        options.setdefault("stdin", subprocess.DEVNULL)
+    try:
+        result = subprocess.run(argv, timeout=options.pop("timeout", 90), **options)
+    except (OSError, subprocess.TimeoutExpired):
+        raise Refused(f"{what}. Next: {next_step}") from None
+    if result.returncode:
+        raise Refused(f"{what}. Next: {next_step}")
+    return result.stdout
+
+
+def key_settings(test):
+    if not test:
+        if any(name.startswith("AGENT_BOX_") for name in os.environ):
+            raise Refused("Test settings are not accepted. Next: unset the AGENT_BOX_ variables")
+        return KEYS, ("api.anthropic.com", 443), None
+    if not all(os.environ.get(name) for name in SEAMS):
+        raise Refused("Mock settings are incomplete. Next: set the fixture key folder, upstream and CA together")
+    folder, endpoint, ca = (os.environ[name] for name in SEAMS)
+    address = re.fullmatch(r"(localhost|127\.0\.0\.1):([0-9]{1,5})", endpoint)
+    folder = Path(folder).resolve()
+    if not address or not 0 < int(address[2]) < 65536:
+        raise Refused("Mock upstream is not on loopback. Next: use the local mock provider")
+    if (not folder.is_dir() or folder == KEYS.resolve() or KEYS.resolve() in folder.parents
+            or subprocess.run(["git", "-C", str(folder), "rev-parse", "--git-dir"], capture_output=True).returncode == 0):
+        raise Refused("Mock key folder is not disposable. Next: use a fixture folder outside the key store and Git working trees")
+    return folder, (address[1], int(address[2])), ca
+
+
+def key_value(raw, test):
+    key = raw.strip()
+    rule = rb"sk-ant-fake-[0-9a-f]{48}" if test else rb"sk-ant-[A-Za-z0-9_-]{16,512}"
+    if not re.fullmatch(rule, key) or (not test and key.startswith(b"sk-ant-fake-")):
+        raise Refused("API key is not valid for this entry point. Next: copy the correct API key")
+    return key
+
+
+def key_file(folder, name):
+    path = folder / name
+    if path.resolve().parent != folder or path.is_symlink() or (path.exists() and not path.is_file()):
+        raise Refused("Invalid key store file. Next: use regular files in the fixed key folder")
+    return path
+
+
+def private_folder(folder):
+    if not folder.is_dir() or folder.resolve() != folder or stat.S_IMODE(folder.stat().st_mode) != 0o700:
+        raise Refused("The key folder must be private. Next: use `agent-box key` with a regular key folder of mode 700")
+
+
+def need_age():
+    """Before any prompt: a shim without a global version fails with a message about something else."""
+    for tool in ("age", "age-plugin-se"):
+        checked(f"{tool} does not run", "give it a global version: `mise use -g age@1.4.0 github:remko/age-plugin-se@0.3.0`",
+                tool, "--version")
+
+
+def open_key(folder, test):
+    need_age()
+    if not test:
+        private_folder(folder)
+    identity, encrypted = (key_file(folder, name) for name in ("identity.txt", "key.age"))
+    key = checked("Could not decrypt the API key", "check the key store and allow Secure Enclave access",
+                  "age", "-d", "-i", str(identity), str(encrypted))
+    return key_value(key, test).decode("ascii")
+
+
+def store_key(folder, test):
+    need_age()
+    folder.mkdir(mode=0o700, parents=True, exist_ok=True)
+    if not test:
+        private_folder(folder)
+    identity = key_file(folder, "identity.txt")
+    paste, copy = ("pbpaste", "pbcopy") if test else ("/usr/bin/pbpaste", "/usr/bin/pbcopy")
+    secret = key_value(checked("Could not read the clipboard", "copy the API key and retry", paste), test)
+    if test:
+        recipients = re.findall(rb"\bage1[a-z0-9]+\b", identity.read_bytes())
+    else:
+        if not identity.exists():
+            handle = checked("Could not create a Secure Enclave identity", "check age-plugin-se and retry",
+                             "age-plugin-se", "keygen", "--access-control=any-biometry-or-passcode", "--recipient-type", "tag")
+            with os.fdopen(os.open(identity, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "wb") as out:
+                out.write(handle)
+        recipients = checked("Could not read the Secure Enclave recipient", "check the identity in the key folder",
+                             "age-plugin-se", "recipients", "--recipient-type", "tag", "-i", str(identity)).split()
+    if len(recipients) != 1 or not re.fullmatch(rb"age1[a-z0-9]+" if test else rb"age1tag1[a-z0-9]+", recipients[0]):
+        raise Refused("No unique key recipient. Next: check the age identity")
+    encrypted = key_file(folder, "key.age")
+    with tempfile.TemporaryDirectory(dir=folder) as scratch:
+        fresh = Path(scratch) / "key.age"
+        with os.fdopen(os.open(fresh, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "wb") as ciphertext:
+            checked("Could not encrypt the API key", "check age and the key folder", "age", "-r",
+                    recipients[0].decode("ascii"), input=secret, stdout=ciphertext)
+        checked("Could not clear the clipboard", "clear the clipboard and retry", copy, input=b"")
+        fresh.replace(encrypted)
+    say("Stored the encrypted API key.")
+    return 0
+
+
+def trust_context(ca):
+    trust = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+    if ca:
+        trust.load_verify_locations(cafile=ca)
+    else:
+        paths = ssl.get_default_verify_paths()
+        trust.load_verify_locations(cafile=paths.openssl_cafile, capath=paths.openssl_capath)
+    return trust
+
+
+def unique_fields(pairs):
+    result = dict(pairs)
+    if len(result) != len(pairs):
+        raise ValueError("duplicate JSON field")
+    return result
+
+
+def inline_request(body):
+    value = json.loads(body.decode("utf-8"), object_pairs_hook=unique_fields)
+    if not isinstance(value, dict) or not isinstance(value.get("tools", []), list):
+        return False
+    if any(not isinstance(tool, dict) or tool.get("type", "custom") != "custom" for tool in value.get("tools", [])):
+        return False
+    pending = [value]
+    while pending:
+        node = pending.pop()
+        if isinstance(node, dict):
+            if (node.get("mcp_servers") or node.get("type") in ("url", "web_fetch")
+                    or str(node.get("type", "")).startswith(("web_fetch_", "web_search_"))):
+                return False
+            pending.extend(node.values())
+        elif isinstance(node, list):
+            pending.extend(node)
+    return True
+
+
+class DoorServer(socketserver.ThreadingMixIn, socketserver.UnixStreamServer):
+    daemon_threads = True
+    slots = threading.BoundedSemaphore(12)
+
+    def process_request(self, request, address):
+        if not self.slots.acquire(blocking=False):
+            self.shutdown_request(request)
+            return
+        super().process_request(request, address)
+
+    def process_request_thread(self, request, address):
+        try:
+            super().process_request_thread(request, address)
+        finally:
+            self.slots.release()
+
+    def handle_error(self, request, address):
+        # The guest can close the connection while the response is streaming.
+        pass
+
+
+def door_handler(key, upstream, trust, test, on_expired):
+    class Door(http.server.BaseHTTPRequestHandler):
+        timeout = 30
+
+        def log_message(self, *args):
+            pass
+
+        def fault(self, code, message):
+            body = json.dumps({"type": "error", "error": {"type": "permission_error", "message": message}}).encode()
+            self.send_response(code)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def do_POST(self):
+            _, target, _ = self.requestline.split()
+            path = target.removesuffix("?beta=true")
+            if path not in ("/v1/messages", "/v1/messages/count_tokens"):
+                return self.fault(403, "Only the two model paths are allowed")
+            lengths = self.headers.get_all("Content-Length", [])
+            if self.headers.get_all("Transfer-Encoding") or len(lengths) != 1 or not re.fullmatch(r"[0-9]{1,8}", lengths[0]):
+                return self.fault(400, "Send one Content-Length and a JSON body")
+            size = int(lengths[0])
+            if size > 32 << 20:
+                return self.fault(413, "Model request exceeds 32 MiB")
+            body = self.rfile.read(size)
+            if sum(map(body.count, (b"{", b"[", b","))) > VALUES:
+                return self.fault(413, "Model request has too many values")
+            try:
+                with PARSING:
+                    allowed = len(body) == size and inline_request(body)
+            except (ValueError, RecursionError):
+                allowed = False
+            if not allowed:
+                return self.fault(400, "Send inline model input without server-side tools or URL sources")
+            api = http.client.HTTPSConnection(*upstream, context=trust, timeout=API_SECONDS)
+            if test:
+                api._create_connection = lambda _, timeout, source: socket.create_connection(("127.0.0.1", upstream[1]), timeout)
+            headers = {"x-api-key": key, "Content-Type": "application/json", "anthropic-version": "2023-06-01"}
+            if beta := self.headers.get_all("anthropic-beta"):
+                headers["anthropic-beta"] = ",".join(beta)
+            try:
+                try:
+                    api.request("POST", target, body, headers)
+                    answer = api.getresponse()
+                except socket.timeout:
+                    return self.fault(504, f"The model provider sent nothing for {API_SECONDS:g} seconds")
+                if answer.status == 401:
+                    if on_expired:
+                        on_expired()
+                    return self.fault(403, EXPIRED)
+                if 300 <= answer.status < 400:
+                    return self.fault(502, "The model provider sent a redirect")
+                self.send_response(answer.status)
+                for header in ("Content-Type", "Content-Length", "Content-Encoding", "retry-after", "x-should-retry", "request-id"):
+                    if value := answer.getheader(header):
+                        self.send_header(header, value)
+                self.end_headers()
+                while chunk := answer.read1(65536):
+                    self.wfile.write(chunk)
+            finally:
+                api.close()
+
+    return Door
+
+
+def start_door(sock, link, expired, settings, test, stop_on_expiry):
+    ready, report = os.pipe()
+    life, lifeline = os.pipe()  # only the supervisor holds the write end: it closes when the supervisor dies
+    pid = os.fork()
+    if pid == 0:
+        os.close(ready)
+        os.close(lifeline)
+        link.close()  # else the launcher never sees the supervisor die
+
+        def serve():
+            threading.Thread(target=lambda: os._exit(len(os.read(life, 1))), daemon=True).start()
+            folder, upstream, ca = settings
+            key = open_key(folder, test)
+            notify = (lambda: os.write(expired, b"!")) if stop_on_expiry else None
+            with DoorServer(str(sock), door_handler(key, upstream, trust_context(ca), test, notify)) as door:
+                sock.chmod(0o600)
+                os.write(report, b"+")
+                os.close(report)
+                door.serve_forever()
+            return 0
+
+        os._exit(report_error(serve))
+    os.close(report)
+    os.close(life)
+    try:
+        if os.read(ready, 1) == b"+":
+            return pid
+    finally:
+        os.close(ready)
+    os.waitpid(pid, 0)
+    raise Refused("Could not start the model door. Next: check the key store and TLS trust")
+
+
+def stop_door(pid):
+    with suppress(ProcessLookupError):
+        os.kill(pid, signal.SIGTERM)
+    os.waitpid(pid, 0)
+
+
+def prepare_image():
+    with (IMAGE_DIR / "Containerfile").open("rb") as recipe:
+        fcntl.flock(recipe, fcntl.LOCK_EX)
+        if subprocess.run(["container", "image", "inspect", IMAGE], stdin=subprocess.DEVNULL, capture_output=True).returncode == 0:
+            return
+        active = checked("Could not list containers", "start Apple container", "container", "list", "--all", "--quiet")
+        builder = b"buildkit" in active.splitlines()
+        try:
+            checked("Could not build the box image", "check `container system status` and the build output",
+                    "container", "build", "-t", IMAGE, str(IMAGE_DIR), timeout=600, stdout=sys.stderr, stderr=None)
+        finally:
+            if not builder:
+                for action in ("stop", "delete"):
+                    subprocess.run(["container", "builder", action], stdin=subprocess.DEVNULL, capture_output=True, timeout=30)
+
+
+def workspace():
+    top = checked("No Git working tree here", "run agent-box from a Git working tree",
+                  "git", "rev-parse", "--show-toplevel")
+    root = Path(os.fsdecode(top.rstrip(b"\n"))).resolve()
+    for home in {Path.home().resolve(), Path(pwd.getpwuid(os.getuid()).pw_dir).resolve()}:
+        if home == root or root in home.parents:
+            raise Refused("The workspace contains the home folder. Next: choose a smaller Git working tree")
+    return root
+
+
+def git_at(root):
+    return ["git", "-C", str(root), *NO_HOOKS]
+
+
+def load_workspace(root, name, wip, scratch):
+    git = git_at(root)
+    start = checked("Could not read HEAD", "make an initial commit", *git, "rev-parse", "--verify", "HEAD").strip().decode("ascii")
+    path = scratch / "in.bundle"
+    with path.open("wb") as bundle:
+        checked("Could not bundle HEAD", "check the Git working tree", *git, "bundle", "create", "-", "HEAD", stdout=bundle)
+    guest = [*GUEST, "-i", name]
+    with path.open("rb") as bundle:
+        checked("Could not import HEAD", "check the box image and free disk space", *guest, "sh", "-ec",
+                'cat >/tmp/in.bundle; git clone -q --no-tags /tmp/in.bundle "$1"; git -C "$1" remote remove origin; '
+                'git -C "$1" checkout -qb agent-box; rm /tmp/in.bundle',
+                "sh", WORK, stdin=bundle)
+    path.unlink()
+    diff = checked("Could not read working-tree changes", "check the Git working tree", *git, "diff", "--no-ext-diff",
+                   "--no-textconv", "--binary" if wip else "--name-only", "-z", start, "--")
+    if diff and wip:
+        checked("Could not apply --wip", "commit the changes and retry", *guest, "git", "-C", WORK, "apply", input=diff)
+    elif diff:
+        say(f"{diff.count(bytes(1))} changed tracked files are not in the box. Use --wip to include them.")
+    untracked = checked("Could not list untracked files", "check the Git working tree", *git, "ls-files", "-z", "--others",
+                        "--exclude-standard")
+    if untracked:
+        say(f"{untracked.count(bytes(1))} untracked files are not in the box. To take them along, `git add` them and use --wip.")
+    hooks = subprocess.run(["git", "-C", str(root), "config", "--get", "core.hooksPath"], capture_output=True).stdout.rstrip(b"\n")
+    return start, os.fsencode(os.path.relpath(root / os.fsdecode(hooks), root)) if hooks else b".git/hooks"
+
+
+def receive_bundle(name, path, start):
+    with path.open("wb") as output, subprocess.Popen(
+        [*GUEST, name, "git", "-C", WORK, "bundle", "create", "-", "HEAD", f"^{start}"],
+        stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+    ) as proc, selectors.DefaultSelector() as poll:
+        poll.register(proc.stdout, selectors.EVENT_READ)
+        deadline, size = time.monotonic() + 90, 0
+        try:
+            while poll.select(max(0, deadline - time.monotonic())) and time.monotonic() < deadline:
+                if not (chunk := os.read(proc.stdout.fileno(), 65536)):
+                    if proc.wait(max(0, deadline - time.monotonic())) == 0:
+                        return
+                    break
+                size += len(chunk)
+                if size > LIMIT:
+                    break
+                output.write(chunk)
+        finally:
+            if proc.poll() is None:
+                proc.kill()
+    raise ValueError("bundle export failed")
+
+
+def hand_back(root, name, start, scratch):
+    bundle, git = scratch / "out.bundle", git_at(root)
+    ref = f"refs/agent-box/{name}"
+    next_step = "recover the work from the retained box"
+    saved = json.loads(checked("Could not save the work in the box", next_step,
+                               *GUEST, "-w", WORK, name, "python3", "-I", "/relay.py", "--save", start))
+    oid = saved["head"]
+    if not re.fullmatch(r"[0-9a-f]{40}(?:[0-9a-f]{24})?", oid):
+        raise ValueError("the box has no readable HEAD")
+    if saved["new"]:  # without new commits there is no bundle to make: HEAD is already here
+        receive_bundle(name, bundle, start)
+        head = checked("Could not read the returned bundle", next_step, *git, "bundle", "list-heads", str(bundle), "HEAD")
+        if head != f"{oid} HEAD\n".encode():
+            raise ValueError("the bundle does not hold HEAD")
+        checked("Git refused the returned objects", next_step, *git, "-c", "transfer.fsckObjects=true", "-c", "protocol.allow=never",
+                "-c", "protocol.file.allow=always", "fetch", "--no-tags", "--no-prune", "--no-prune-tags", "--no-write-fetch-head",
+                "--no-auto-maintenance", "--no-recurse-submodules", "--refmap=", str(bundle), "HEAD")
+    changed = checked("Could not list returned files", next_step, *git, "diff", "--no-ext-diff", "--no-textconv", "--no-renames",
+                      "--name-only", "-z", start, oid, "--")
+    checked("Could not create the review ref", next_step, *git, "update-ref", ref, oid, "")
+    return ref, changed, saved["left"]
+
+
+def shown(text):
+    """Names and messages from the box, unable to steer the terminal."""
+    return "".join(c if c.isprintable() else ascii(c)[1:-1] for c in text)
+
+
+def way_out(name):
+    """The one command that gets the files out of a running and of a stopped box."""
+    return f"Next: container export -o {name}.tar {name}"
+
+
+def stop_box(name):
+    """A kept box must hold no memory. `container export` reads a stopped box too."""
+    report_error(checked, f"Could not stop the box {name}", f"run `container stop {name}`", "container", "stop", name)
+
+
+def tell(message, name, test):
+    """Say it, and leave it in a file when the terminal may no longer show it."""
+    if not say(f"agent-box: {message}", 2) or not os.isatty(2):
+        folder = (Path.home() if test else KEYS.parents[1]) / ".local/state/agent-box"
+        folder.mkdir(mode=0o700, parents=True, exist_ok=True)
+        with os.fdopen(os.open(folder / f"{name}.recovery", os.O_WRONLY | os.O_CREAT | os.O_TRUNC | os.O_NOFOLLOW, 0o600), "w") as note:
+            note.write(message + "\n")
+
+
+def show_review(start, hooks, ref, changed):
+    folder = os.fsdecode(hooks).casefold()
+    marked, others = [], []
+    for name in map(os.fsdecode, filter(None, changed.split(b"\0"))):
+        low = name.casefold()
+        runs = (low.split("/", 1)[0] in RUN_FOLDERS or low.rsplit("/", 1)[-1] in RUN_NAMES
+                or low == folder or low.startswith(folder + "/"))
+        (marked if runs else others).append(shown(name))
+    say("Review before running:")
+    for name in marked:  # never cut
+        say("  - " + name)
+    if others:
+        say("Also returned:\n" + "\n".join("    " + name for name in others[:50]))
+    if len(others) > 50:
+        say(f"    ... {len(others) - 50} more, {len(marked) + len(others)} files in all: git diff --name-only {start} {ref}")
+    say(f"Review the work: git diff {start} {ref}")
+
+
+def check_guards(name, sock, test):
+    fix = "check the Apple container version and retry"
+    checked("The network guard did not leave only loopback", fix, *GUEST, name, "python3", "-c",
+            'import glob,socket,sys; sys.exit([n for _,n in socket.if_nameindex()] != ["lo"] or '
+            'any(open(p).read().startswith("virtio:d00000001") for p in glob.glob("/sys/bus/virtio/devices/*/modalias")))')
+    checks = checked("Could not inspect the socket mount guard", fix, "container", "inspect", name)
+    try:
+        mounts = json.loads(checks)[0]["configuration"]["mounts"]
+        verified = [(Path(item["source"]).resolve(), item["destination"]) for item in mounts] == [(sock.resolve(), "/run/door.sock")]
+    except (ValueError, KeyError, TypeError, IndexError):
+        verified = False
+    if not verified:
+        raise Refused(f"The box has unexpected mounts. Next: {fix}")
+    checked("The guest user or its model socket is not ready", fix, *GUEST, name, "python3", "/relay.py", "--check",
+            "test" if test else "production")
+
+
+def supervise(link, expired, root, args, name, settings, test):
+    started, keep, door, done = False, False, None, ""
+    with link, tempfile.TemporaryDirectory(prefix="ab-") as temp:
+        scratch = Path(temp)
+        try:
+            sock = scratch / "door.sock"
+            door = start_door(sock, link, expired, settings, test, args.stop_on_expiry)
+            checked("Could not start the box with no network", "check `container system status` and the box name",
+                    "container", "run", "-d", "--name", name, "--network", "none", "--no-dns", "--memory", "1G",
+                    "--cap-add" if test else "--cap-drop", "ALL", "--volume", f"{sock}:/run/door.sock", IMAGE)
+            started = True
+            check_guards(name, sock, test)
+            start, hooks = load_workspace(root, name, args.wip, scratch)
+            terminal = RELAY["terminal_state"]()
+            try:
+                link.sendall(b"+")
+                link.recv(1)
+            except (BrokenPipeError, ConnectionResetError):
+                pass  # The launcher died; keep the work anyway.
+            finally:
+                RELAY["restore_terminal"](terminal)
+            keep = True
+            stop_door(door)
+            door = None
+            try:
+                ref, changed, left = hand_back(root, name, start, scratch)
+            except (Refused, ValueError, OSError, subprocess.TimeoutExpired):
+                tell(f"Could not hand back work; {name} still holds it, in {WORK} of the archive. {way_out(name)}", name, test)
+                return 2
+            keep, done = bool(left), f"; the work is in {ref}"
+        finally:
+            if door is not None:
+                stop_door(door)
+            if started and keep:
+                stop_box(name)
+            elif started:
+                checked(f"Could not remove the box{done}", f"run `container delete --force {name}`",
+                        "container", "delete", "--force", name)
+    show_review(start, hooks, ref, changed)
+    if left:
+        tell("".join(f"Not in {ref}: {shown(item)}\n" for item in left)
+             + f"agent-box: Not everything is back, so {name} is kept (remove it later: `container delete --force {name}`). "
+             + way_out(name), name, test)
+        return 2
+    return 0
+
+
+def launch(root, args, agent, settings, test):
+    name = args.name or f"box-{os.urandom(8).hex()}"
+    if not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_-]{0,62}", name):
+        raise Refused("Invalid box name. Next: use letters, digits, underscores or hyphens")
+    ref = f"refs/agent-box/{name}"
+    if subprocess.run([*git_at(root), "show-ref", "--verify", "--quiet", ref]).returncode == 0:
+        raise Refused(f"{ref} already holds work. Next: review the ref or choose another box name")
+    args.stop_on_expiry = agent == "claude"
+    prepare_image()
+    parent, child = socket.socketpair()
+    expiry, expired = os.pipe()  # the door's own pipe: it must not hold the link to the supervisor
+    pid = os.fork()
+    if pid == 0:
+        parent.close()
+        os.close(expiry)
+        os.setsid()
+        status = report_error(supervise, child, expired, root, args, name, settings, test)
+        os._exit(status)
+    child.close()
+    os.close(expired)
+    lost = Refused(f"Lost the supervisor; any work is still in {name}. {way_out(name)}")
+
+    def interrupted(*_):
+        raise KeyboardInterrupt
+
+    for sig in (signal.SIGHUP, signal.SIGTERM):
+        signal.signal(sig, interrupted)
+    status = 2
+    try:
+        if parent.recv(1) == b"+":
+            environment = ["--env", f"ANTHROPIC_BASE_URL={PROXY}", "--env", f"ANTHROPIC_API_KEY={PLACEHOLDER}",
+                           "--env", "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1", "--env", f"TERM={os.environ.get('TERM', 'xterm')}"]
+            status = RELAY["attach"]([*GUEST, "-i", "-w", WORK, *environment], name, [agent, *args.agent_args], parent,
+                                     expiry, Refused(EXPIRED), lost)
+    except KeyboardInterrupt:
+        status = 130
+    finally:
+        parent.close()
+        os.close(expiry)
+        try:
+            _, result = os.waitpid(pid, 0)
+        except KeyboardInterrupt:
+            status = 130
+            _, result = os.waitpid(pid, 0)
+        if os.WIFSIGNALED(result):
+            stop_box(name)
+            raise lost
+    return os.waitstatus_to_exitcode(result) or status
+
+
+def say(text, fd=1):
+    with suppress(OSError):
+        RELAY["write_all"](fd, (text + "\n").encode())
+        return True
+    return False
+
+
+def report_error(call, *args):
+    try:
+        return call(*args)
+    except (Refused, OSError) as error:
+        message = str(error) if isinstance(error, Refused) else f"{error.strerror or type(error).__name__}. Next: check the permissions and tools on PATH"
+        say(f"agent-box: {message}", 2)
+        return 2
+    except KeyboardInterrupt:
+        return 130
+
+
+def main(test=False):
+    resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
+    for key in tuple(os.environ):
+        if key.startswith("GIT_"):
+            del os.environ[key]
+    parser = argparse.ArgumentParser(prog="agent-box", description="Run Claude Code in an offline Linux box.")
+    parser.add_argument("command", choices=["claude", "key"])
+    parser.add_argument("--name")
+    parser.add_argument("--wip", action="store_true")
+    argv = sys.argv[1:]
+    split = argv.index("--") if "--" in argv else len(argv)
+    if any(arg.split("=", 1)[0] == "--open" for arg in argv[:split]):
+        say("agent-box: --open is not available, the box reaches no site. Next: run again without --open", 2)
+        return 2
+    args = parser.parse_args(argv[:split])
+    args.agent_args = argv[split + 1:]
+    if args.command == "key":
+        if argv != ["key"]:
+            parser.error("agent-box key takes no arguments")
+        return report_error(lambda: store_key(key_settings(test)[0], test))
+    return report_error(lambda: launch(workspace(), args, os.environ.get("AGENT_BOX_AGENT", "claude") if test else "claude",
+                                       key_settings(test), test))
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1,0 +1,12 @@
+FROM docker.io/library/node:24-bookworm-slim@sha256:d7c0d0e26a08caae4633b9be54935402065f0fa12746fbeabc4ce59a2e19c365
+RUN apt-get update -qq \
+    && apt-get install -y -qq --no-install-recommends git python3 curl ca-certificates \
+    && rm -rf /var/lib/apt/lists/* \
+    && npm install -g --silent @anthropic-ai/claude-code@2.1.358 \
+    && npm cache clean --force \
+    && useradd --create-home agent \
+    && git config --system user.name 'Agent Box' \
+    && git config --system user.email agent-box@example.invalid
+COPY --chmod=644 relay.py /relay.py
+COPY --chown=agent:agent --chmod=644 claude.json /home/agent/.claude.json
+CMD ["python3", "/relay.py"]
