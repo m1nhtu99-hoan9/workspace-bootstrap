@@ -121,7 +121,63 @@ I reject the four tools I never ran on what I read, which is weaker evidence tha
 
 ## Design
 
-The [boundary diagram](#decision) at the top shows the components and the four openings between the box and the Mac. Estimated sizes for v0.1:
+The [boundary diagram](#decision) at the top shows the static boundary and the four openings. The sequence below shows when each opening fires during one session:
+
+```mermaid
+---
+title: "One agent session, start to finished work (sequence level, proposed, not built)"
+---
+sequenceDiagram
+  autonumber
+  participant User as You (terminal)
+  participant Start as Start script and box-guard
+  participant VM as Box VM (--network none)
+  participant GW as omp auth-gateway
+  participant Prov as Model provider
+  participant Repo as My Git repo
+
+  User->>Start: start session
+  Start->>VM: create VM (1 socket) and seed bundle
+
+  loop Work phase
+    User->>Start: keys in
+    Start->>VM: exec via box-guard tty
+    VM-->>Start: raw screen bytes
+    Start-->>User: filtered screen (vte allowlist)
+    VM->>Start: model request on Unix socket (fake key)
+    Start->>GW: checked path and limited token
+    GW->>Prov: request with real login
+    Prov-->>VM: model response (size-limited)
+  end
+
+  VM-->>Start: agent exits or hits rate limit
+  Start->>VM: ask git status and other-branch count (bounded)
+
+  opt Uncommitted work, other-branch commits, or unusable answer
+    Start->>User: ask to open commit shell or destroy box
+    User->>VM: commit or merge behind box-guard tty
+  end
+
+  VM->>Start: export HEAD as Git bundle (bytes counted)
+  Start->>Repo: git-quarantine-pull.sh (hooks off, fsck) to refs/sandboxes/name
+  Start->>VM: delete box (only after complete bundle on Mac)
+  User->>Repo: review refs/sandboxes/name before checkout
+```
+
+Not shown: the `omp auth-broker` login refresh loop, the failed-export keep path (shown in the lifecycle diagram below), and v0.2 package downloads.
+
+The box starts with no network interface and one Unix socket mount. The retired prototype launched Apple `container` like this (`docs/decisions/0001-prototype/agent-box.py.txt:487-489`), and the proposed v0.1 start script keeps the same isolation flags (exact image digest and memory limit live in `THREAT_MODEL.md`):
+
+```sh
+# Prototype launch flags (docs/decisions/0001-prototype/agent-box.py.txt:487-489).
+# PROPOSED (not built): v0.1 mounts /tmp/abx.<id>/b.sock and pins the image by digest.
+container run -d --name "$BOX_NAME" \
+  --network none --no-dns --cap-drop ALL \
+  --volume "$SOCK_PATH:/run/door.sock" \
+  "$PINNED_IMAGE"
+```
+
+Estimated sizes for v0.1:
 
 | Part | Job | Size, estimated |
 |---|---|---|
@@ -146,6 +202,22 @@ The OpenTelemetry Collector, a program that receives monitoring data, uses a sim
 The broker does not accept omp's own format, `/v1/pi/stream`. That format would need a second parser at the security boundary, and by its documentation omp can use the standard formats instead. Not tested yet.
 
 Agents send their key in different headers. Claude Code can use `x-api-key`, and others use `Authorization: Bearer`. The broker accepts the fake key in both, removes it, and adds the real token in the header that the gateway expects.
+
+The retired prototype allowed **2** Anthropic paths (`docs/decisions/0001-prototype/agent-box.py.txt:230`). The proposed v0.1 `box-guard broker` expands the allowlist to **3** standard paths so both Anthropic and OpenAI clients work through the same gateway contract (exact size caps live in `THREAT_MODEL.md`):
+
+```text
+# Retired prototype allowlist (docs/decisions/0001-prototype/agent-box.py.txt:230): 2 paths
+ALLOW_PATHS_PROTOTYPE = ["/v1/messages", "/v1/messages/count_tokens"]
+
+# PROPOSED (not built): v0.1 box-guard broker contract: 3 paths
+ALLOW_PATHS_V01 = [
+  "/v1/messages",          # Anthropic format
+  "/v1/responses",         # OpenAI Responses format
+  "/v1/chat/completions",  # OpenAI Chat Completions format
+]
+DENY = ["Upgrade header (WebSocket)", "/v1/pi/stream", "/v1/tunnel", "any other path"]
+AUTH = "accept fake key in x-api-key or Authorization: Bearer; replace with limited gateway token"
+```
 
 | Gateway | When | State |
 |---|---|---|
@@ -179,23 +251,35 @@ Each session has its own socket, `/tmp/abx.<id>/b.sock`, in a folder that only I
 
 ### Leaving a session and importing work
 
-When the agent ends, the start script asks the box two things: its `git status`, and how many commits on other branches are missing from the current one (`git rev-list --count --branches --not HEAD`). If something is not committed, I see:
+![Box lifecycle, kept or deleted (state level, proposed, not built)](0001-diagrams/04-box-lifecycle.svg)
+
+Not shown: the quarantine import checks inside the temporary bare repository, and stashes or ignored files (dropped without a prompt).
+
+When the agent ends or hits a rate limit, the start script checks `git status` and commits on other branches (`git rev-list --count --branches --not HEAD`). For both checks, the start script reads a few kilobytes at most, stops waiting after a few seconds, and never prints raw output; an unusable answer counts as uncommitted changes and shows:
 
 ```text
 Uncommitted changes detected. Drop into a shell in the box to commit, or destroy the box?
 ```
 
-If other branches have commits of their own, I get the same choice, with the number of commits.
+Export and quarantine import build on the retired prototype (`docs/decisions/0001-prototype/agent-box.py.txt:375-414`) with the v0.1 streaming byte cap, temporary bare repo, and unpacked size check added (exact byte limits live in `THREAT_MODEL.md`):
 
-The shell opens inside the box behind `box-guard tty`; I commit or merge there, and the work leaves in the Git bundle. If the agent stops at a rate limit, I get the question. If the terminal closes or the start script crashes, the box stays, and the next start names it.
+```sh
+# Export from box (adapted from docs/decisions/0001-prototype/agent-box.py.txt:375-377).
+# PROPOSED (not built): start script counts streamed bytes and stops at a fixed cap.
+container exec --user agent "$BOX_NAME" \
+  git -C "$WORK" bundle create - HEAD "^$START_SHA" > "$OUT_BUNDLE"
 
-The box can send a false or endless answer. For both questions, the start script reads a few kilobytes at most, stops waiting after a few seconds and never prints the answer unfiltered. No usable answer counts as uncommitted changes.
+# Quarantine import (adapted from agent-box.py.txt:35,412-414; PROPOSED v0.1 script: lib/git-quarantine-pull.sh).
+git clone --bare --shared "$HOST_REPO" "$QUARANTINE_REPO"
+git -C "$QUARANTINE_REPO" \
+  -c core.hooksPath=/dev/null -c core.fsmonitor=false \
+  -c transfer.fsckObjects=true -c protocol.allow=never \
+  fetch --no-auto-maintenance --no-recurse-submodules "$OUT_BUNDLE" HEAD
+# PROPOSED (not built): sum unpacked size with `git rev-list --no-object-names`,
+# emit `AUDIT:` lines for symlinks and submodules, then update `refs/sandboxes/<name>`.
+```
 
-The start script exports `HEAD` and counts bundle bytes as they arrive, stopping at a fixed limit before the box can fill the Mac's disk. A complete bundle on the Mac holds the commits, so the box may then be deleted; if import fails, the bundle file stays. With no complete bundle, including an oversized one, the script stops the box, keeps it and names it.
-
-The import script, `lib/git-quarantine-pull.sh`, fetches the bundle into a temporary repository made with `git clone --bare --shared`. It turns hooks off with `core.hooksPath=/dev/null`, checks total unpacked size and checks every object with `fsckObjects=true`. Each symlink and submodule gets an `AUDIT:` line. The replacement must also show every changed file for review before I use the new ref.
-
-I ran the draft on 2027-01-01: it ran no planted hook, refused a commit containing a `.git` folder, and reported the symlink and submodule. Without those settings, Git ran the hook and accepted the commit.
+The import script must also list every changed file for review before I use the new ref. I ran the draft on 2027-01-01: it ran no planted hook, refused a commit containing a `.git` folder, and reported the symlink and submodule. Without those settings, Git ran the hook and accepted the commit.
 
 The draft reviews on 2026-12-31 and 2027-01-01 exposed why the rest of this lifecycle must change. The export named a commit without a branch, so Git refused the bundle in a test. The cleanup could delete the box after an export or import failure, and the warning about uncommitted changes was followed by deletion anyway; both were read in the draft.
 
