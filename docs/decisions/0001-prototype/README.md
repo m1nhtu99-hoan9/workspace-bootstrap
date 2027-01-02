@@ -2,7 +2,7 @@
 
 The prototype was retired on 2027-01-01. No one maintains it. Repository checks do not build or run the archived files. The Markdown link check and the disclosure scan still cover the archive.
 
-The snapshot comes from commit `d690323752b60959f6f527516e9e55de625fc477`. The files retain their original content and have a `.txt` suffix to keep them out of code discovery:
+The snapshot comes from commit `d690323`. The files retain their original content and have a `.txt` suffix to keep them out of code discovery:
 
 | Archived file | Original path | Lines |
 |---|---|---:|

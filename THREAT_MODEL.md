@@ -62,7 +62,7 @@ The Application Security Verification Standard (ASVS) targets web services, not 
 
 ## Planned controls for the agent box
 
-[Decision 0001](docs/decisions/0001-run-coding-agents-in-a-box-without-a-network.md) proposes a network-free box for coding agents. None of these controls is built, and the existing rows above do not rely on them.
+[Decision 0001](docs/decisions/0001-run-coding-agents-in-a-box-without-a-network.md) proposes *a network-free box* for coding agents, called *the box* below. None of these controls is built, and the existing rows above do not rely on them.
 
 ![Agent box boundary and four openings (system level, proposed, not built)](docs/decisions/0001-diagrams/01-box-boundary.svg)
 
@@ -108,9 +108,9 @@ python3 -I tools/leak-scan.py
 
 | Date | Author | Summary |
 |---|---|---|
-| 2026-12-30 | agent | Initial draft for dotfiles, `tools/check.py`, and proposed CI. |
-| 2026-12-30 | Thomas | Signed off `Proposed: accept` items as `Accepted`, renamed the check script to `tools/check.py`, enabled merge-only CI workflow with Markdown link check. |
-| 2026-12-31 | agent | Added multi-harness TokenEconomizer (`omp`, Claude Code, Antigravity) to `mac-supply-chain` and the nono trial result to `agent-permissions`. |
-| 2027-01-01 | agent | Added planned versions and limits for the proposed agent box, moved from decision 0001. |
-| 2027-01-02 | agent | Clarified that the box does not defend against code already running as the macOS user. |
 | 2027-01-02 | agent | Added boundary and threat-scope SVG diagrams to the agent box section and trimmed repeated prose. |
+| 2027-01-02 | agent | Clarified that the box does not defend against code already running as the macOS user. |
+| 2027-01-01 | agent | Added planned versions and limits for the proposed agent box, moved from decision 0001. |
+| 2026-12-31 | agent | Added multi-harness TokenEconomizer (`omp`, Claude Code, Antigravity) to `mac-supply-chain` and the nono trial result to `agent-permissions`. |
+| 2026-12-30 | Thomas | Signed off `Proposed: accept` items as `Accepted`, renamed the check script to `tools/check.py`, enabled merge-only CI workflow with Markdown link check. |
+| 2026-12-30 | agent | Initial draft for dotfiles, `tools/check.py`, and proposed CI. |
