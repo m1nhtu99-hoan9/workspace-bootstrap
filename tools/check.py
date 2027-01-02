@@ -3,6 +3,7 @@
 
 Usage:
   tools/check.py [--fast] [--only static|sync|hooks|dotfiles|nvim|nvim:<area>|cheatsheet|luals|leak|bombadil]
+  tools/check.py [--fast] --affected [--base REV]
 """
 from __future__ import annotations
 
@@ -18,6 +19,72 @@ SUITES = ("static", "sync", "hooks", "dotfiles", "nvim", "cheatsheet", "luals", 
 OPT_IN_SUITES = ("bombadil",)
 ALL_SUITES = SUITES + OPT_IN_SUITES
 BOMBADIL_UNIT_SECONDS = {"s": 1, "m": 60, "h": 3600, "d": 86400}
+
+FULL_TRIGGER_GLOBS = (
+    "tools/check.py",
+    "tools/tests/test_cheatsheet.py",
+    "mise.toml",
+    ".miserc.toml",
+    ".github/workflows/checks.yml",
+)
+
+SUITE_GLOBS: dict[str, tuple[str, ...]] = {
+    "static": ("**/*.md", "dotfiles/nvim/**"),
+    "sync": ("dotfiles/**", "tools/dotfiles-sync.py", "tools/tests/test_dotfiles_sync.py"),
+    "hooks": (
+        ".githooks/**",
+        "tools/tests/test_hooks.py",
+        "tools/leak-scan.py",
+        ".gitleaks.toml",
+        "tools/install.sh",
+        "tools/dotfiles-sync.py",
+        "tests/secret_cases.json",
+        "dotfiles/**",
+    ),
+    "dotfiles": ("dotfiles/**",),
+    "nvim": (
+        "dotfiles/nvim/**",
+        "tests/nvim/**",
+        "scripts/minitest.lua",
+        "apps/dotfiles-cheatsheet/data.manifest.json",
+        "apps/dotfiles-cheatsheet/src/data/**",
+    ),
+    "cheatsheet": (
+        "apps/dotfiles-cheatsheet/index.html",
+        "apps/dotfiles-cheatsheet/data.manifest.json",
+        "apps/dotfiles-cheatsheet/src/data/**",
+        "dotfiles/**",
+    ),
+    "luals": ("dotfiles/nvim/**",),
+    "leak": ("**",),
+}
+
+
+def glob_match(path: str, pattern: str) -> bool:
+    """Match a POSIX path against a glob supporting *, ?, and ** across Python 3.11+."""
+    out = [r"\A"]
+    i, n = 0, len(pattern)
+    while i < n:
+        if pattern[i : i + 3] == "**/":
+            out.append("(?:.*/)?")
+            i += 3
+        elif pattern[i : i + 3] == "/**" and i + 3 == n:
+            out.append("(?:/.*)?")
+            i += 3
+        elif pattern[i : i + 2] == "**":
+            out.append(".*")
+            i += 2
+        elif pattern[i] == "*":
+            out.append("[^/]*")
+            i += 1
+        elif pattern[i] == "?":
+            out.append("[^/]")
+            i += 1
+        else:
+            out.append(re.escape(pattern[i]))
+            i += 1
+    out.append(r"\Z")
+    return re.match("".join(out), path) is not None
 
 # mise installs the language servers and formatters that Neovim starts.
 MISE_TOOLS = ("stylua", "lua-language-server", "terraform-ls", "github:clojure-lsp/clojure-lsp", "github:weavejester/cljfmt")
@@ -313,18 +380,120 @@ def run_bombadil_suite(work: Path) -> tuple[int, str]:
     return 0, out or "ok"
 
 
+def ignore_template_mise_config() -> None:
+    """Ensure mise shims never load dotfiles/mise/config.toml as a workspace config."""
+    template = str(ROOT / "dotfiles/mise/config.toml")
+    existing = [p for p in os.environ.get("MISE_IGNORED_CONFIG_PATHS", "").split(os.pathsep) if p]
+    if template not in existing:
+        os.environ["MISE_IGNORED_CONFIG_PATHS"] = os.pathsep.join([*existing, template])
+
+
+def changed_files(base: str | None) -> tuple[list[str], list[str]]:
+    """Return (changed, deleted) repo-relative POSIX paths against base (default: HEAD + untracked)."""
+    ref = base or "HEAD"
+    rev = subprocess.run(
+        ["git", "rev-parse", "--verify", "--end-of-options", f"{ref}^{{tree}}"],
+        cwd=ROOT, stdin=subprocess.DEVNULL, capture_output=True, text=True,
+    )
+    if rev.returncode != 0:
+        raise RuntimeError(f"invalid --base revision {ref!r}: {(rev.stderr or rev.stdout).strip()}")
+    tree_id = rev.stdout.strip()
+    diff = subprocess.run(
+        ["git", "diff", "--name-status", "-z", tree_id, "--"],
+        cwd=ROOT, stdin=subprocess.DEVNULL, capture_output=True, text=True,
+    )
+    if diff.returncode != 0:
+        raise RuntimeError(f"git diff --name-status {ref} failed: {(diff.stderr or diff.stdout).strip()}")
+
+    changed: list[str] = []
+    deleted: list[str] = []
+    tokens = [t for t in diff.stdout.split("\0") if t]
+    i = 0
+    while i < len(tokens):
+        status = tokens[i]
+        if status.startswith(("R", "C")):
+            if i + 2 >= len(tokens):
+                break
+            old_path, new_path = tokens[i + 1], tokens[i + 2]
+            if status.startswith("R"):
+                deleted.append(old_path)
+            changed.append(new_path)
+            i += 3
+        else:
+            if i + 1 >= len(tokens):
+                break
+            path = tokens[i + 1]
+            if status.startswith("D"):
+                deleted.append(path)
+            else:
+                changed.append(path)
+            i += 2
+
+    untracked = subprocess.run(
+        ["git", "ls-files", "--others", "--exclude-standard", "-z"],
+        cwd=ROOT, stdin=subprocess.DEVNULL, capture_output=True, text=True, check=True,
+    )
+    changed.extend(p for p in untracked.stdout.split("\0") if p)
+    return changed, deleted
+
+
+def select_affected(base: str | None, fast: bool) -> list[str]:
+    """Select default suites affected by changes relative to base (default: HEAD)."""
+    candidates = [k for k in SUITES if not (fast and k == "luals")]
+    changed, deleted = changed_files(base)
+    if not changed and not deleted:
+        return []
+    all_paths = [*changed, *deleted]
+    if any(glob_match(p, g) for p in all_paths for g in FULL_TRIGGER_GLOBS):
+        return candidates
+    selected: list[str] = []
+    for suite in candidates:
+        if suite == "static" and deleted:
+            selected.append(suite)
+            continue
+        if suite == "hooks":
+            if changed or any(glob_match(p, g) for p in deleted for g in SUITE_GLOBS["hooks"]):
+                selected.append(suite)
+            continue
+        if suite == "leak":
+            if changed or any(glob_match(p, g) for p in deleted for g in (".gitleaks.toml", "tools/leak-scan.py")):
+                selected.append(suite)
+            continue
+        if any(glob_match(p, g) for p in all_paths for g in SUITE_GLOBS[suite]):
+            selected.append(suite)
+    return selected
+
+
 def main() -> int:
+    ignore_template_mise_config()
     ap = argparse.ArgumentParser()
     ap.add_argument("--fast", action="store_true")
     ap.add_argument("--only", help=f"one of {ALL_SUITES} (opt-in: {OPT_IN_SUITES}), or nvim:<area> for one tests/nvim/test_<area>.lua")
+    ap.add_argument("--affected", action="store_true", help="run only default suites affected by git changes")
+    ap.add_argument("--base", help="git base revision for --affected (default: HEAD)")
     args = ap.parse_args()
+    if args.affected and args.only:
+        ap.error("--affected cannot be combined with --only")
+    if args.base and not args.affected:
+        ap.error("--base requires --affected")
     domain = None
     if args.only and args.only.startswith("nvim:"):
         domain = args.only.split(":", 1)[1]
         args.only = "nvim"
     if args.only and args.only not in ALL_SUITES:
         ap.error(f"invalid --only {args.only!r}: choose from {', '.join(ALL_SUITES)} or nvim:<area>")
-    selected = [args.only] if args.only else [k for k in SUITES if not (args.fast and k == "luals")]
+    if args.affected:
+        try:
+            selected = select_affected(args.base, args.fast)
+        except RuntimeError as exc:
+            print(f"ERROR: {exc}", file=sys.stderr)
+            return 2
+        if not selected:
+            print("AFFECTED: no suites matched changed files; 0 run")
+            return 0
+        print(f"AFFECTED: running {', '.join(selected)}", flush=True)
+    else:
+        selected = [args.only] if args.only else [k for k in SUITES if not (args.fast and k == "luals")]
     # Each suite asks only for what it needs, so the sync tests also run on a machine with nothing but Python.
     needs_vimrt = not {"nvim", "luals", "cheatsheet"}.isdisjoint(selected)
     needs_plugins = not {"nvim", "luals"}.isdisjoint(selected)

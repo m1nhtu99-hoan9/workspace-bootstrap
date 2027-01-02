@@ -4,7 +4,7 @@ name: checks
 on:
   push:
     branches: [main]
-    paths: ['**/*.md', 'dotfiles/**', 'apps/dotfiles-cheatsheet/data.manifest.json', 'tools/**', 'tests/**', '.github/workflows/checks.yml']
+    paths: ['**/*.md', 'dotfiles/**', 'apps/dotfiles-cheatsheet/data.manifest.json', 'tools/**', 'tests/**', 'mise.toml', '.miserc.toml', '.github/workflows/checks.yml']
   workflow_dispatch: # to try a branch by hand before a merge
 
 permissions: {}
@@ -30,16 +30,6 @@ jobs:
         with:
           version: 2026.9.12
           sha256: e79ae57945034903aee8aa2ea66b4c7ca9cd4f4edd5a8a78a589cbae6d0f428a
-          mise_toml: |
-            [tools]
-            neovim = "0.13.0"
-            node = "24.21.0"
-            python = "3.14"
-            stylua = "2.7.0"
-            lua-language-server = "3.19.4"
-            tree-sitter = "0.27.3"
-            fd = "10.5.0"
-            ripgrep = "15.2.0"
 
       - name: Install zsh
         run: sudo apt-get update -qq && sudo apt-get install -y -qq zsh

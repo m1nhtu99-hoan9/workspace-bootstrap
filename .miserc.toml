@@ -1,0 +1,2 @@
+# Ignore repo-tracked dotfiles template during local and CI runs inside dotfiles/.
+ignored_config_paths = ["dotfiles/mise/config.toml"]
