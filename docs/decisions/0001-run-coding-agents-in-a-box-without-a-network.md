@@ -33,14 +33,14 @@ I trust macOS and Apple's `container` to keep the VM closed. I also trust the ve
 
 **Out of scope:** An attacker who already runs code as my macOS user can read my files and use my logins without the box.
 
-**In scope:** An attacker inside the box can try to leak repository content, secrets, or logins. Attempts to reach the network, misuse the Unix socket or model API, and escape to my macOS user are also in scope.
+**In scope (planned controls, with known gaps; none of the replacement is built):** The box covers leaks of repository content, secrets, or logins. The box also covers network access, misuse of the Unix socket or model API, and escape to my macOS user. Three gaps stay open in v0.1: a hostile agent can send project content out through the model provider, nothing limits a whole session on a subscription, and the `localhost` isolation test is unproven.
 
 ### What escalation means here
 
 1. **Agent user to root inside the box (out of scope).** The attacker model already assumes root in the box. Package installs can need root, so root access alone is not a sign of malice.
 2. **Box to macOS user (in scope).** Escape is the escalation step the box is designed to stop.
-   The routes include the VM boundary, the one Unix socket, and files in shared folders that later run on the Mac, such as Git hooks, `.envrc`, and package scripts.
-   [Apple's `container` 1.8.0 documentation](https://github.com/apple/container/blob/1.8.0/docs/technical-overview.md#how-does-container-run-my-container) confirms a separate lightweight VM for each container. The documentation does not verify the proposed box controls.
+   The routes are the VM boundary and the four openings named above: the screen, the Unix socket, the Git bundle, and answers to the start script. A shared folder would be a route too. In the prototype test, all six planted items (Git hooks and settings) ran on the Mac through a shared folder. Because of that test, the design has no shared folder and moves work as Git bundles reviewed as a separate ref.
+   [Apple's `container` 1.8.0 documentation](https://github.com/apple/container/blob/1.8.0/docs/technical-overview.md#how-does-container-run-my-container) confirms a separate lightweight VM for each container, and does not verify the proposed box controls.
 3. **macOS user to macOS administrator or root (out of scope).** The box does not protect the Mac once an attacker can run code as my macOS user.
 
 ## Prototype evidence
