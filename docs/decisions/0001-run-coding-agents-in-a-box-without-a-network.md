@@ -13,7 +13,7 @@ Work enters and leaves as Git bundles, and I review the result as a separate ref
 
 I will build v0.1 first, use it for 10 real sessions, and then decide what v0.2 needs. The [plan for v0.1](0001-v0.1-plan.md) tracks the steps.
 
-The 849-line Python prototype is retired. I will not fix its remaining faults.
+The [849-line Python prototype](0001-prototype/README.md) is retired. I will not fix its remaining faults.
 
 I approved Rust for `box-guard` on 2027-01-01, with the controls listed below and in [`THREAT_MODEL.md`](../../THREAT_MODEL.md).
 
@@ -29,7 +29,19 @@ The attacker controls everything inside the box as root. That could be an agent 
 
 Four openings let the attacker send bytes out: the screen, the Unix socket, the Git bundle and answers to the start script. When v0.2 adds package downloads, a hostile project can also supply the package list and lockfile read outside the box.
 
-I trust macOS and Apple's `container` to keep the VM closed. I also trust a version of omp on the Mac that I choose: I already use omp there for trusted work, and it holds the logins. A program already running as me on the Mac is outside the attacker model because it can read my files and use my logins without a box.
+I trust macOS and Apple's `container` to keep the VM closed. I also trust the version of omp on the Mac that I choose for trusted work and that holds my logins.
+
+**Out of scope:** An attacker who already runs code as my macOS user can read my files and use my logins without the box.
+
+**In scope:** An attacker inside the box can try to leak repository content, secrets, or logins. Attempts to reach the network, misuse the Unix socket or model API, and escape to my macOS user are also in scope.
+
+### What escalation means here
+
+1. **Agent user to root inside the box (out of scope).** The attacker model already assumes root in the box. Package installs can need root, so root access alone is not a sign of malice.
+2. **Box to macOS user (in scope).** Escape is the escalation step the box is designed to stop.
+   The routes include the VM boundary, the one Unix socket, and files in shared folders that later run on the Mac, such as Git hooks, `.envrc`, and package scripts.
+   [Apple's `container` 1.8.0 documentation](https://github.com/apple/container/blob/1.8.0/docs/technical-overview.md#how-does-container-run-my-container) confirms a separate lightweight VM for each container. The documentation does not verify the proposed box controls.
+3. **macOS user to macOS administrator or root (out of scope).** The box does not protect the Mac once an attacker can run code as my macOS user.
 
 ## Prototype evidence
 
@@ -255,7 +267,7 @@ Rust is new here, and pinning has a limit. Even pinned libraries can run their o
 - **After it is built:** remove the scripts, `box-guard` and the image, stop the gateway services, and delete their tokens. The box does not change macOS settings. Each import leaves a harmless ref and its objects in the repository. To remove a ref, first save any wanted work on a branch, then list the refs with `git for-each-ref refs/sandboxes/` and delete the chosen ref with `git update-ref -d refs/sandboxes/<name>`. Git later drops objects that nothing else uses.
 - **The expensive part** is the habit. Once I rely on the box for untrusted code, I need a replacement before I remove it.
 
-The prototype stays available as a private backup; most of its tests can also test what the replacement must not do.
+The [prototype archive](0001-prototype/README.md) keeps the retired source and the historical test results for comparison with the replacement.
 
 ## Open questions
 

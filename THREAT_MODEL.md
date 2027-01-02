@@ -64,6 +64,10 @@ The Application Security Verification Standard (ASVS) targets web services, not 
 
 [Decision 0001](docs/decisions/0001-run-coding-agents-in-a-box-without-a-network.md) proposes a network-free box for coding agents. None of these controls is built, and the existing rows above do not rely on them. The values apply to v0.1 unless marked v0.2; exact versions and limits live here because they change more often than the decision.
 
+**Out of scope:** An attacker who already runs code as my macOS user can read my files and use my logins without the box. Escalation from my macOS user to administrator or root is also out of scope.
+
+The box covers attempts from inside it to leak repository content, secrets, or logins; reach the network; misuse the Unix socket or model API; or escape to my macOS user. The controls below mark the routes still open in v0.1.
+
 omp on the Mac is trusted and pinned: it is already installed for trusted work and holds the logins, so the box does not contain a fault in it. omp inside the box is not trusted.
 
 | Item | Planned value | State |
@@ -104,3 +108,4 @@ python3 -I tools/leak-scan.py
 | 2026-12-30 | Thomas | Signed off `Proposed: accept` items as `Accepted`, renamed the check script to `tools/check.py`, enabled merge-only CI workflow with Markdown link check. |
 | 2026-12-31 | agent | Added multi-harness TokenEconomizer (`omp`, Claude Code, Antigravity) to `mac-supply-chain` and the nono trial result to `agent-permissions`. |
 | 2027-01-01 | agent | Added planned versions and limits for the proposed agent box, moved from decision 0001. |
+| 2027-01-02 | agent | Clarified that the box does not defend against code already running as the macOS user. |
