@@ -13,7 +13,12 @@ I will run each agent in a small Linux virtual machine (VM) from Apple's [`conta
 
 Three limits stay open in v0.1: a hostile agent can send project content out through the model provider, nothing limits a whole session on a subscription, and the `localhost` isolation test is unproven. A project with secret content must wait for v0.2, and until the `localhost` test passes the box gets no real login and no untrusted code.
 
-I will build v0.1 first, use it for 10 real sessions, and then decide what v0.2 needs. The [plan for v0.1](0001-v0.1-plan.md) tracks the steps. The [849-line Python prototype](0001-prototype/README.md) is retired and its remaining faults will not be fixed. I approved Rust for `box-guard` on 2027-01-01, with the controls below and in [`THREAT_MODEL.md`](../../THREAT_MODEL.md).
+I will build v0.1 first, use it for 10 real sessions, and then decide what v0.2 needs. Four documents split the work so each has one job:
+
+- This decision record owns the architecture, attacker model, design, and v0.1/v0.2 scope boundary.
+- The [v0.1 build plan](0001-v0.1-plan.md) sequences delivery into four pull requests and lists the proof command and rollback step for each slice.
+- [`THREAT_MODEL.md`](../../THREAT_MODEL.md#planned-controls-for-the-agent-box) holds the exact pinned versions, byte caps, and control checklist for the Rust `box-guard` program approved on 2027-01-01.
+- The [prototype archive](0001-prototype/README.md) keeps the retired 849-line Python prototype and its historical test results as evidence; its remaining faults will not be fixed.
 
 ## Context
 
@@ -98,7 +103,7 @@ I reject the four tools I never ran on what I read, which is weaker evidence tha
 
 ## Scope of the first version
 
-**Version 0.1.** The box is not ready for real work until every row holds:
+**Version 0.1.** The box is not ready for real work until every row holds. The [v0.1 build plan](0001-v0.1-plan.md#slice-1-walking-skeleton) splits these rows across Slices 1 to 3 (walking skeleton, trust boundary, and first usable version):
 
 | Part | Included | Done when |
 |---|---|---|
@@ -111,7 +116,7 @@ I reject the four tools I never ran on what I read, which is weaker evidence tha
 | Separate sessions | One socket, one broker and one Git ref for each session | Each session gets its own folder, which only I can open |
 | Build | An exact Rust version, a committed `Cargo.lock`, and `cargo build --locked` | A build with a changed `Cargo.lock` fails |
 
-**The `localhost` test blocks the first version.** Neither the prototype box nor an ordinary networked Apple container reached the Mac's `localhost`, so the probe itself was not proven. A listener on the Mac must log the probe from a Colima VM, which reached `localhost` in the earlier test; the same probe, run as root in the box, must leave no entry.
+**The `localhost` test blocks the first version.** Neither the prototype box nor an ordinary networked Apple container reached the Mac's `localhost`, so the probe itself was not proven. A listener on the Mac must log the probe from a Colima VM, which reached `localhost` in the earlier test; the same probe, run as root in the box, must leave no entry. [Slice 1 of the v0.1 plan](0001-v0.1-plan.md#slice-1-walking-skeleton) owns that proof script (`tools/box-guard/tests/localhost.sh`).
 
 **Version 0.2 or later, decided after 10 real sessions with v0.1:**
 
@@ -311,6 +316,8 @@ Rust is new here, and pinning has a limit. Even pinned libraries can run their o
 - **Today:** `git revert` the merge commit. Nothing is installed.
 - **After it is built:** remove the scripts, `box-guard` and the image, stop the gateway services, and delete their tokens. The box does not change macOS settings. Each import leaves a harmless ref and its objects in the repository. To remove a ref, first save any wanted work on a branch, then list the refs with `git for-each-ref refs/sandboxes/` and delete the chosen ref with `git update-ref -d refs/sandboxes/<name>`. Git later drops objects that nothing else uses.
 - **The expensive part** is the habit. Once I rely on the box for untrusted code, I need a replacement before I remove it.
+
+During the v0.1 build, each slice in the [v0.1 build plan](0001-v0.1-plan.md#slice-0-decision-and-plan) lists its own undo step so any slice can revert cleanly before the next starts.
 
 The [prototype archive](0001-prototype/README.md) keeps the retired source and the historical test results for comparison with the replacement.
 
