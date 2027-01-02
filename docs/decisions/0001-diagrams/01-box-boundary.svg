@@ -1,0 +1,168 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1160 560" width="1160" height="560" role="img" aria-labelledby="d1-title d1-desc">
+  <title id="d1-title">Agent box boundary and four openings (system level, proposed — not built)</title>
+  <desc id="d1-desc">System-level diagram showing the untrusted Apple container Linux VM on the left, the trusted Mac user environment on the right, the online model provider, and the only four openings across the VM boundary: screen, Unix socket, Git bundle, and answers to the start script.</desc>
+
+  <defs>
+    <style>
+      .sans { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; }
+      .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+      .title { font-size: 18px; font-weight: 700; fill: #0f172a; }
+      .subtitle { font-size: 12px; fill: #475569; }
+      .zone-title { font-size: 13px; font-weight: 700; letter-spacing: 0.04em; }
+      .node-title { font-size: 13px; font-weight: 700; fill: #0f172a; }
+      .node-sub { font-size: 11px; fill: #334155; }
+      .edge-label { font-size: 11.5px; font-weight: 700; fill: #0f172a; }
+      .edge-sub { font-size: 10.5px; fill: #475569; }
+      .badge-text { font-size: 11px; font-weight: 700; }
+      .footer { font-size: 11px; fill: #475569; }
+    </style>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 10 5 L 0 8.5 z" fill="#1e293b"/>
+    </marker>
+    <marker id="arrow-blue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 10 5 L 0 8.5 z" fill="#1d4ed8"/>
+    </marker>
+  </defs>
+
+  <!-- Opaque card background for light & dark GitHub themes -->
+  <rect x="0" y="0" width="1160" height="560" rx="12" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5"/>
+
+  <!-- Header -->
+  <text x="24" y="34" class="sans title">Agent box boundary and four openings (system level, proposed)</text>
+  <rect x="935" y="14" width="200" height="28" rx="6" fill="#fef3c7" stroke="#d97706" stroke-width="1.5"/>
+  <text x="1035" y="32" text-anchor="middle" class="sans badge-text" fill="#92400e">PROPOSED — NOT BUILT YET</text>
+  <text x="24" y="54" class="sans subtitle">Everything inside the VM is untrusted (assumed root). Only four filtered openings cross to the Mac.</text>
+
+  <!-- ZONE 1: INSIDE THE BOX -->
+  <rect x="24" y="72" width="286" height="432" rx="10" fill="#fef2f2" stroke="#dc2626" stroke-width="2"/>
+  <text x="40" y="96" class="sans zone-title" fill="#991b1b">INSIDE THE BOX (UNTRUSTED)</text>
+  <text x="40" y="113" class="sans node-sub" fill="#7f1d1d">Apple container Linux VM · root assumed</text>
+
+  <!-- Blocked pills inside box -->
+  <rect x="40" y="124" width="124" height="24" rx="5" fill="#fee2e2" stroke="#dc2626" stroke-width="1"/>
+  <text x="102" y="140" text-anchor="middle" class="mono badge-text" fill="#991b1b">✕ --network none</text>
+  <rect x="172" y="124" width="122" height="24" rx="5" fill="#fee2e2" stroke="#dc2626" stroke-width="1"/>
+  <text x="233" y="140" text-anchor="middle" class="sans badge-text" fill="#991b1b">✕ No shared folder</text>
+
+  <!-- Inside nodes -->
+  <rect x="40" y="166" width="254" height="92" rx="8" fill="#ffffff" stroke="#ef4444" stroke-width="1.5"/>
+  <text x="54" y="189" class="sans node-title">Coding agent (omp / Claude Code)</text>
+  <text x="54" y="208" class="sans node-sub">• Holds only a fake API key</text>
+  <text x="54" y="225" class="sans node-sub">• No real logins, no Mac memory</text>
+  <text x="54" y="242" class="sans node-sub">• Works on local repo copy in VM</text>
+
+  <rect x="40" y="292" width="254" height="58" rx="8" fill="#ffffff" stroke="#ef4444" stroke-width="1.5"/>
+  <text x="54" y="315" class="sans node-title">socat (box loopback forwarder)</text>
+  <text x="54" y="334" class="sans node-sub">Forwards agent API calls to Unix socket</text>
+
+  <!-- Internal arrow agent -> socat -->
+  <line x1="167" y1="258" x2="167" y2="289" stroke="#1e293b" stroke-width="1.75" marker-end="url(#arrow)"/>
+  <text x="175" y="278" class="sans edge-sub">box loopback</text>
+
+  <!-- Repo copy note at bottom of box -->
+  <rect x="40" y="376" width="254" height="108" rx="8" fill="#fff7ed" stroke="#f97316" stroke-width="1" stroke-dasharray="4 3"/>
+  <text x="54" y="398" class="sans node-title" fill="#9a3412">Box repo &amp; session state</text>
+  <text x="54" y="417" class="sans node-sub">• Only HEAD commits export as bundle</text>
+  <text x="54" y="434" class="sans node-sub">• Uncommitted or other-branch work</text>
+  <text x="64" y="449" class="sans node-sub">asks before deleting the box</text>
+  <text x="54" y="468" class="sans node-sub">• Stashes &amp; ignored files are dropped</text>
+
+  <!-- VERTICAL VM BOUNDARY -->
+  <line x1="336" y1="72" x2="336" y2="504" stroke="#b91c1c" stroke-width="2.5" stroke-dasharray="7 5"/>
+  <rect x="292" y="484" width="88" height="20" rx="4" fill="#b91c1c"/>
+  <text x="336" y="498" text-anchor="middle" class="sans badge-text" fill="#ffffff">VM BOUNDARY</text>
+
+  <!-- ZONE 2: ON THE MAC -->
+  <rect x="520" y="72" width="460" height="432" rx="10" fill="#eff6ff" stroke="#2563eb" stroke-width="2"/>
+  <text x="536" y="96" class="sans zone-title" fill="#1e40af">ON THE MAC (TRUSTED USER + REAL LOGINS)</text>
+  <text x="536" y="113" class="sans node-sub" fill="#1e3a8a">Custom guards + trusted omp gateway · separate per-session socket &amp; ref</text>
+
+  <!-- Opening 1: Screen -->
+  <rect x="536" y="132" width="194" height="66" rx="8" fill="#ffffff" stroke="#2563eb" stroke-width="1.5"/>
+  <text x="548" y="154" class="mono node-title">box-guard tty</text>
+  <text x="548" y="171" class="sans node-sub">Allowlist screen filter (vte)</text>
+  <text x="548" y="186" class="sans node-sub">Drops OSC 52, DCS, APC</text>
+
+  <rect x="798" y="138" width="166" height="54" rx="8" fill="#dbeafe" stroke="#1d4ed8" stroke-width="1.5"/>
+  <text x="881" y="161" text-anchor="middle" class="sans node-title">My terminal tab</text>
+  <text x="881" y="179" text-anchor="middle" class="sans node-sub">Interactive &amp; commit shell</text>
+
+  <line x1="730" y1="165" x2="795" y2="165" stroke="#1d4ed8" stroke-width="1.75" marker-start="url(#arrow-blue)" marker-end="url(#arrow-blue)"/>
+  <text x="763" y="156" text-anchor="middle" class="sans edge-sub">safe I/O</text>
+
+  <!-- Opening 2: Unix socket -->
+  <rect x="536" y="220" width="194" height="82" rx="8" fill="#ffffff" stroke="#2563eb" stroke-width="1.5"/>
+  <text x="548" y="241" class="mono node-title">box-guard broker</text>
+  <text x="548" y="258" class="sans node-sub">3 API paths · no WebSocket</text>
+  <text x="548" y="274" class="sans node-sub">Request &amp; answer size limits</text>
+  <text x="548" y="290" class="sans node-sub">Replaces fake key → token</text>
+
+  <rect x="798" y="226" width="166" height="70" rx="8" fill="#dbeafe" stroke="#1d4ed8" stroke-width="1.5"/>
+  <text x="881" y="248" text-anchor="middle" class="mono node-title">omp auth-gateway</text>
+  <text x="881" y="266" text-anchor="middle" class="sans node-sub">Holds real logins on Mac</text>
+  <text x="881" y="282" text-anchor="middle" class="sans node-sub">Claude uses paid API key</text>
+
+  <line x1="730" y1="261" x2="795" y2="261" stroke="#1d4ed8" stroke-width="1.75" marker-end="url(#arrow-blue)"/>
+  <text x="763" y="252" text-anchor="middle" class="sans edge-sub">limited</text>
+  <text x="763" y="275" text-anchor="middle" class="sans edge-sub">token</text>
+
+  <!-- Opening 3: Git bundle -->
+  <rect x="536" y="324" width="194" height="74" rx="8" fill="#ffffff" stroke="#2563eb" stroke-width="1.5"/>
+  <text x="548" y="345" class="mono node-title">git-quarantine-pull.sh</text>
+  <text x="548" y="362" class="sans node-sub">Hooks off · fsck · size cap</text>
+  <text x="548" y="378" class="sans node-sub">Flags symlinks &amp; submodules</text>
+  <text x="548" y="392" class="sans node-sub">No shared folder mount</text>
+
+  <rect x="798" y="330" width="166" height="62" rx="8" fill="#dbeafe" stroke="#1d4ed8" stroke-width="1.5"/>
+  <text x="881" y="352" text-anchor="middle" class="sans node-title">My Git repository</text>
+  <text x="881" y="369" text-anchor="middle" class="mono node-sub">refs/sandboxes/&lt;name&gt;</text>
+  <text x="881" y="384" text-anchor="middle" class="sans node-sub">Reviewed before checkout</text>
+
+  <line x1="730" y1="361" x2="795" y2="361" stroke="#1d4ed8" stroke-width="1.75" marker-end="url(#arrow-blue)"/>
+  <text x="763" y="352" text-anchor="middle" class="sans edge-sub">new ref</text>
+
+  <!-- Opening 4: Answers to start script -->
+  <rect x="536" y="420" width="428" height="64" rx="8" fill="#ffffff" stroke="#2563eb" stroke-width="1.5"/>
+  <text x="548" y="442" class="sans node-title">Start script (bounded control reads)</text>
+  <text x="548" y="459" class="sans node-sub">Reads git status &amp; branch count: few KB max, short timeout, never raw.</text>
+  <text x="548" y="475" class="sans node-sub">Counts bundle bytes as they arrive; keeps box on failure or dirty work.</text>
+
+  <!-- ZONE 3: ONLINE PROVIDER -->
+  <rect x="1014" y="216" width="122" height="90" rx="10" fill="#f1f5f9" stroke="#475569" stroke-width="1.75"/>
+  <text x="1075" y="242" text-anchor="middle" class="sans zone-title" fill="#334155">ONLINE</text>
+  <text x="1075" y="263" text-anchor="middle" class="sans node-title">Model provider</text>
+  <text x="1075" y="281" text-anchor="middle" class="sans node-sub">v0.1 gap: sees</text>
+  <text x="1075" y="295" text-anchor="middle" class="sans node-sub">request body</text>
+
+  <line x1="964" y1="261" x2="1011" y2="261" stroke="#1e293b" stroke-width="1.75" marker-end="url(#arrow)"/>
+  <text x="988" y="252" text-anchor="middle" class="sans edge-sub">real</text>
+  <text x="988" y="275" text-anchor="middle" class="sans edge-sub">login</text>
+
+  <!-- THE FOUR OPENINGS (ARROWS ACROSS VM BOUNDARY) -->
+  <!-- 1. Screen -->
+  <path d="M 294 188 L 415 188 L 415 165 L 533 165" fill="none" stroke="#1e293b" stroke-width="2" marker-start="url(#arrow)" marker-end="url(#arrow)"/>
+  <rect x="352" y="138" width="154" height="38" rx="6" fill="#ffffff" stroke="#94a3b8" stroke-width="1"/>
+  <text x="429" y="154" text-anchor="middle" class="sans edge-label">1. Screen</text>
+  <text x="429" y="169" text-anchor="middle" class="sans edge-sub">keys in / filtered screen out</text>
+
+  <!-- 2. Unix socket -->
+  <path d="M 294 321 L 415 321 L 415 261 L 533 261" fill="none" stroke="#1e293b" stroke-width="2" marker-end="url(#arrow)"/>
+  <rect x="352" y="232" width="154" height="38" rx="6" fill="#ffffff" stroke="#94a3b8" stroke-width="1"/>
+  <text x="429" y="248" text-anchor="middle" class="sans edge-label">2. Unix socket</text>
+  <text x="429" y="263" text-anchor="middle" class="sans edge-sub">model HTTP/1.1 requests</text>
+
+  <!-- 3. Git bundle -->
+  <path d="M 294 405 L 415 405 L 415 361 L 533 361" fill="none" stroke="#1e293b" stroke-width="2" marker-end="url(#arrow)"/>
+  <rect x="352" y="334" width="154" height="38" rx="6" fill="#ffffff" stroke="#94a3b8" stroke-width="1"/>
+  <text x="429" y="350" text-anchor="middle" class="sans edge-label">3. Git bundle</text>
+  <text x="429" y="365" text-anchor="middle" class="sans edge-sub">HEAD commits at end</text>
+
+  <!-- 4. Answers to start script -->
+  <path d="M 294 452 L 533 452" fill="none" stroke="#1e293b" stroke-width="2" marker-end="url(#arrow)"/>
+  <rect x="352" y="424" width="154" height="38" rx="6" fill="#ffffff" stroke="#94a3b8" stroke-width="1"/>
+  <text x="429" y="440" text-anchor="middle" class="sans edge-label">4. Start-script answers</text>
+  <text x="429" y="455" text-anchor="middle" class="sans edge-sub">status &amp; branch count</text>
+
+  <!-- Footer: line grammar & Not shown -->
+  <text x="24" y="530" class="sans footer"><tspan font-weight="700" fill="#0f172a">Line grammar:</tspan> solid arrow = allowed byte flow · dashed red line = VM boundary.  <tspan font-weight="700" fill="#0f172a">Not shown:</tspan> incoming Git bundle seeding the box, omp auth-broker login refresh, v0.2 package container.</text>
+</svg>

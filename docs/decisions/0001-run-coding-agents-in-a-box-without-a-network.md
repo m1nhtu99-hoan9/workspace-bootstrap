@@ -5,17 +5,15 @@
 
 ## Decision
 
-I will run each agent in a small Linux virtual machine (VM) from Apple's [`container`](https://github.com/apple/container), started with `--network none`. I call the VM the box. Its one Unix socket leads to a small program on the Mac, where my logins stay behind a gateway that sends model requests. The box gets a fake key. The first gateway is the one in [omp](https://github.com/can1357/oh-my-pi), and another can replace it.
+![Agent box boundary and four openings (system level, proposed, not built)](0001-diagrams/01-box-boundary.svg)
 
-The boundary has two gaps in v0.1. A hostile agent can send project content out through the model provider, and nothing limits a whole session on a subscription. A project with secret content must wait for v0.2. The `localhost` isolation test is also unproven: until the test passes, the box gets no real login and no untrusted code.
+Not shown: the incoming Git bundle that seeds the box, the `omp auth-broker` login refresh loop, and the v0.2 package download container.
 
-Work enters and leaves as Git bundles, and I review the result as a separate ref before using it. Only commits on the current branch come back. If files are uncommitted or another branch has commits of its own, the start script asks before deleting the box. Custom code is limited to a Rust program called `box-guard` and three short shell scripts.
+I will run each agent in a small Linux virtual machine (VM) from Apple's [`container`](https://github.com/apple/container) started with `--network none` (called the box). Only four filtered openings cross the VM boundary: the screen (`box-guard tty`), one Unix socket (`box-guard broker` to `omp auth-gateway`, replaceable by another gateway), a Git bundle reviewed as a separate ref, and bounded answers to the start script. Custom code is limited to the Rust program `box-guard` and three short shell scripts.
 
-I will build v0.1 first, use it for 10 real sessions, and then decide what v0.2 needs. The [plan for v0.1](0001-v0.1-plan.md) tracks the steps.
+Three limits stay open in v0.1: a hostile agent can send project content out through the model provider, nothing limits a whole session on a subscription, and the `localhost` isolation test is unproven. A project with secret content must wait for v0.2, and until the `localhost` test passes the box gets no real login and no untrusted code.
 
-The [849-line Python prototype](0001-prototype/README.md) is retired. I will not fix its remaining faults.
-
-I approved Rust for `box-guard` on 2027-01-01, with the controls listed below and in [`THREAT_MODEL.md`](../../THREAT_MODEL.md).
+I will build v0.1 first, use it for 10 real sessions, and then decide what v0.2 needs. The [plan for v0.1](0001-v0.1-plan.md) tracks the steps. The [849-line Python prototype](0001-prototype/README.md) is retired and its remaining faults will not be fixed. I approved Rust for `box-guard` on 2027-01-01, with the controls below and in [`THREAT_MODEL.md`](../../THREAT_MODEL.md).
 
 ## Context
 
@@ -25,27 +23,27 @@ I pin outside code by version or commit and avoid closed programs that need an a
 
 ## Attacker model
 
-The attacker controls everything inside the box as root. That could be an agent following hidden instructions or a package the agent started. The attacker's goals are my secrets and logins, network access, or code that runs on my Mac later.
+![Escalation ladder and attacker goals (threat-scope level, proposed, not built)](0001-diagrams/02-threat-scope.svg)
 
-Four openings let the attacker send bytes out: the screen, the Unix socket, the Git bundle and answers to the start script. When v0.2 adds package downloads, a hostile project can also supply the package list and lockfile read outside the box.
+Not shown: exact Rust crate versions, `omp` client token config fields, and v0.2 package-registry rules.
 
-I trust macOS and Apple's `container` to keep the VM closed. I also trust the version of omp on the Mac that I choose for trusted work and that holds my logins.
+The attacker controls everything inside the box as root (for example, an agent following hidden instructions or a package the agent started). When v0.2 adds package downloads, a hostile project can also supply the package list and lockfile read outside the box.
 
-**Out of scope:** An attacker who already runs code as my macOS user can read my files and use my logins without the box.
-
-**In scope (planned controls, with known gaps; none of the replacement is built):** The box covers leaks of repository content, secrets, or logins. The box also covers network access, misuse of the Unix socket or model API, and escape to my macOS user. Three gaps stay open in v0.1: a hostile agent can send project content out through the model provider, nothing limits a whole session on a subscription, and the `localhost` isolation test is unproven.
+I trust macOS and Apple's `container` to keep the VM closed, and I trust the pinned version of [omp](https://github.com/can1357/oh-my-pi) on the Mac that holds my logins for trusted work. [Apple's `container` 1.8.0 documentation](https://github.com/apple/container/blob/1.8.0/docs/technical-overview.md#how-does-container-run-my-container) confirms a separate lightweight VM for each container, and does not verify the proposed box controls.
 
 ### What escalation means here
 
-1. **Agent user to root inside the box (out of scope).** The attacker model already assumes root in the box. Package installs can need root, so root access alone is not a sign of malice.
-2. **Box to macOS user (in scope).** Escape is the escalation step the box is designed to stop.
-   The routes are the VM boundary and the four openings named above: the screen, the Unix socket, the Git bundle, and answers to the start script. A shared folder would be a route too. In the prototype test, all six planted items (Git hooks and settings) ran on the Mac through a shared folder. Because of that test, the design has no shared folder and moves work as Git bundles reviewed as a separate ref.
-   [Apple's `container` 1.8.0 documentation](https://github.com/apple/container/blob/1.8.0/docs/technical-overview.md#how-does-container-run-my-container) confirms a separate lightweight VM for each container, and does not verify the proposed box controls.
-3. **macOS user to macOS administrator or root (out of scope).** The box does not protect the Mac once an attacker can run code as my macOS user.
+1. **Box user to box root (out of scope):** already assumed in the attacker model; package installs can need root.
+2. **Box root to macOS user (in scope):** the escalation step the box is designed to stop, across the VM boundary and the four openings above (no shared folder).
+3. **macOS user to macOS administrator or root (out of scope):** the box does not protect the Mac once an attacker can run code as my macOS user.
 
 ## Prototype evidence
 
-The prototype showed which parts work. All tests used a fake key and an imitation of the Anthropic API:
+![Work return and v0.1 readiness gate (evidence level, prototype vs proposed)](0001-diagrams/03-evidence-gate.svg)
+
+Not shown: the full 53-case prototype test table, the v0.1 build task list, and the nono, Colima, and Docker comparison.
+
+All prototype tests used a fake key and an imitation of the Anthropic API:
 
 | Question | Result |
 |---|---|
@@ -123,22 +121,7 @@ I reject the four tools I never ran on what I read, which is weaker evidence tha
 
 ## Design
 
-```mermaid
----
-title: One agent session, from start to finished work (component level, proposed)
----
-flowchart LR
-  term["My terminal tab"] <-->|"keys in, filtered screen out"| tty["box-guard tty"]
-  tty <-->|"container exec"| agent["Agent in the box"]
-  agent -->|"model request to its own loopback"| socat["socat in the box"]
-  socat -->|"the only Unix socket"| broker["box-guard broker"]
-  broker -->|"checked request with a limited token"| gateway["Gateway, first omp auth-gateway"]
-  gateway -->|"request with my login"| provider["Model provider"]
-  agent -->|"Git bundle, at the end"| import["Import script"]
-  import -->|"new ref to review"| repo["My repository"]
-```
-
-Not shown: the bundle that brings the project in, and the omp auth broker that refreshes logins.
+The [boundary diagram](#decision) at the top shows the components and the four openings between the box and the Mac. Estimated sizes for v0.1:
 
 | Part | Job | Size, estimated |
 |---|---|---|

@@ -62,13 +62,17 @@ The Application Security Verification Standard (ASVS) targets web services, not 
 
 ## Planned controls for the agent box
 
-[Decision 0001](docs/decisions/0001-run-coding-agents-in-a-box-without-a-network.md) proposes a network-free box for coding agents. None of these controls is built, and the existing rows above do not rely on them. The values apply to v0.1 unless marked v0.2; exact versions and limits live here because they change more often than the decision.
+[Decision 0001](docs/decisions/0001-run-coding-agents-in-a-box-without-a-network.md) proposes a network-free box for coding agents. None of these controls is built, and the existing rows above do not rely on them.
 
-**Out of scope:** An attacker who already runs code as my macOS user can read my files and use my logins without the box. Escalation from my macOS user to administrator or root is also out of scope.
+![Agent box boundary and four openings (system level, proposed, not built)](docs/decisions/0001-diagrams/01-box-boundary.svg)
 
-The box covers attempts from inside it to leak repository content, secrets, or logins; reach the network; misuse the Unix socket or model API; or escape to my macOS user. The controls below mark the routes still open in v0.1.
+Not shown: the incoming Git bundle that seeds the box, the `omp auth-broker` login refresh loop, and the v0.2 package download container.
 
-omp on the Mac is trusted and pinned: it is already installed for trusted work and holds the logins, so the box does not contain a fault in it. omp inside the box is not trusted.
+![Escalation ladder and attacker goals (threat-scope level, proposed, not built)](docs/decisions/0001-diagrams/02-threat-scope.svg)
+
+Not shown: exact Rust crate versions, `omp` client token config fields, and v0.2 package-registry rules.
+
+omp on the Mac is trusted and pinned: it is already installed for trusted work and holds the logins, so the box does not contain a fault in it. omp inside the box is not trusted. The values below apply to v0.1 unless marked v0.2; exact versions and limits live here because they change more often than the decision.
 
 | Item | Planned value | State |
 |---|---|---|
@@ -109,3 +113,4 @@ python3 -I tools/leak-scan.py
 | 2026-12-31 | agent | Added multi-harness TokenEconomizer (`omp`, Claude Code, Antigravity) to `mac-supply-chain` and the nono trial result to `agent-permissions`. |
 | 2027-01-01 | agent | Added planned versions and limits for the proposed agent box, moved from decision 0001. |
 | 2027-01-02 | agent | Clarified that the box does not defend against code already running as the macOS user. |
+| 2027-01-02 | agent | Added boundary and threat-scope SVG diagrams to the agent box section and trimmed repeated prose. |
