@@ -244,7 +244,7 @@ def check_dotfiles() -> tuple[int, str]:
 def run_bombadil_suite(work: Path) -> tuple[int, str]:
     """Run the opt-in Bombadil browser property suite against the built cheatsheet page."""
     if raw_bin := os.environ.get("BOMBADIL_BIN"):
-        bin_path = Path(raw_bin).resolve()
+        bin_path = Path(os.path.abspath(raw_bin))
         if not (bin_path.is_file() and os.access(bin_path, os.X_OK)):
             return 1, f"bombadil: BOMBADIL_BIN is not an executable file: {raw_bin}"
         bombadil = str(bin_path)
@@ -252,7 +252,7 @@ def run_bombadil_suite(work: Path) -> tuple[int, str]:
         found_bombadil = shutil.which("bombadil")
         if not found_bombadil:
             return 0, "SKIP_ALL: bombadil missing (install bombadil or set BOMBADIL_BIN)"
-        bombadil = str(Path(found_bombadil).resolve())
+        bombadil = os.path.abspath(found_bombadil)
 
     limit = os.environ.get("BOMBADIL_TIME_LIMIT", "60s")
     m = re.fullmatch(r"([1-9]\d*)([smhd])", limit)
@@ -265,7 +265,7 @@ def run_bombadil_suite(work: Path) -> tuple[int, str]:
     found_bun = shutil.which("bun")
     if not found_bun:
         return 0, "SKIP_ALL: bun missing (cannot build apps/dotfiles-cheatsheet/dist/index.html)"
-    rc, out = run([str(Path(found_bun).resolve()), "run", "build"], app)
+    rc, out = run([os.path.abspath(found_bun), "run", "build"], app)
     if rc:
         return rc, f"bombadil: bun run build failed:\n{out}"
 
