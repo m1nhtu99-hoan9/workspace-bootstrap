@@ -244,14 +244,15 @@ def check_dotfiles() -> tuple[int, str]:
 def run_bombadil_suite(work: Path) -> tuple[int, str]:
     """Run the opt-in Bombadil browser property suite against the built cheatsheet page."""
     if raw_bin := os.environ.get("BOMBADIL_BIN"):
-        bin_path = Path(raw_bin)
+        bin_path = Path(raw_bin).resolve()
         if not (bin_path.is_file() and os.access(bin_path, os.X_OK)):
             return 1, f"bombadil: BOMBADIL_BIN is not an executable file: {raw_bin}"
         bombadil = str(bin_path)
     else:
-        bombadil = shutil.which("bombadil")
-        if not bombadil:
+        found_bombadil = shutil.which("bombadil")
+        if not found_bombadil:
             return 0, "SKIP_ALL: bombadil missing (install bombadil or set BOMBADIL_BIN)"
+        bombadil = str(Path(found_bombadil).resolve())
 
     limit = os.environ.get("BOMBADIL_TIME_LIMIT", "60s")
     m = re.fullmatch(r"([1-9]\d*)([smhd])", limit)
@@ -261,12 +262,12 @@ def run_bombadil_suite(work: Path) -> tuple[int, str]:
 
     app = ROOT / "apps/dotfiles-cheatsheet"
     page = app / "dist/index.html"
-    if bun := shutil.which("bun"):
-        rc, out = run([bun, "run", "build"], app)
-        if rc:
-            return rc, f"bombadil: bun run build failed:\n{out}"
-    elif not page.is_file():
-        return 0, "SKIP_ALL: bun missing and apps/dotfiles-cheatsheet/dist/index.html is not built"
+    found_bun = shutil.which("bun")
+    if not found_bun:
+        return 0, "SKIP_ALL: bun missing (cannot build apps/dotfiles-cheatsheet/dist/index.html)"
+    rc, out = run([str(Path(found_bun).resolve()), "run", "build"], app)
+    if rc:
+        return rc, f"bombadil: bun run build failed:\n{out}"
 
     spec = app / "tests/bombadil/cheatsheet.spec.ts"
     trace = work / "bombadil-cheatsheet.trace"
@@ -289,16 +290,26 @@ def run_bombadil_suite(work: Path) -> tuple[int, str]:
         kill_tree(p.pid)
         out, _ = p.communicate()
         out = f"{out or ''}\nTIMEOUT after {timeout_secs}s: killed bombadil and its browser children\n"
+    except BaseException:
+        kill_tree(p.pid)
+        p.wait()
+        raise
     out = (out or "").strip()
     if p.returncode != 0:
         if trace.is_file():
             saved = Path(tempfile.gettempdir()) / f"bombadil-cheatsheet-{int(time.time())}.trace"
-            shutil.copy2(trace, saved)
-            out = f"{out}\nTrace saved to {saved}".strip()
+            try:
+                shutil.copy2(trace, saved)
+                out = f"{out}\nTrace saved to {saved}".strip()
+            except OSError as exc:
+                out = f"{out}\nFailed to save trace to {saved}: {exc}".strip()
         return p.returncode, out
     if trace_out := os.environ.get("BOMBADIL_TRACE_OUT"):
         if trace.is_file():
-            shutil.copy2(trace, trace_out)
+            try:
+                shutil.copy2(trace, trace_out)
+            except OSError as exc:
+                return 1, f"{out}\nFailed to copy trace to {trace_out}: {exc}".strip()
     return 0, out or "ok"
 
 
@@ -385,21 +396,28 @@ def main() -> int:
             rc, out = suites[k]()
             return k, rc, time.monotonic() - ts, out
 
-        with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
-            for k, rc, dt, out in pool.map(run_one, selected):
-                lines = [l.strip() for l in out.splitlines()]
-                skip_all = [l.removeprefix("SKIP_ALL: ") for l in lines if l.startswith("SKIP_ALL:") or "NOT SCANNED" in l]
-                part = [l.removeprefix("SKIP: ") for l in lines if l.startswith("SKIP:")]
-                if rc:
-                    failed += 1
-                    print(f"FAIL  {k:11s}  {dt:5.2f}s\n--- {k} ---\n{out}\n---")
-                elif skip_all:
-                    skipped += 1
-                    print(f"SKIP  {k:11s}  {dt:5.2f}s  ({'; '.join(skip_all)})")
-                else:
-                    passed += 1
-                    opt_skips += len(part)
-                    print(f"{'PASS*' if part else 'PASS '} {k:11s}  {dt:5.2f}s" + (f"  (SKIP: {'; '.join(part)})" if part else ""))
+        def report(k: str, rc: int, dt: float, out: str) -> None:
+            nonlocal passed, skipped, failed, opt_skips
+            lines = [l.strip() for l in out.splitlines()]
+            skip_all = [l.removeprefix("SKIP_ALL: ") for l in lines if l.startswith("SKIP_ALL:") or "NOT SCANNED" in l]
+            part = [l.removeprefix("SKIP: ") for l in lines if l.startswith("SKIP:")]
+            if rc:
+                failed += 1
+                print(f"FAIL  {k:11s}  {dt:5.2f}s\n--- {k} ---\n{out}\n---")
+            elif skip_all:
+                skipped += 1
+                print(f"SKIP  {k:11s}  {dt:5.2f}s  ({'; '.join(skip_all)})")
+            else:
+                passed += 1
+                opt_skips += len(part)
+                print(f"{'PASS*' if part else 'PASS '} {k:11s}  {dt:5.2f}s" + (f"  (SKIP: {'; '.join(part)})" if part else ""))
+
+        if len(selected) == 1:
+            report(*run_one(selected[0]))
+        else:
+            with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+                for res in pool.map(run_one, selected):
+                    report(*res)
 
         extra = f", {opt_skips} optional skipped" if opt_skips else ""
         print(f"TOTAL {passed} passed, {skipped} skipped, {failed} failed{extra} in {time.monotonic() - t0:.2f}s")
