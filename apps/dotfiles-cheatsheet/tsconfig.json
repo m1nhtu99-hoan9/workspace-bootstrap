@@ -11,5 +11,6 @@
     "allowImportingTsExtensions": true,
     "types": ["bun"]
   },
+  "contentMappers": [{ "package": "@sveltejs/ts-content-mapper" }],
   "include": ["src", "scripts", "tests", "playwright.config.ts"]
 }
